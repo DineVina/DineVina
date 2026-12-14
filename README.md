@@ -84,4 +84,4 @@ See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Proj
 
 ## Delivery status
 
-The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). Deployment needs a hosting target and environment configuration; none is configured yet.
+The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). A push to `dev` can also deploy to a configured AWS VPS after CI passes; see the [deployment guide](deployment/README.md) for setup, limitations, and rollback.
