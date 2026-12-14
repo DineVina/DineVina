@@ -5,6 +5,8 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 ## Branch và commit
 
 - Base branch chính cho PA4 là `dev`.
+- Agent tạo pull request vào `dev` và bàn giao cho thành viên xem xét.
+- Chỉ con người thực hiện merge pull request; agent không được merge hoặc bật auto-merge.
 - Branch docs/research theo mẫu: `research/PA4_<Ten>`.
 - Branch implementation theo mẫu: `feat/PA4_F<n>_<Ten>`.
 - Commit nhỏ theo phạm vi: model/migration, API, seed, backend test, frontend UI, E2E test.
