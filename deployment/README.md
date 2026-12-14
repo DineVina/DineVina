@@ -25,15 +25,9 @@ DATABASE_URL=postgresql://dinevina:REPLACE_WITH_STRONG_PASSWORD@db:5432/dinevina
 WEB_PORT=8080
 ```
 
-For private GHCR packages, log in on the VPS **as the same deployment user** using a GitHub classic PAT with `read:packages` and access to both packages (including organization SSO authorization if required):
+The deployment workflow uses its short-lived `GITHUB_TOKEN` with `packages: read` to authenticate to GHCR on the VPS. The rollout stores Docker credentials in a temporary, private directory and removes it on exit. Ensure both private packages are linked to this repository and accessible to its Actions token. For manual operations outside Actions, the deployment user can separately authenticate with a classic PAT limited to `read:packages`; never commit or log the token. Retain both current and previous SHA tags in GHCR.
 
-```bash
-read -r -s GHCR_PAT
-printf '%s' "$GHCR_PAT" | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
-unset GHCR_PAT
-```
-
-Public packages can be pulled anonymously. Ensure GHCR package access is connected to this repository, and retain both current and previous SHA tags. The initial database and demo seed are created by the app; changing PostgreSQL environment credentials later does not update an existing volume.
+The initial database and demo seed are created by the app; changing PostgreSQL environment credentials later does not update an existing volume.
 
 ## 2. Configure GitHub
 
