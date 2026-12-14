@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-hf upload nhankuun2006/DineVina-artifacts "$repo_root/docs" docs \
+hf upload DineVina/DineVina-artifacts "$repo_root/docs" docs \
   --repo-type dataset \
   --exclude 'ans/**' --exclude '**/node_modules/**' \
   --exclude '**/.env' --exclude '**/.env.*' --exclude '**/*.key' --exclude '**/*.pem' \
