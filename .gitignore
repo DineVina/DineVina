@@ -12,6 +12,8 @@ htmlcov/
 
 # Node / frontend
 node_modules/
+bun.lock
+bun.lockb
 frontend/dist/
 frontend/coverage/
 frontend/.vite/
