@@ -14,12 +14,32 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | 24127475 | Lương Thiện Nhân | Data Engineer | ltnhan2433@clc.fitus.edu.vn |
 | 24127068 | Nguyễn Trung Kiên | Backend Engineer | ntkien2418@clc.fitus.edu.vn |
 | 24127160 | Trương Khánh Duy | AI Engineer | tkduy2414@clc.fitus.edu.vn |
+
+## Environment variables (Infisical)
+
+Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](docs/infisical-env-sync.md) for full details.
+
+```bash
+# 1. First-time setup (isolated from any other Infisical profile you use)
+infisical login --domain https://app.infisical.com --save-as dinevina
+infisical profile bind dinevina
+
+# 2. Pull / validate / push .env (dev or prod)
+./scripts/sync-env.sh              # pull 'dev' -> .env (chmod 600, backs up previous .env)
+./scripts/sync-env.sh -e prod      # pull 'prod' -> .env
+./scripts/sync-env.sh --check      # verify local .env keys against .env.example
+./scripts/sync-env.sh --push       # push non-empty keys from local .env -> Infisical 'dev'
+
+# 3. Or inject in memory without writing .env
+infisical run --env=dev -- PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
+```
+
 ## Start with Docker
 
 Requirements: Docker and Docker Compose.
 
 ```bash
-cp .env.example .env
+./scripts/sync-env.sh   # or: cp .env.example .env
 docker compose up --build
 ```
 
