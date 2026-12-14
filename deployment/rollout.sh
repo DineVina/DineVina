@@ -40,12 +40,17 @@ rollback() {
     export IMAGE_TAG="$previous"
     compose "$root/releases/$previous" up -d --wait --wait-timeout 120 || echo 'Rollback failed; inspect docker compose logs on the VPS.' >&2
   else
-    compose "$release" stop web api || true
+    compose "$release" stop api || true
     echo 'No previous release exists; application services stopped.' >&2
   fi
 }
 trap rollback ERR
-compose "$release" up -d --wait --wait-timeout 120
+# The old web container owns the public port. Stop it only after the new
+# image is available, and restore the previous release if the transition fails.
+if [[ -n "$previous" ]] && IMAGE_TAG="$previous" compose "$root/releases/$previous" config --services | grep -Fxq web; then
+  IMAGE_TAG="$previous" compose "$root/releases/$previous" stop web
+fi
+compose "$release" up -d --wait --wait-timeout 120 --remove-orphans
 printf '%s\n' "$sha" > "$root/current.tmp"
 mv "$root/current.tmp" "$root/current"
 trap - ERR
