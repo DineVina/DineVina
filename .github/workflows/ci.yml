@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -44,3 +45,28 @@ jobs:
       - run: docker compose config --quiet
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
       - run: docker build -f Dockerfile.web -t dinevina-web:ci .
+      - name: Test deployment and rollback logic
+        run: python3 -m unittest discover -s deployment/tests -v
+      - name: Smoke test production Compose stack
+        env:
+          IMAGE_REPOSITORY: local/dinevina
+          IMAGE_TAG: ci
+          POSTGRES_DB: dinevina
+          POSTGRES_USER: dinevina
+          POSTGRES_PASSWORD: testpassword
+          DATABASE_URL: postgresql://dinevina:testpassword@db:5432/dinevina
+          WEB_PORT: '18080'
+        run: |
+          set -euo pipefail
+          docker tag dinevina-api:ci ghcr.io/local/dinevina-api:ci
+          docker tag dinevina-web:ci ghcr.io/local/dinevina-web:ci
+          compose=(docker compose --project-name dinevina-ci -f deployment/compose.prod.yaml)
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs --no-color; fi
+            "${compose[@]}" down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --wait --wait-timeout 180
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/health
