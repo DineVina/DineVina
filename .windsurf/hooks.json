@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "pre_write_code": [
+      {
+        "command": "./scripts/hooks/run-hook.sh --windsurf-hook",
+        "show_output": true
+      }
+    ]
+  }
+}
