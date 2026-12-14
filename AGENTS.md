@@ -15,6 +15,15 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 - Không đưa attribution của AI/agent/bot vào author, co-author, commit message hoặc PR body.
 - Không rewrite/force-push branch đã public nếu chưa có xác nhận rõ ràng của owner.
 
+## Environment & Infisical
+
+- Repo liên kết Infisical Cloud (`https://app.infisical.com`, org `DineVina`, environments `dev` và `prod`) qua `.infisical.yaml`.
+- Skill đa agent: `.agents/skills/infisical-env-sync/SKILL.md`; tài liệu chi tiết: `docs/infisical-env-sync.md`.
+- Bind profile riêng cho repo (không ghi đè profile mặc định khác): `infisical profile bind dinevina`.
+- Pull/validate/push `.env`: `./scripts/sync-env.sh` (`-e <dev|prod>`, `--check`, `--push`).
+- Hoặc inject trực tiếp không ghi file `.env`: `infisical run --env=dev -- <command>`.
+- Tuyệt đối không in giá trị secret ra terminal/chat/log, không commit `.env`, `.env.bak`, và hỏi xác nhận trước khi `--push`.
+
 ## Lưu trữ tài liệu trên Hugging Face
 
 - Dataset công khai: https://huggingface.co/datasets/DineVina/DineVina-artifacts; bản sao tài liệu nằm dưới `docs/`.
