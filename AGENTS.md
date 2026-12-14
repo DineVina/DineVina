@@ -72,42 +72,100 @@ Khi thay schema:
 
 Frontend nằm trong `frontend`, dùng React + TypeScript + Vite.
 
+### Package manager cho agent & contributor (ưu tiên `bun`, fallback `npm`)
+
+- **Ưu tiên dùng `bun` (`bun`, `bunx`) nếu máy đã cài (`command -v bun >/dev/null 2>&1`), nếu không có mới fallback sang `npm` / `npx`.**
+- Có thể dùng wrapper thống nhất từ root repo để tự chọn `bun` trước rồi fallback `npm`:
+
+```bash
+./scripts/frontend.sh install
+./scripts/frontend.sh dev
+./scripts/frontend.sh build
+./scripts/frontend.sh test:e2e
+```
+
+- **Giữ đồng bộ `package-lock.json` cho CI và member dùng `npm`:**
+  - Repo dùng `frontend/package-lock.json` làm lockfile chung; `bun.lock` được gitignore ở local.
+  - Nếu bạn thêm/xóa/cập nhật package bằng `bun add` hoặc `bun remove`, **bắt buộc** đồng bộ lại `package-lock.json` trước khi commit (nếu dùng `./scripts/frontend.sh add <pkg>` thì script tự chạy bước này):
+
+```bash
+cd frontend
+bun run sync:lock
+# tương đương: npm install --package-lock-only --ignore-scripts
+```
+
+### Lệnh Frontend thường dùng
+
 Build kiểm tra production:
 
 ```bash
 cd frontend
-npm run build
+bun run build   # fallback: npm run build
 ```
 
 Chạy dev server:
 
 ```bash
 cd frontend
-npm run dev
+bun run dev     # fallback: npm run dev
 ```
 
 Vite proxy `/api` tới `http://127.0.0.1:8000`.
+
+### Frontend Quality Hook (<= 20 KB & UI/UX/A11y)
+
+- Repo cấu hình sẵn hook & rules đa agent dùng chung `scripts/hooks/run-hook.sh` → `scripts/hooks/check-frontend-file.mjs` (ưu tiên `bun`, fallback `node`):
+  - **Devin CLI:** `.devin/hooks.v1.json`
+  - **Antigravity:** `.agents/hooks.json`, `.agents/rules/frontend-standards.md`, `.agent/rules/frontend-standards.md`
+  - **Claude Code:** `.claude/settings.json`, `CLAUDE.md`
+  - **Cursor:** `.cursor/hooks.json`, `.cursor/rules/frontend-standards.mdc`
+  - **Gemini CLI:** `.gemini/settings.json`, `GEMINI.md`
+  - **Windsurf:** `.windsurf/hooks.json`, `.windsurf/rules/frontend-standards.md`
+  - **GitHub Copilot & Universal Agent Skills:** `.github/copilot-instructions.md`, `.agents/skills/dinevina-frontend-standards/SKILL.md`
+  - **Git `pre-commit` (mọi editor/agent):** `scripts/hooks/pre-commit.sh`
+- Để kích hoạt Git `pre-commit` hook ở máy local (chạy 1 lần):
+
+```bash
+./scripts/hooks/install-git-hooks.sh
+```
+
+- Để cài bộ UI/UX/React skills (`ui-ux-pro-max`, `impeccable`, `frontend-patterns`, `web-design-guidelines`, `vercel-react-best-practices`) bằng `bunx` (fallback `npx`):
+
+```bash
+./scripts/install-skills.sh
+```
+
+- Quy tắc bắt buộc với file `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.html`:
+  - **Dung lượng tối đa 20 KB** mỗi file (file cũ đang vượt 20 KB như `App.tsx` chỉ được sửa nếu làm giảm dung lượng dần về <= 20 KB; không được làm phình thêm).
+  - Không dùng `dangerouslySetInnerHTML`, `eval()`, `new Function()`, `document.write()`, `@ts-ignore`, `@ts-nocheck`.
+  - File `.html` phải có `<html lang="...">`, `<meta name="viewport" ...>`, và `<title>`.
+  - File `.jsx`/`.tsx` phải đảm bảo accessibility cơ bản: `<img alt=...>`, không `tabIndex > 0`, không inline `outline: none/0`, không gắn `onClick` lên `<div>`/`<span>` mà thiếu `role`/`tabIndex`/keyboard handler.
+- Chạy kiểm tra thủ công:
+
+```bash
+./scripts/frontend.sh check:files
+```
 
 ## Playwright E2E
 
 Playwright đã được cấu hình:
 
-- Config: `frontend/playwright.config.ts`
+- Config: `frontend/playwright.config.ts` (tự ưu tiên `bun run dev`, fallback `npm run dev`)
 - Tests: `frontend/tests-e2e/`
-- Script: `npm run test:e2e`
+- Script: `bun run test:e2e` (fallback: `npm run test:e2e`)
 
 Config tự boot cả backend FastAPI và frontend Vite. Chạy:
 
 ```bash
 cd frontend
-npm run test:e2e
+bun run test:e2e   # fallback: npm run test:e2e
 ```
 
 Nếu máy chưa có browser:
 
 ```bash
 cd frontend
-npx playwright install chromium
+bunx playwright install chromium   # fallback: npx playwright install chromium
 ```
 
 Không commit:
@@ -136,8 +194,10 @@ Trước khi mở/merge PR implementation:
 
 - [ ] `PYTHONPATH=backend .venv/bin/ruff check backend/app backend/tests`
 - [ ] `PYTHONPATH=backend .venv/bin/pytest backend/tests -q`
-- [ ] `cd frontend && npm run build`
-- [ ] `cd frontend && npm run test:e2e`
+- [ ] `cd frontend && bun run build` (hoặc `npm run build`)
+- [ ] `cd frontend && bun run test:e2e` (hoặc `npm run test:e2e`)
+- [ ] `./scripts/frontend.sh check:files`
+- [ ] Nếu thay đổi `frontend/package.json`, đã sync `frontend/package-lock.json`
 - [ ] migration SQL và SQLAlchemy model khớp nhau
 - [ ] không commit artifact/cache/database/secret
 - [ ] PR body ghi summary và test plan, không attribution AI/agent/bot
