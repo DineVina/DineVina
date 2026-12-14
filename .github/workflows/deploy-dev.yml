@@ -51,6 +51,9 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     environment: dev
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
       - name: Check dev still points to this commit
@@ -81,12 +84,14 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
         run: |
           set -euo pipefail
           [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$VPS_HOST" =~ ^[a-zA-Z0-9.:-]+$ && "$VPS_PORT" =~ ^[0-9]+$ ]]
           repo=${GITHUB_REPOSITORY,,}
-          [[ "$repo" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$repo" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GHCR_USER" =~ ^[a-zA-Z0-9-]+(\[bot\])?$ ]]
           target="$VPS_USER@$VPS_HOST"
           ssh_opts=(-p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
           tar -C deployment -cf - compose.prod.yaml rollout.sh | ssh "${ssh_opts[@]}" "$target" "mkdir -p ~/.dinevina/incoming/$GITHUB_SHA && tar -xf - -C ~/.dinevina/incoming/$GITHUB_SHA"
-          ssh "${ssh_opts[@]}" "$target" "bash ~/.dinevina/incoming/$GITHUB_SHA/rollout.sh $repo $GITHUB_SHA"
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$target" "bash ~/.dinevina/incoming/$GITHUB_SHA/rollout.sh $repo $GITHUB_SHA '$GHCR_USER'"
