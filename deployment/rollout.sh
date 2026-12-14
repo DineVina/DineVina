@@ -11,6 +11,18 @@ release="$root/releases/$sha"
 mkdir -p "$release"
 cp "$incoming/compose.prod.yaml" "$release/compose.prod.yaml"
 export IMAGE_REPOSITORY="$repo" IMAGE_TAG="$sha"
+if [[ -n "${3:-}" ]]; then
+  registry_user=$3
+  [[ "$registry_user" =~ ^[a-zA-Z0-9-]+(\[bot\])?$ ]]
+  registry_config=$(mktemp -d "$root/registry.XXXXXXXX")
+  cleanup_registry() {
+    rm -f "$registry_config/config.json"
+    rmdir "$registry_config"
+  }
+  trap cleanup_registry EXIT
+  export DOCKER_CONFIG="$registry_config"
+  docker login ghcr.io --username "$registry_user" --password-stdin
+fi
 compose() {
   docker compose --project-name dinevina-dev --env-file "$root/.env" -f "$1/compose.prod.yaml" "${@:2}"
 }
