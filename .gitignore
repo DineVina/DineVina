@@ -17,6 +17,7 @@ bun.lockb
 frontend/dist/
 frontend/coverage/
 frontend/.vite/
+.vercel/
 *.tsbuildinfo
 
 # Local configuration and secrets (keep examples tracked)
