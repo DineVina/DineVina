@@ -158,32 +158,54 @@ function extractTargetFromPayload(payload) {
   return { toolName, filePath, input }
 }
 
-function computeNextContent(abs, exists, input) {
+function computeNextContent(abs, exists, input, isPostEdit = false) {
   if (typeof input.content === 'string') return input.content
   if (typeof input.CodeContent === 'string') return input.CodeContent
+  if (typeof input.new_content === 'string') return input.new_content
+  if (typeof input.newContent === 'string') return input.newContent
 
   if (!exists) return null
   let content = fs.readFileSync(abs, 'utf8')
 
   if (Array.isArray(input.edits)) {
-    for (const step of input.edits) {
-      if (!step || typeof step.old_string !== 'string') continue
-      const updated = applySimulatedEdit(content, step.old_string, step.new_string ?? '', Boolean(step.replace_all))
-      if (updated !== null) content = updated
+    if (input.edits.length === 1 && (input.edits[0]?.old_content === '' || input.edits[0]?.old_string === '')) {
+      const replacement = input.edits[0]?.new_string ?? input.edits[0]?.new_content
+      if (typeof replacement === 'string') return replacement
     }
-    return content
+    let modified = false
+    for (const step of input.edits) {
+      if (!step) continue
+      const oldText = typeof step.old_string === 'string'
+        ? step.old_string
+        : typeof step.old_content === 'string'
+          ? step.old_content
+          : null
+      const newText = step.new_string ?? step.new_content ?? ''
+      if (oldText === null) continue
+      const updated = applySimulatedEdit(content, oldText, newText, Boolean(step.replace_all))
+      if (updated !== null) {
+        content = updated
+        modified = true
+      }
+    }
+    return modified ? content : null
   }
 
-  if (typeof input.old_string === 'string') {
-    return applySimulatedEdit(content, input.old_string, input.new_string ?? '', Boolean(input.replace_all))
+  const oldText = typeof input.old_string === 'string'
+    ? input.old_string
+    : typeof input.old_content === 'string'
+      ? input.old_content
+      : null
+  if (oldText !== null) {
+    return applySimulatedEdit(content, oldText, input.new_string ?? input.new_content ?? '', Boolean(input.replace_all))
   }
 
   if (typeof input.TargetContent === 'string' && typeof input.ReplacementContent === 'string') {
     return applySimulatedEdit(content, input.TargetContent, input.ReplacementContent, Boolean(input.AllowMultiple))
   }
 
-  // Fallback for post-edit hooks (e.g. Cursor afterFileEdit) where file is already written on disk
-  return content
+  // Fallback only for post-edit hooks (e.g. Cursor afterFileEdit) where file is already written on disk
+  return isPostEdit ? content : null
 }
 
 function emitHookResult(mode, rel, toolName, errors, warnings) {
@@ -265,7 +287,8 @@ function runAgentHook(mode) {
 
   const exists = fs.existsSync(abs)
   const previousBytes = exists ? fs.statSync(abs).size : null
-  const nextContent = computeNextContent(abs, exists, input)
+  const isPostEdit = payload.hook_event_name === 'afterFileEdit' || toolName === 'afterFileEdit'
+  const nextContent = computeNextContent(abs, exists, input, isPostEdit)
 
   if (nextContent === null) {
     if (mode === 'gemini' || mode === 'cursor') process.stdout.write('{}\n')
