@@ -3,6 +3,14 @@ name: Deploy dev
 on:
   push:
     branches: [dev]
+    paths:
+      - 'backend/**'
+      - 'requirements.txt'
+      - 'requirements-dev.txt'
+      - 'Dockerfile.api'
+      - 'deployment/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/deploy-dev.yml'
 
 permissions:
   contents: read
@@ -27,8 +35,6 @@ jobs:
         include:
           - name: api
             dockerfile: Dockerfile.api
-          - name: web
-            dockerfile: Dockerfile.web
     steps:
       - uses: actions/checkout@v4
       - name: Normalize image namespace
@@ -56,16 +62,14 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@v4
-      - name: Check dev still points to this commit
+      - name: Check dev has no newer backend changes
         id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)
-          if [ "$head_sha" = "$GITHUB_SHA" ]; then
+          git fetch --no-tags --depth=1 origin dev
+          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- backend requirements.txt requirements-dev.txt Dockerfile.api deployment .github/workflows/ci.yml .github/workflows/deploy-dev.yml; then
             echo 'current=true' >> "$GITHUB_OUTPUT"
           else
-            echo "Skipping obsolete deployment $GITHUB_SHA; dev is at $head_sha"
+            echo "Skipping $GITHUB_SHA because dev has newer backend or deployment changes"
             echo 'current=false' >> "$GITHUB_OUTPUT"
           fi
       - name: Configure SSH
