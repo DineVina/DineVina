@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "matcher": "Write",
+        "command": "./scripts/hooks/run-hook.sh --cursor-hook",
+        "timeout": 10
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "./scripts/hooks/run-hook.sh --cursor-hook",
+        "timeout": 10
+      }
+    ]
+  }
+}
