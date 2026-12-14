@@ -1,6 +1,6 @@
 # Deploy `dev` to an AWS VPS
 
-A push to `dev` that changes `backend/`, API dependencies, `Dockerfile.api`, or deployment/CI configuration runs CI, builds an API image tagged with the commit SHA, publishes it to GHCR, and deploys it over SSH. Merge commits, squash merges and rebase merges all produce a push. The team coordinates changes through pull requests; a direct push to `dev` also triggers deployment. This single-host Compose rollout recreates containers and can briefly interrupt requests; it is not zero-downtime.
+A push to `dev` that changes `backend/`, API dependencies, `Dockerfile.api`, or deployment/CI configuration runs CI, builds an API image tagged with the commit SHA, publishes it to GHCR, and deploys it over SSH. Merge commits, squash merges and rebase merges all produce a push. The team coordinates changes through pull requests; a matching direct push to `dev` also triggers deployment. Frontend-only changes are deployed separately by Vercel. This single-host Compose rollout recreates containers and can briefly interrupt requests; it is not zero-downtime.
 
 ## 1. Prepare the instance
 
