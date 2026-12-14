@@ -13,6 +13,14 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 - Không đưa attribution của AI/agent/bot vào author, co-author, commit message hoặc PR body.
 - Không rewrite/force-push branch đã public nếu chưa có xác nhận rõ ràng của owner.
 
+## Lưu trữ tài liệu trên Hugging Face
+
+- Dataset công khai: https://huggingface.co/datasets/DineVina/DineVina-artifacts; bản sao tài liệu nằm dưới `docs/`.
+- Thành viên cần quyền ghi trong organization DineVina và đăng nhập bằng token Hugging Face cá nhân có quyền ghi; không chia sẻ token.
+- Sau khi kiểm tra nội dung được phép công khai, người có quyền ghi dataset có thể chạy `bash scripts/upload-docs-hf.sh` từ repo. Script yêu cầu Hugging Face CLI đã đăng nhập.
+- Script bỏ qua `docs/ans/`, `node_modules` và một số tên file cấu hình nhạy cảm; vẫn cần tự kiểm tra nội dung trước khi upload. Script không xóa file trên Hub khi file local bị xóa.
+- Đây là bản sao, không tự đồng bộ. Chưa chuyển nguồn tài liệu khỏi Git và chưa rewrite lịch sử; chỉ thực hiện các bước đó sau khi nhóm hoàn tất merge và owner xác nhận phạm vi.
+
 ## Backend
 
 Backend nằm trong `backend/app`, dùng FastAPI + SQLAlchemy. Migration PostgreSQL thủ công nằm trong `backend/migrations`.
