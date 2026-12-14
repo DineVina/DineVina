@@ -1,7 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "http://15.134.77.76:8080/api/:path*" },
-    { "source": "/gioi-thieu", "destination": "/index.html" }
-  ]
+    {
+      "source": "/api/:path*",
+      "destination": "http://15.134.77.76:8080/api/:path*"
+    },
+    {
+      "source": "/gioi-thieu",
+      "destination": "/index.html"
+    }
+  ],
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git cat-file -e \"$VERCEL_GIT_PREVIOUS_SHA^{commit}\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- ."
 }
