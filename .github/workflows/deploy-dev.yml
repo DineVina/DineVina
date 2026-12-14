@@ -1,0 +1,97 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# Deployments share one VPS and must never modify it simultaneously.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: api
+            dockerfile: Dockerfile.api
+          - name: web
+            dockerfile: Dockerfile.web
+    steps:
+      - uses: actions/checkout@v4
+      - name: Normalize image namespace
+        id: repo
+        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ghcr.io/${{ steps.repo.outputs.name }}-${{ matrix.name }}:${{ github.sha }}
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check dev still points to this commit
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dev" --jq .object.sha)
+          if [ "$head_sha" = "$GITHUB_SHA" ]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping obsolete deployment $GITHUB_SHA; dev is at $head_sha"
+            echo 'current=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Configure SSH
+        if: steps.head.outputs.current == 'true'
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Transfer and roll out
+        if: steps.head.outputs.current == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$VPS_HOST" =~ ^[a-zA-Z0-9.:-]+$ && "$VPS_PORT" =~ ^[0-9]+$ ]]
+          repo=${GITHUB_REPOSITORY,,}
+          [[ "$repo" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GHCR_USER" =~ ^[a-zA-Z0-9-]+(\[bot\])?$ ]]
+          target="$VPS_USER@$VPS_HOST"
+          ssh_opts=(-p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          tar -C deployment -cf - compose.prod.yaml rollout.sh | ssh "${ssh_opts[@]}" "$target" "mkdir -p ~/.dinevina/incoming/$GITHUB_SHA && tar -xf - -C ~/.dinevina/incoming/$GITHUB_SHA"
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$target" "bash ~/.dinevina/incoming/$GITHUB_SHA/rollout.sh $repo $GITHUB_SHA '$GHCR_USER'"
