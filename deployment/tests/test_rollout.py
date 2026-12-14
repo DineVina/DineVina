@@ -70,6 +70,14 @@ class RolloutTest(unittest.TestCase):
         self.assertFalse(pathlib.Path(login_dir).exists())
         self.assertNotIn(" compose ", self.log.read_text())
 
+    def test_failed_rollout_also_cleans_registry_credentials(self):
+        self.env.update(FAIL_TAG=FIRST, FAIL_COMMAND="up")
+        result = self.rollout(FIRST, "example")
+        self.assertNotEqual(result.returncode, 0)
+        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
+        self.assertFalse(pathlib.Path(login_dir).exists())
+        self.assertIn(" stop web api", self.log.read_text())
+
     def test_failed_rollout_restores_last_successful_release(self):
         self.assertEqual(self.rollout(FIRST).returncode, 0)
         self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="up")
