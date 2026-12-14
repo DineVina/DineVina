@@ -28,12 +28,15 @@ with socket.socket() as sock:
 
 with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
     config = yaml.safe_load(source.read_text())
-    for name in ("api", "web"):
+    services = [name for name in ("api", "web") if name in config["services"]]
+    for name in services:
         service = config["services"][name]
         service["build"] = {"context": str(ROOT), "dockerfile": f"Dockerfile.{name}"}
         service["image"] = f"localhost/{project}-{name}:test"
         service.pop("ports", None)
-    config["services"]["web"]["ports"] = [f"127.0.0.1:{port}:80"]
+    exposed_service = "web" if "web" in services else "api"
+    target_port = 80 if exposed_service == "web" else 8000
+    config["services"][exposed_service]["ports"] = [f"127.0.0.1:{port}:{target_port}"]
     compose_file = Path(temp) / "compose.yaml"
     compose_file.write_text(yaml.safe_dump(config, sort_keys=False))
     command = ["podman-compose", "-p", project, "-f", str(compose_file)]
@@ -49,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
             except (OSError, urllib.error.URLError):
                 time.sleep(2)
         else:
-            raise RuntimeError("The web proxy did not serve a healthy API within 120 seconds")
+            raise RuntimeError("The stack did not serve a healthy API within 120 seconds")
     except Exception:
         subprocess.run(command + ["logs", "--no-color"], env=env, check=False)
         raise
@@ -57,5 +60,5 @@ with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
         try:
             subprocess.run(command + ["down", "-v"], env=env, check=True)
         finally:
-            for name in ("api", "web"):
+            for name in services:
                 subprocess.run(["podman", "image", "untag", f"localhost/{project}-{name}:test"], check=False)
