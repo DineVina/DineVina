@@ -42,9 +42,8 @@ models/
 Thumbs.db
 *~
 
-# Course submissions under docs/PAs and docs/weekly-reports are versioned.
-# Local working drafts under docs/ans are excluded.
-docs/ans/
+# Documentation is maintained outside this repository.
+/docs/
 
 # Aider chat history and input
 .aider*
