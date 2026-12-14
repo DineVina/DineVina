@@ -82,6 +82,16 @@ docs/adr/                 Architecture decision records
 
 See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Project reports and PDFs belong in `docs/`; screenshots used as evidence may be committed there if they contain no secrets or personal customer data.
 
+## Documentation archive
+
+The public [Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts) contains a copy of `docs/`. To upload updates, join the DineVina organization with write access, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with your own write-enabled token, and run:
+
+```bash
+bash scripts/upload-docs-hf.sh
+```
+
+Review files before uploading: the dataset is public. The script excludes local drafts in `docs/ans/`, dependencies, and common secret and database file names. It uploads new and changed files but does not delete files removed locally.
+
 ## Delivery status
 
 The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). Deployment needs a hosting target and environment configuration; none is configured yet.
