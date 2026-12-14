@@ -84,11 +84,18 @@
   color: var(--red-dark, #a51928);
 }
 
+.staff-rbac-summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--muted, #6b6258);
+}
+
 .staff-rbac-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin-top: 10px;
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -160,6 +167,11 @@
 }
 
 .staff-alert.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   background: #fff1f2;
   border: 1px solid #f2bcc2;
   color: #a51928;

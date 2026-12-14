@@ -1,7 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
-export default function ReservationDialog({ children, label, className, visible = true, busy = false, onClose }: {
+export default function ReservationDialog({
+  children,
+  label,
+  className,
+  visible = true,
+  busy = false,
+  onClose,
+}: {
   children: ReactNode
   label: string
   className: string
@@ -14,8 +21,10 @@ export default function ReservationDialog({ children, label, className, visible 
   useEffect(() => {
     const element = dialog.current
     if (!element || !visible) return
-    element.showModal()
-    return () => element.close()
+    if (!element.open) element.showModal()
+    return () => {
+      if (element.open) element.close()
+    }
   }, [visible])
 
   return (
@@ -27,8 +36,13 @@ export default function ReservationDialog({ children, label, className, visible 
         event.preventDefault()
         if (!busy) onClose()
       }}
+      onMouseDown={(event) => {
+        if (event.target === dialog.current && !busy) onClose()
+      }}
     >
-      <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">×</button>
+      <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">
+        ×
+      </button>
       {children}
     </dialog>
   )

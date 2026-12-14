@@ -1,22 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import AdminAuditDetail from './AdminAuditDetail'
+import AdminScopePanel from './AdminScopePanel'
 import {
   ALL_RESERVATION_STATUSES,
   FALLBACK_DEMO_VENUES,
   formatBookingDate,
   formatStaffApiError,
-  formatVnTimestamp,
-  getActorRoleLabel,
   getAdminReservationDetail,
   getStatusMeta,
   probeRbacAccess,
   searchAdminReservations,
 } from './staffReservationApi'
-import type {
-  RbacProbeResult,
-  StaffReservation,
-  StaffVenueOption,
-} from './staffReservationApi'
+import type { RbacProbeResult, StaffReservation, StaffVenueOption } from './staffReservationApi'
 import './staffReservations.css'
 
 type AdminReservationsProps = {
@@ -181,62 +177,16 @@ export default function AdminReservations({ adminName, venues }: AdminReservatio
         <span><b>{terminalCount}</b>Đã kết thúc / Hủy</span>
       </div>
 
-      <div className="staff-scope-box">
-        <div className="staff-scope-row">
-          <label className="staff-inline-field">
-            <span>Mã quản trị viên</span>
-            <input
-              value={adminId}
-              onChange={(event) => {
-                setAdminId(event.target.value)
-                setPage(1)
-              }}
-              placeholder="admin-001"
-            />
-          </label>
-        </div>
-
-        <details>
-          <summary style={{ cursor: 'pointer', fontSize: '.8rem', color: 'var(--muted)' }}>
-            Kiểm tra phân quyền nâng cao
-          </summary>
-          <div className="staff-rbac-bar" style={{ marginTop: 10 }}>
-            <span>Kiểm tra phân quyền Admin API:</span>
-            <button
-              type="button"
-              className="outline-button"
-              disabled={probing}
-              onClick={() => runAdminRbacProbe('partner-role')}
-            >
-              Thử bằng quyền Partner (403)
-            </button>
-            <button
-              type="button"
-              className="outline-button"
-              disabled={probing}
-              onClick={() => runAdminRbacProbe('unauthenticated')}
-            >
-              Thử không có Header xác thực (401)
-            </button>
-          </div>
-
-          {rbacProbe && (
-            <div
-              className={`staff-probe-result ${rbacProbe.blocked ? 'ok' : 'warn'}`}
-              role="status"
-            >
-              <b>
-                {rbacProbe.blocked ? '✓ API đã chặn đúng phân quyền:' : 'Kết quả:'} HTTP{' '}
-                {rbacProbe.status} · {rbacProbe.code}
-              </b>
-              <span>
-                Endpoint: <code>{rbacProbe.endpoint}</code> · Role gửi đi:{' '}
-                <code>{rbacProbe.roleSent}</code> — {rbacProbe.message}
-              </span>
-            </div>
-          )}
-        </details>
-      </div>
+      <AdminScopePanel
+        adminId={adminId}
+        onAdminIdChange={(value) => {
+          setAdminId(value)
+          setPage(1)
+        }}
+        probing={probing}
+        rbacProbe={rbacProbe}
+        onRunProbe={runAdminRbacProbe}
+      />
 
       <form className="staff-filter-bar" onSubmit={handleSearchSubmit}>
         <label className="staff-search-grow">
@@ -307,7 +257,10 @@ export default function AdminReservations({ adminName, venues }: AdminReservatio
 
       {errorMessage && (
         <div className="staff-alert error" role="alert">
-          ! {errorMessage}
+          <span>! {errorMessage}</span>
+          <button type="button" className="outline-button" onClick={refreshList}>
+            Thử lại
+          </button>
         </div>
       )}
 
@@ -348,7 +301,7 @@ export default function AdminReservations({ adminName, venues }: AdminReservatio
                         className="outline-button"
                         onClick={() => setSelectedId(item.id)}
                       >
-                        {active ? 'Đang xem' : 'Xem audit log'}
+                        {active ? 'Đang xem' : 'Xem nhật ký'}
                       </button>
                     </div>
                   </article>
@@ -359,112 +312,20 @@ export default function AdminReservations({ adminName, venues }: AdminReservatio
 
           {total > 15 && (
             <nav className="staff-pagination" aria-label="Phân trang tra cứu quản trị">
-              <button
-                type="button"
-                className="outline-button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </button>
-              <span>
-                Trang {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                className="outline-button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </button>
+              <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
+              <span>Trang {page} / {totalPages}</span>
+              <button type="button" className="outline-button" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Trang sau</button>
             </nav>
           )}
         </div>
 
-        <aside className="admin-detail-column" aria-label="Chi tiết kiểm toán đặt bàn">
-          {!selectedId ? (
-            <div className="staff-empty">
-              Chọn một đơn đặt bàn bên trái để xem chi tiết và toàn bộ lịch sử thay đổi trạng thái.
-            </div>
-          ) : detailLoading ? (
-            <p className="staff-empty" role="status">
-              Đang tải chi tiết kiểm toán…
-            </p>
-          ) : detailError ? (
-            <div className="staff-alert error" role="alert">
-              ! {detailError}
-            </div>
-          ) : detail ? (
-            <div className="admin-audit-detail">
-              <div className="staff-card-title-row">
-                <h4>Đơn {detail.reservation_code}</h4>
-                <span className={`staff-badge ${getStatusMeta(detail.status).tone}`}>
-                  {getStatusMeta(detail.status).label}
-                </span>
-              </div>
-
-              <dl className="admin-audit-meta">
-                <div>
-                  <dt>ID bản ghi</dt>
-                  <dd><code>{detail.id}</code></dd>
-                </div>
-                <div>
-                  <dt>Nhà hàng</dt>
-                  <dd>{detail.venue_name || detail.venue_id} (<code>{detail.venue_id}</code>)</dd>
-                </div>
-                <div>
-                  <dt>Khách hàng</dt>
-                  <dd>
-                    {detail.customer_name} · {detail.customer_phone} (<code>{detail.customer_id}</code>)
-                  </dd>
-                </div>
-                <div>
-                  <dt>Lịch đặt</dt>
-                  <dd>
-                    {formatBookingDate(detail.reserved_date)} lúc {detail.reserved_time} ·{' '}
-                    {detail.party_size} khách
-                  </dd>
-                </div>
-                <div>
-                  <dt>Hạn phản hồi đối tác</dt>
-                  <dd>{formatVnTimestamp(detail.response_deadline)}</dd>
-                </div>
-                <div>
-                  <dt>Hạn hủy trực tuyến (2h)</dt>
-                  <dd>{formatVnTimestamp(detail.cancellation_deadline)}</dd>
-                </div>
-                {detail.special_requests && (
-                  <div>
-                    <dt>Yêu cầu thêm</dt>
-                    <dd>{detail.special_requests}</dd>
-                  </div>
-                )}
-              </dl>
-
-              <div className="staff-history-box">
-                <h5>Lịch sử trạng thái bất biến ({detail.status_history.length} sự kiện)</h5>
-                <ol className="staff-timeline">
-                  {detail.status_history.map((entry) => (
-                    <li key={entry.id}>
-                      <div className="staff-timeline-head">
-                        <b>
-                          {entry.from_state ? `${entry.from_state} → ` : ''}
-                          {entry.to_state}
-                        </b>
-                        <span>
-                          {formatVnTimestamp(entry.created_at)} ·{' '}
-                          {getActorRoleLabel(entry.actor_role)} (<code>{entry.actor_id}</code>)
-                        </span>
-                      </div>
-                      {entry.reason && <p>{entry.reason}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          ) : null}
-        </aside>
+        <AdminAuditDetail
+          selectedId={selectedId}
+          detailLoading={detailLoading}
+          detailError={detailError}
+          detail={detail}
+          onRetry={refreshList}
+        />
       </div>
     </section>
   )
