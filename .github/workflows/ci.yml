@@ -56,7 +56,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
-      - run: docker build -f Dockerfile.web -t dinevina-web:ci .
       - name: Test deployment and rollback logic
         run: python3 -m unittest discover -s deployment/tests -v
       - name: Smoke test production Compose stack
@@ -71,7 +70,6 @@ jobs:
         run: |
           set -euo pipefail
           docker tag dinevina-api:ci ghcr.io/local/dinevina-api:ci
-          docker tag dinevina-web:ci ghcr.io/local/dinevina-web:ci
           compose=(docker compose --project-name dinevina-ci -f deployment/compose.prod.yaml)
           cleanup() {
             status=$?

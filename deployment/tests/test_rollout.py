@@ -37,6 +37,7 @@ class RolloutTest(unittest.TestCase):
             '  [[ "${FAIL_LOGIN:-0}" != 1 ]]\n'
             '  exit\n'
             'fi\n'
+            'if [[ "$*" == *"config --services"* && "${OLD_WEB_TAG:-none}" == "$IMAGE_TAG" ]]; then printf "web\\napi\\ndb\\n"; fi\n'
             'if [[ "$IMAGE_TAG" == "$FAIL_TAG" && "$*" == *" $FAIL_COMMAND"* ]]; then exit 1; fi\n'
         )
         docker.chmod(0o755)
@@ -76,7 +77,7 @@ class RolloutTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
         self.assertFalse(pathlib.Path(login_dir).exists())
-        self.assertIn(" stop web api", self.log.read_text())
+        self.assertIn(" stop api", self.log.read_text())
 
     def test_failed_rollout_restores_last_successful_release(self):
         self.assertEqual(self.rollout(FIRST).returncode, 0)
@@ -95,11 +96,25 @@ class RolloutTest(unittest.TestCase):
         lines = self.log.read_text().splitlines()
         self.assertFalse(any(line.startswith(SECOND) and " up " in line for line in lines))
 
+    def test_web_port_transition_rolls_back_after_api_failure(self):
+        self.assertEqual(self.rollout(FIRST).returncode, 0)
+        self.env.update(OLD_WEB_TAG=FIRST, FAIL_TAG=SECOND, FAIL_COMMAND="up")
+        result = self.rollout(SECOND)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
+        lines = self.log.read_text().splitlines()
+        stopped = next(i for i, line in enumerate(lines) if line.startswith(FIRST) and " stop web" in line)
+        attempted = next(i for i, line in enumerate(lines) if line.startswith(SECOND) and " up -d --wait" in line)
+        restored = next(i for i, line in enumerate(lines[attempted + 1:], attempted + 1)
+                        if line.startswith(FIRST) and " up -d --wait" in line)
+        self.assertLess(stopped, attempted)
+        self.assertGreater(restored, attempted)
+
     def test_first_rollout_failure_stops_application(self):
         self.env.update(FAIL_TAG=FIRST, FAIL_COMMAND="up")
         self.assertNotEqual(self.rollout(FIRST).returncode, 0)
         self.assertFalse((self.state / "current").exists())
-        self.assertIn(" stop web api", self.log.read_text())
+        self.assertIn(" stop api", self.log.read_text())
 
 
 if __name__ == "__main__":
