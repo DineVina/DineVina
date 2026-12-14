@@ -8,6 +8,7 @@ on:
       - 'requirements.txt'
       - 'requirements-dev.txt'
       - 'Dockerfile.api'
+      - 'scripts/podman-smoke.py'
       - 'deployment/**'
       - '.github/workflows/ci.yml'
       - '.github/workflows/deploy-dev.yml'
@@ -66,7 +67,7 @@ jobs:
         id: head
         run: |
           git fetch --no-tags --depth=1 origin dev
-          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- backend requirements.txt requirements-dev.txt Dockerfile.api deployment .github/workflows/ci.yml .github/workflows/deploy-dev.yml; then
+          if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- backend requirements.txt requirements-dev.txt Dockerfile.api scripts/podman-smoke.py deployment .github/workflows/ci.yml .github/workflows/deploy-dev.yml; then
             echo 'current=true' >> "$GITHUB_OUTPUT"
           else
             echo "Skipping $GITHUB_SHA because dev has newer backend or deployment changes"
