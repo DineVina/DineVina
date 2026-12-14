@@ -84,7 +84,7 @@ See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Proj
 
 ## Documentation archive
 
-The public [Hugging Face dataset](https://huggingface.co/datasets/nhankuun2006/DineVina-artifacts) contains a copy of `docs/`. To upload updates, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with an account that can write to the dataset, and run:
+The public [Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts) contains a copy of `docs/`. To upload updates, join the DineVina organization with write access, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with your own write-enabled token, and run:
 
 ```bash
 bash scripts/upload-docs-hf.sh
