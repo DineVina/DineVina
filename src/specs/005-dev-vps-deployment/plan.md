@@ -10,7 +10,7 @@ The VPS uses `~/.dinevina/.env` for runtime settings, `releases/<sha>/compose.pr
 
 - Use `push` on `dev` instead of a PR-closed event: the actual resulting branch SHA is tested and deployed for merge, squash, and rebase merges.
 - Use a reusable CI workflow rather than `workflow_run`: the workflow and tested SHA come from the same `dev` commit, without requiring the CD workflow to exist on the repository default branch.
-- Use GHCR SHA tags, not `latest`; the VPS authenticates separately for private packages using a read-only PAT. Retain the deployed and previous image tags in registry cleanup policy.
+- Use GHCR SHA tags, not `latest`; the workflow supplies its short-lived read-only package token to the VPS; Docker credentials are stored temporarily and removed on exit. Retain the deployed and previous image tags in registry cleanup policy.
 - Pin the VPS SSH host key through `known_hosts`; configure a dedicated deploy account. Docker group membership grants root-equivalent access.
 - Compose recreates containers; health checks cover API readiness and access through nginx. This is not a load-balanced zero-downtime rollout.
 - The backend initializes tables and demo fixtures at startup. SQL migrations are not applied by this pipeline. Before schema changes, coordinate an idempotent migration, compatibility with the previous image, and a tested backup/restore plan.

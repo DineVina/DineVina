@@ -30,19 +30,45 @@ class RolloutTest(unittest.TestCase):
         docker.write_text(
             '#!/usr/bin/env bash\n'
             'printf "%s %s\\n" "$IMAGE_TAG" "$*" >> "$MOCK_LOG"\n'
+            'if [[ "$1" == login ]]; then\n'
+            '  cat >/dev/null\n'
+            '  printf "%s" "$DOCKER_CONFIG" > "$MOCK_LOGIN_DIR"\n'
+            '  printf "temporary credentials" > "$DOCKER_CONFIG/config.json"\n'
+            '  [[ "${FAIL_LOGIN:-0}" != 1 ]]\n'
+            '  exit\n'
+            'fi\n'
             'if [[ "$IMAGE_TAG" == "$FAIL_TAG" && "$*" == *" $FAIL_COMMAND"* ]]; then exit 1; fi\n'
         )
         docker.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), PATH=f"{bindir}:{os.environ['PATH']}",
-                        MOCK_LOG=str(self.log), FAIL_TAG="none", FAIL_COMMAND="none")
+                        MOCK_LOG=str(self.log), MOCK_LOGIN_DIR=str(root / "login-dir"),
+                        FAIL_TAG="none", FAIL_COMMAND="none")
         for sha in (FIRST, SECOND):
             incoming = self.state / "incoming" / sha
             incoming.mkdir(parents=True)
             (incoming / "compose.prod.yaml").write_text(COMPOSE.read_text())
 
-    def rollout(self, sha):
-        return subprocess.run(["bash", str(ROLLOUT), "example/repo", sha],
-                              env=self.env, capture_output=True, text=True, check=False)
+    def rollout(self, sha, registry_user=None):
+        args = ["bash", str(ROLLOUT), "example/repo", sha]
+        if registry_user:
+            args.append(registry_user)
+        return subprocess.run(args, input="test-token", env=self.env,
+                              capture_output=True, text=True, check=False)
+
+    def test_temporary_registry_credentials_are_removed(self):
+        result = self.rollout(FIRST, "example")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
+        self.assertFalse(pathlib.Path(login_dir).exists())
+        self.assertNotIn("test-token", result.stdout + result.stderr + self.log.read_text())
+
+    def test_failed_login_cleans_credentials_before_changing_containers(self):
+        self.env["FAIL_LOGIN"] = "1"
+        result = self.rollout(FIRST, "example")
+        self.assertNotEqual(result.returncode, 0)
+        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
+        self.assertFalse(pathlib.Path(login_dir).exists())
+        self.assertNotIn(" compose ", self.log.read_text())
 
     def test_failed_rollout_restores_last_successful_release(self):
         self.assertEqual(self.rollout(FIRST).returncode, 0)
