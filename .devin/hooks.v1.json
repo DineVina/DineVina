@@ -1,0 +1,14 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "^(write|edit)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "\"$DEVIN_PROJECT_DIR/scripts/hooks/run-hook.sh\" --devin-hook",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}

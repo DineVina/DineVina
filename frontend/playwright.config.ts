@@ -1,4 +1,17 @@
+import { execSync } from 'node:child_process'
 import { defineConfig, devices } from '@playwright/test'
+
+function hasBun(): boolean {
+  if (process.versions.bun) return true
+  try {
+    execSync(process.platform === 'win32' ? 'where bun' : 'command -v bun', { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const pkgRunner = hasBun() ? 'bun' : 'npm'
 
 // Runs the F5 customer suite (tests/) and the F7 partner suite (tests-e2e/)
 // against a real FastAPI backend and the Vite dev server.
@@ -30,7 +43,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
+      command: `${pkgRunner} run dev -- --host 127.0.0.1 --port 5173 --strictPort`,
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
