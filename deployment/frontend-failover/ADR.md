@@ -2,6 +2,9 @@
 
 Status: Accepted and deployed on 2026-12-15
 
+The deployment-triggered sync and previous-index retention below are proposed
+in this change and require the VM and GitHub configuration in the runbook.
+
 ## Context
 
 DineVina needs a demonstrable frontend availability scenario for a course
@@ -16,8 +19,10 @@ Use the existing VM's TLS Nginx as the public reverse proxy for
 `dinevina-web.vercel.app` over verified HTTPS. On connection failure or selected
 5xx responses, serve the most recent successfully mirrored Vercel build from
 the VM. Mirror the Vite entry point and assets every five minutes using a
-systemd timer, publishing the entry point only after downloads succeed and the
-origin entry point remains unchanged. Route `/api/` directly to the existing
+systemd timer and request a sync on a successful Vercel status for the current
+`dev` commit. Publish the entry point only after recognized assets download and
+the origin entry point remains unchanged. Save the preceding entry point and
+retain its assets for manual rollback. Route `/api/` directly to the existing
 backend configured for Vercel. Preserve the previous VM Nginx configuration
 for rollback.
 
@@ -39,7 +44,9 @@ The setup demonstrates recovery from selected Vercel frontend failures without
 changing the user-facing domain. GCP VM/Nginx, DuckDNS and the shared API and
 database remain common dependencies. The fallback can lag a deployment by a
 sync interval, and assets for a newly loaded version can be missing during that
-window. The current backend connection uses HTTP. The regex-based mirror must
+window. The status trigger can be delayed, missed, or arrive before the public
+Vercel alias updates; it does not prove a particular release was mirrored. The
+timer provides another attempt. The current backend connection uses HTTP. The regex-based mirror must
 be revisited if the frontend starts emitting other asset formats or paths.
 These limitations and follow-up work are tracked in
 [issue #67](https://github.com/nhankun2006/DineVina/issues/67).

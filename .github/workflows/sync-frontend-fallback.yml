@@ -1,0 +1,64 @@
+name: Sync frontend fallback
+
+on:
+  status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-fallback-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.context == 'Vercel' && github.event.state == 'success' &&
+       startsWith(github.event.target_url, 'https://vercel.com/guthib/dinevina-web/'))
+    runs-on: ubuntu-latest
+    environment: frontend-fallback
+    steps:
+      - name: Check deployment is for the current dev commit
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          STATUS_SHA: ${{ github.event.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == refs/heads/dev ]] || exit 1
+          else
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha)
+            if [[ "$STATUS_SHA" != "$head_sha" ]]; then
+              echo 'Skipping status for a commit other than current dev'
+              echo 'sync=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo 'sync=true' >> "$GITHUB_OUTPUT"
+      - name: Configure SSH
+        if: steps.head.outputs.sync == 'true'
+        env:
+          SSH_KEY: ${{ secrets.FALLBACK_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.FALLBACK_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Start fallback synchronization
+        if: steps.head.outputs.sync == 'true'
+        env:
+          FALLBACK_HOST: ${{ secrets.FALLBACK_HOST }}
+          FALLBACK_USER: ${{ secrets.FALLBACK_USER }}
+          FALLBACK_PORT: ${{ vars.FALLBACK_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$FALLBACK_USER" =~ ^[a-z_][a-z0-9_-]*$ && "$FALLBACK_HOST" =~ ^[a-zA-Z0-9.:-]+$ && "$FALLBACK_PORT" =~ ^[0-9]+$ ]]
+          ssh -p "$FALLBACK_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$FALLBACK_USER@$FALLBACK_HOST" sudo -n systemctl start dinevina-frontend-sync.service
