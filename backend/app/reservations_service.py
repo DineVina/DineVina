@@ -12,6 +12,7 @@ from .auth import ActorContext
 from .models import (
     ReservationModel,
     ReservationStatusHistoryModel,
+    VenueAvailabilitySettingsModel,
     VenueModel,
 )
 from .schemas import (
@@ -381,6 +382,17 @@ def create_reservation(
             422,
             "PAST_DATETIME",
             "Reservation date and time must be in the future.",
+        )
+
+    settings = db.get(VenueAvailabilitySettingsModel, venue.id)
+    if settings is not None and not any(
+        row.day_of_week == reserved_dt.weekday() and row.is_active
+        for row in settings.operating_hours
+    ):
+        raise _raise_api_error(
+            409,
+            "VENUE_CLOSED",
+            "Venue is closed on the requested date.",
         )
 
     if payload.party_size > venue.max_capacity:
