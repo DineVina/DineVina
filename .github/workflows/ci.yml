@@ -58,6 +58,8 @@ jobs:
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
       - name: Test deployment and rollback logic
         run: python3 -m unittest discover -s deployment/tests -v
+      - name: Test frontend fallback synchronization
+        run: python3 -m unittest discover -s deployment/frontend-failover -p 'test_*.py' -v
       - name: Smoke test production Compose stack
         env:
           IMAGE_REPOSITORY: local/dinevina
