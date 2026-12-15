@@ -1,0 +1,13 @@
+# Build using the API image already deployed on the host, pinned by SHA.
+ARG API_IMAGE
+FROM ${API_IMAGE}
+USER root
+RUN apt-get update -qq \
+    && apt-get install -y --no-install-recommends openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+ARG TUNNEL_UID=1001
+ARG TUNNEL_GID=1001
+RUN groupadd -g "$TUNNEL_GID" tunnel \
+    && useradd -u "$TUNNEL_UID" -g "$TUNNEL_GID" -M -s /usr/sbin/nologin tunnel
+USER ${TUNNEL_UID}:${TUNNEL_GID}
+ENTRYPOINT ["ssh"]
