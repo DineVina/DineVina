@@ -53,5 +53,11 @@ while queue:
         queue.extend(ASSET.findall(data))
 if fetch('/') != index:
     raise RuntimeError('Origin changed during sync; keeping previous index')
-write_atomic(ROOT / 'index.html', index)
+current = ROOT / 'index.html'
+if current.exists():
+    previous = current.read_bytes()
+    if previous != index:
+        write_atomic(ROOT / 'previous-index.html', previous)
+if not current.exists() or current.read_bytes() != index:
+    write_atomic(current, index)
 print(f'Synced frontend and {len(seen)} assets')

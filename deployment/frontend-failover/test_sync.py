@@ -56,6 +56,19 @@ class SyncTest(unittest.TestCase):
                 self.run_sync(root, pages)
             self.assertEqual((root / 'index.html').read_bytes(), b'previous release')
 
+    def test_keeps_previous_index_across_repeated_syncs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'index.html').write_bytes(b'old release')
+            pages = {
+                '/': b'<html><script src="/assets/new.js"></script></html>',
+                '/assets/new.js': b'new asset',
+            }
+            self.run_sync(root, pages)
+            self.run_sync(root, pages)
+            self.assertEqual((root / 'index.html').read_bytes(), pages['/'])
+            self.assertEqual((root / 'previous-index.html').read_bytes(), b'old release')
+
 
 if __name__ == '__main__':
     unittest.main()
