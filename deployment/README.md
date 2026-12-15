@@ -48,6 +48,7 @@ An older queued run is skipped if `dev` has newer backend or deployment changes;
 
 ## Operations and recovery
 
+- For interactive access and read-only resource checks, see [SSH access to the dev EC2 instance](aws-ec2-ssh.md).
 - `~/.dinevina/current` identifies the last healthy SHA; release-specific Compose files are in `~/.dinevina/releases/`. Logs: `docker compose --project-name dinevina-dev --env-file ~/.dinevina/.env -f ~/.dinevina/releases/$(cat ~/.dinevina/current)/compose.prod.yaml logs` with `IMAGE_REPOSITORY` set to the lower-case GitHub `owner/repo` and `IMAGE_TAG` set to the current SHA in the shell.
 - Rollout pulls before changing services and automatically attempts to restore the previous release when health checks fail. A failure before the first successful release stops the app services. Check Actions output and VPS logs if rollback itself fails. To manually restore, set `IMAGE_REPOSITORY` and `IMAGE_TAG` to a retained earlier SHA, then run `docker compose --project-name dinevina-dev --env-file ~/.dinevina/.env -f ~/.dinevina/releases/$IMAGE_TAG/compose.prod.yaml up -d --wait`; after successful verification update `~/.dinevina/current` to that SHA. Coordinate with any running Actions job first.
 - Image rollback does **not** roll back database schema or data. Automatic SQL migrations are not included; maintain compatibility with the previous release and arrange tested backups and migration procedures before schema changes. Never run `docker compose down -v` unless intentionally deleting data.
