@@ -62,7 +62,6 @@ from .seed import (
     seed_f5_database,
     seed_f7_availability_dashboard,
 )
-from .supabase_sync import get_supabase_status, sync_f3_to_supabase
 
 _DB_INITIALIZED = False
 _DB_DEPENDENCY = Depends(get_db)
@@ -81,10 +80,6 @@ def ensure_db_seeded() -> None:
         seed_f3_database(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
         seed_f7_availability_dashboard(session, force_refresh=False)
-    try:
-        sync_f3_to_supabase()
-    except (OSError, RuntimeError, ValueError) as exc:
-        print(f"[SupabaseSync] Non-fatal sync fallback: {exc}")
     _DB_INITIALIZED = True
 
 
@@ -179,7 +174,7 @@ def health() -> dict[str, str]:
 @app.get("/api/supabase-status")
 def supabase_status() -> dict[str, Any]:
     ensure_db_seeded()
-    return get_supabase_status()
+    return {"enabled": False, "reason": "isolated"}
 
 
 @app.get("/api/venues/filters", response_model=FilterOptionsOut)

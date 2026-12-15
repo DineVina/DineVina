@@ -1,5 +1,7 @@
 # Deploy `dev` to an AWS VPS
 
+The EC2 backend now uses PostgreSQL on GCP through a restricted SSH tunnel. Its operating state and recovery notes are in [gcp-database.md](gcp-database.md) and [ADR 0001](adr/0001-gcp-self-hosted-database.md). The Compose database described below is retained for the previous deployment and remains a local-development option; do not replace the live `DATABASE_URL` with it without a data reconciliation and rollback plan.
+
 A push to `dev` that changes `backend/`, API dependencies, `Dockerfile.api`, or deployment/CI configuration runs CI, builds an API image tagged with the commit SHA, publishes it to GHCR, and deploys it over SSH. Merge commits, squash merges and rebase merges all produce a push. The team coordinates changes through pull requests; a matching direct push to `dev` also triggers deployment. Frontend-only changes are deployed separately by Vercel. This single-host Compose rollout recreates containers and can briefly interrupt requests; it is not zero-downtime.
 
 ## 1. Prepare the instance

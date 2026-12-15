@@ -36,6 +36,8 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 
 Backend nằm trong `backend/app`, dùng FastAPI + SQLAlchemy. Migration PostgreSQL thủ công nằm trong `backend/migrations`.
 
+Database tự quản lý trên GCP, trạng thái triển khai và lệnh SSH: [deployment/gcp-database.md](deployment/gcp-database.md). Quyết định kiến trúc: [ADR 0001](deployment/adr/0001-gcp-self-hosted-database.md). Backend EC2 đã dùng PostgreSQL GCP; Auth và Storage Supabase chưa chuyển.
+
 Chạy lint:
 
 ```bash
