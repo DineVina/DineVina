@@ -57,7 +57,10 @@ def _clean_f5_test_rows() -> Iterator[None]:
 
 
 def _future_date_str(days_ahead: int = 10) -> str:
-    return (datetime.now(VN_TZ).date() + timedelta(days=days_ahead)).isoformat()
+    target = datetime.now(VN_TZ).date() + timedelta(days=days_ahead)
+    if target.weekday() == 0:
+        target += timedelta(days=1)
+    return target.isoformat()
 
 
 def _create_booking(
@@ -161,6 +164,30 @@ def test_customer_auth_and_role_isolation() -> None:
         headers=PARTNER_V1,
     )
     assert res_wrong_role.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("venue_id", "expected_status"),
+    [("v-hcmc-001", 409), ("v-hcmc-002", 201)],
+)
+def test_reservation_respects_closed_days(venue_id: str, expected_status: int) -> None:
+    today = datetime.now(VN_TZ).date()
+    monday = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    response = client.post(
+        "/api/reservations",
+        headers=CUST_1,
+        json={
+            "venue_id": venue_id,
+            "reserved_date": monday.isoformat(),
+            "reserved_time": "19:00",
+            "party_size": 2,
+            "customer_name": "Nguyễn Test",
+            "customer_phone": "0909888777",
+        },
+    )
+    assert response.status_code == expected_status, response.text
+    if expected_status == 409:
+        assert response.json()["detail"]["code"] == "VENUE_CLOSED"
 
 
 def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
