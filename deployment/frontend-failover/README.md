@@ -12,18 +12,24 @@ Requests under `/api/` go directly to the same backend used by Vercel. The
 existing backend connection is HTTP and should be upgraded when an HTTPS
 endpoint becomes available.
 
-The systemd timer runs `sync.py` every five minutes. It downloads the Vite
+After setup below, GitHub Actions requests a sync when Vercel reports a
+successful status for the current `dev` commit. The systemd timer also runs
+`sync.py` every five minutes. Both sync the public production origin, not the
+deployment URL in the status. The script downloads the Vite
 entry point and referenced assets, then replaces the fallback index only if
 all downloads succeeded and the origin index did not change during the sync.
-Previously downloaded assets are retained for existing browser sessions.
+When the index changes, the previous index is saved as `previous-index.html`;
+unchanged syncs do not overwrite it. Assets are retained for rollback and
+existing browser sessions.
 Check `systemctl list-timers dinevina-frontend-sync.timer` and
 `journalctl -u dinevina-frontend-sync.service`. Failed syncs retain the last
 complete snapshot. Future frontend deployments should verify that their assets
 are captured by the synchronizer; new asset formats may need support.
 
 This is request-level passive failover; the VM, Nginx, DuckDNS, and the shared
-API remain common dependencies. An outage immediately after a Vercel release
-can leave the fallback up to one timer interval behind. A browser that loaded
+API remain common dependencies. The trigger may be delayed, missed, or arrive
+before the production alias updates; the timer retries. An outage immediately
+after a release can leave the fallback behind. A browser that loaded
 new HTML before the snapshot completed may lack matching assets during an
 outage. The mirror retains old assets and therefore needs disk usage monitoring.
 Vercel 4xx responses and failures after response headers are sent do not trigger
@@ -55,6 +61,35 @@ Validate with `sudo nginx -t` before `sudo systemctl reload nginx`, and restore
 the backup if validation fails. Enable synchronization with
 `sudo systemctl daemon-reload` and
 `sudo systemctl enable --now dinevina-frontend-sync.timer`.
+
+## Trigger setup and rollback
+
+After merging, install the updated `sync.py` on the VM using the installation
+command above. Create a dedicated SSH user and key for GitHub Actions; give
+that user passwordless sudo access only to the exact command
+`/usr/bin/systemctl start dinevina-frontend-sync.service` (verify the
+`systemctl` path on the VM). Restrict the SSH key and protect the private key.
+Create the GitHub environment `frontend-fallback` with these environment secrets:
+
+- `FALLBACK_HOST`, `FALLBACK_USER`, `FALLBACK_SSH_KEY`, and
+  `FALLBACK_KNOWN_HOSTS` (the verified SSH host key entry).
+- Optionally set the environment variable `FALLBACK_PORT` (default `22`).
+
+The workflow listens for the `Vercel` success status for this project's Vercel
+URL and checks that its SHA is the current `dev` head. Failed and old commit
+statuses are ignored; a preview status on the same SHA can also trigger a sync,
+which still reads the production origin. It can also be started
+manually from Actions on `dev`. Check the Actions run and VM journal after a
+production release. The status is only a trigger: confirm the live origin and
+fallback index match after the sync, since the public alias may update later.
+If the workflow or SSH fails, the timer continues to retry independently.
+
+To restore the previous fallback, first disable the workflow and stop the timer
+and any running sync, then atomically replace `index.html` with a copy of
+`previous-index.html`. Verify the restored index and referenced assets on an
+isolated listener. Re-enable the workflow and timer when ready to follow the
+live Vercel release again; otherwise the next sync overwrites the rollback.
+This changes only the fallback served during an origin failure, not Vercel.
 
 Verify `/`, `/gioi-thieu`, an asset referenced by the returned HTML, and
 `/api/health` through the public hostname. Test failover on an isolated local
