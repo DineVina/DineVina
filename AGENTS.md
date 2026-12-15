@@ -15,6 +15,12 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 - Không đưa attribution của AI/agent/bot vào author, co-author, commit message hoặc PR body.
 - Không rewrite/force-push branch đã public nếu chưa có xác nhận rõ ràng của owner.
 
+## Tài liệu khi hoàn thành code
+
+- Trước khi mở PR, agent phải cập nhật hoặc bổ sung tài liệu phù hợp và đưa tài liệu đó vào cùng PR với code. Với thay đổi nhỏ, cập nhật tài liệu liên quan hiện có (ví dụ README, hướng dẫn sử dụng hoặc vận hành); nếu chưa có tài liệu phù hợp, tạo một ghi chú ngắn trong `docs/`. Ghi rõ hành vi thay đổi và cách sử dụng hoặc kiểm tra khi cần.
+- Với feature tương đối lớn hoặc thay đổi có quyết định kiến trúc đáng kể, tạo ADR trong `docs/adr/` hoặc cập nhật ADR liên quan nếu quyết định hiện có được bổ sung. Ví dụ: thay đổi kiến trúc, data model, API contract, tích hợp hoặc luồng nghiệp vụ ảnh hưởng nhiều thành phần. ADR cần nêu bối cảnh, quyết định, các phương án chính và hệ quả; nếu thay thế một quyết định đã được chấp nhận, tạo ADR mới và liên kết hai ADR để giữ lịch sử.
+- Trong PR body, liên kết tài liệu hoặc ADR đã thêm/sửa để reviewer kiểm tra cùng code. Sau khi hoàn tất tài liệu và các bước kiểm tra phù hợp, mở PR vào `dev` để con người review; không merge hoặc bật auto-merge.
+
 ## Environment & Infisical
 
 - Repo liên kết Infisical Cloud (`https://app.infisical.com`, org `DineVina`, environments `dev` và `prod`) qua `.infisical.yaml`.
@@ -212,5 +218,6 @@ Trước khi mở/merge PR implementation:
 - [ ] `./scripts/frontend.sh check:files`
 - [ ] Nếu thay đổi `frontend/package.json`, đã sync `frontend/package-lock.json`
 - [ ] migration SQL và SQLAlchemy model khớp nhau
+- [ ] tài liệu cho thay đổi nhỏ hoặc ADR cho feature lớn đã được thêm/cập nhật và liên kết trong PR body
 - [ ] không commit artifact/cache/database/secret
 - [ ] PR body ghi summary và test plan, không attribution AI/agent/bot
