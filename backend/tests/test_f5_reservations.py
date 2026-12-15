@@ -3,7 +3,7 @@ import os
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -165,6 +165,8 @@ def test_customer_auth_and_role_isolation() -> None:
 
 def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
     target_date = _future_date_str(6)
+    if date.fromisoformat(target_date).weekday() == 0:  # F7 fixture closes on Mondays.
+        target_date = _future_date_str(7)
     idem = f"idem-{uuid4().hex[:8]}"
     res1 = client.post(
         "/api/reservations",
