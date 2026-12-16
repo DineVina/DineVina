@@ -15,7 +15,7 @@ Tại thời điểm kiểm tra, tài khoản trên có `sudo` không cần mậ
 ## Trạng thái thực tế
 
 - Backend hiện chạy trên AWS EC2 theo thông tin của nhóm. Service `dinevina.service` cũ trên GCP đã dừng và bị vô hiệu hóa; source checkout và virtualenv cũ vẫn còn.
-- Nginx trên GCP vẫn phục vụ frontend tĩnh từ `/var/www/dinevina`; `/api/` vẫn trỏ tới backend cũ `127.0.0.1:8000` và sẽ lỗi khi service dừng. Chưa xác minh kết nối tới backend AWS.
+- Theo cấu hình Nginx kiểm tra ngày 2026-12-16, frontend được proxy tới Vercel và dùng bản sao tại `/var/www/dinevina-failover` khi origin gặp một số lỗi; `/api/` được proxy tới backend EC2 tại `15.134.77.76:8080`. Xem [runbook frontend failover](frontend-failover/README.md) để biết route, giới hạn và cách vận hành.
 - PostgreSQL 17.12 trên GCP chỉ lắng nghe trên localhost. Backend EC2 đã được chuyển sang database `dinevina_gcp`; trình duyệt trên Vercel đã kiểm tra thành công `/api/venues` với nhà hàng chỉ có trong bản gộp. Tại thời điểm chuyển có 29 nhà hàng, 54 món, 10 lượt đặt và 2 yêu cầu sự kiện.
 - `dinevina_migration_test` là bản sao riêng để tham chiếu, không kết nối với ứng dụng và không tự đồng bộ: 10 bảng `public` đã được đối chiếu số dòng và nội dung với Supabase. `dinevina_backend_test` và `dinevina_backend_verify` là các bản thử nghiệm riêng. Supabase Cloud chưa bị dừng.
 - Supabase được giữ cô lập: backend không tự đồng bộ hoặc truy vấn Supabase khi khởi động. Endpoint `/api/supabase-status` trả `enabled: false` và lý do `isolated`. Thay đổi mã này có hiệu lực sau khi backend mới được triển khai.
