@@ -28,6 +28,10 @@ with socket.socket() as sock:
 
 with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
     config = yaml.safe_load(source.read_text())
+    if "db" not in config["services"]:
+        test_db = yaml.safe_load((ROOT / "deployment/tests/compose.postgres.yaml").read_text())
+        config["services"]["db"] = test_db["services"]["db"]
+        config["services"]["api"]["depends_on"] = test_db["services"]["api"]["depends_on"]
     services = [name for name in ("api", "web") if name in config["services"]]
     for name in services:
         service = config["services"][name]
@@ -54,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
         else:
             raise RuntimeError("The stack did not serve a healthy API within 120 seconds")
     except Exception:
-        subprocess.run(command + ["logs", "--no-color"], env=env, check=False)
+        subprocess.run(command + ["logs"], env=env, check=False)
         raise
     finally:
         try:
