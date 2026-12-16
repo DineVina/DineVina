@@ -56,8 +56,8 @@ infisical secrets-manager secrets export --env dev --format dotenv --output-file
 ### Inject in memory without writing `.env`
 
 ```bash
-infisical run --env=dev -- PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
-infisical run --env=dev -- PYTHONPATH=backend .venv/bin/pytest backend/tests -q
+infisical run --env=dev -- env PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
+infisical run --env=dev -- env PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ```
 
 ## Step 3: Validate Keys (No Values Printed)
@@ -90,4 +90,4 @@ After confirming with the user which environment (`dev` or `prod`) to update:
 
 `scripts/sync-env.sh --push` uploads only non-empty `KEY=VALUE` lines and suppresses secret values from terminal output.
 
-See `docs/infisical-env-sync.md` for full onboarding, MCP client setup (`https://app.infisical.com/api/mcp`), and troubleshooting.
+See `deployment/infisical-env-sync.md` for onboarding, environment selection, and troubleshooting.
