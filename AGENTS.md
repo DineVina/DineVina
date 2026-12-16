@@ -24,7 +24,7 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 ## Environment & Infisical
 
 - Repo liên kết Infisical Cloud (`https://app.infisical.com`, org `DineVina`, environments `dev` và `prod`) qua `.infisical.yaml`.
-- Skill đa agent: `.agents/skills/infisical-env-sync/SKILL.md`; tài liệu chi tiết: `docs/infisical-env-sync.md`.
+- Skill đa agent: `.agents/skills/infisical-env-sync/SKILL.md`; tài liệu chi tiết: `deployment/infisical-env-sync.md`.
 - Bind profile riêng cho repo (không ghi đè profile mặc định khác): `infisical profile bind dinevina`.
 - Pull/validate/push `.env`: `./scripts/sync-env.sh` (`-e <dev|prod>`, `--check`, `--push`).
 - Hoặc inject trực tiếp không ghi file `.env`: `infisical run --env=dev -- <command>`.
