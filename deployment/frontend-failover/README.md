@@ -12,6 +12,22 @@ Requests under `/api/` go directly to the same backend used by Vercel. The
 existing backend connection is HTTP and should be upgraded when an HTTPS
 endpoint becomes available.
 
+The VM configuration checked on 2026-12-16 listens on ports 80 and 443 on
+IPv4 and IPv6. Its routes are:
+
+| Listener and path | Destination or response |
+| --- | --- |
+| HTTP, host `dinevina-demo.duckdns.org` | 301 redirect to HTTPS, preserving the request URI |
+| HTTP, host `8.231.251.62` | 404 |
+| HTTPS `/api/` | HTTP proxy to `15.134.77.76:8080`, preserving the request URI |
+| HTTPS `/assets/` | Vercel origin; on the selected failures above, serve the matching local fallback asset or return 404 |
+| HTTPS `/` and other paths | Vercel origin; on the selected failures above, serve the local fallback `index.html` |
+
+The HTTPS server recognizes `dinevina-demo.duckdns.org` and `8.231.251.62`;
+its certificate is configured for the DuckDNS hostname. The API route has no
+local fallback. These routes describe the checked configuration, not a live
+health check of either upstream.
+
 After setup below, GitHub Actions requests a sync when Vercel reports a
 successful status for the current `dev` commit. The systemd timer also runs
 `sync.py` every five minutes. Both sync the public production origin, not the
