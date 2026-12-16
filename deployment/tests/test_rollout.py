@@ -88,6 +88,15 @@ class RolloutTest(unittest.TestCase):
         lines = self.log.read_text().splitlines()
         self.assertTrue(any(line.startswith(FIRST) and " up -d --wait" in line for line in lines[3:]))
 
+    def test_rollback_does_not_start_legacy_database(self):
+        self.assertEqual(self.rollout(FIRST).returncode, 0)
+        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="up")
+        self.assertNotEqual(self.rollout(SECOND).returncode, 0)
+        lines = self.log.read_text().splitlines()
+        rollback = [line for line in lines if line.startswith(FIRST) and " up -d --wait" in line][-1]
+        self.assertIn("--no-deps api", rollback)
+        self.assertNotIn(" db", rollback)
+
     def test_failed_pull_leaves_running_release_unchanged(self):
         self.assertEqual(self.rollout(FIRST).returncode, 0)
         self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="pull")
