@@ -124,7 +124,10 @@ def test_availability_settings_validate_time_and_capacity_bounds() -> None:
 
 def test_blocked_slot_lifecycle_and_public_availability() -> None:
     _reset_settings()
-    blocked_date = _future_iso(12)
+    target_date = date.today() + timedelta(days=12)
+    if target_date.weekday() == 0:  # The test settings close the venue on Mondays.
+        target_date += timedelta(days=1)
+    blocked_date = target_date.isoformat()
     payload = {
         "blocked_date": blocked_date,
         "start_time": "18:00",
