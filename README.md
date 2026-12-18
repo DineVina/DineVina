@@ -17,7 +17,7 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 
 ## Environment variables (Infisical)
 
-Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](docs/infisical-env-sync.md) for full details.
+Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](deployment/infisical-env-sync.md) for onboarding, access and troubleshooting.
 
 ```bash
 # 1. First-time setup (isolated from any other Infisical profile you use)
@@ -28,10 +28,10 @@ infisical profile bind dinevina
 ./scripts/sync-env.sh              # pull 'dev' -> .env (chmod 600, backs up previous .env)
 ./scripts/sync-env.sh -e prod      # pull 'prod' -> .env
 ./scripts/sync-env.sh --check      # verify local .env keys against .env.example
-./scripts/sync-env.sh --push       # push non-empty keys from local .env -> Infisical 'dev'
+./scripts/sync-env.sh --push       # only after confirmation; writes non-empty keys to 'dev'
 
 # 3. Or inject in memory without writing .env
-infisical run --env=dev -- PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
+infisical run --env=dev -- env PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
 ```
 
 ## Start with Docker
