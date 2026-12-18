@@ -97,6 +97,15 @@ class RolloutTest(unittest.TestCase):
         self.assertIn("--no-deps api", rollback)
         self.assertNotIn(" db", rollback)
 
+    def test_migration_failure_leaves_running_release_untouched(self):
+        self.assertEqual(self.rollout(FIRST).returncode, 0)
+        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="run")
+        result = self.rollout(SECOND)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
+        lines = self.log.read_text().splitlines()
+        self.assertFalse(any(line.startswith(SECOND) and " up " in line for line in lines))
+
     def test_failed_pull_leaves_running_release_unchanged(self):
         self.assertEqual(self.rollout(FIRST).returncode, 0)
         self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="pull")

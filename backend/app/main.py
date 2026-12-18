@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -75,7 +76,8 @@ def ensure_db_seeded() -> None:
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
-    Base.metadata.create_all(bind=engine)
+    if os.getenv("AUTO_CREATE_SCHEMA", "true").lower() == "true":
+        Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         seed_f3_database(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
