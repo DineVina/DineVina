@@ -21,6 +21,8 @@ The baseline is for an existing schema, not an empty database bootstrap. For a n
      .venv/bin/pytest backend/tests/test_migration_runner.py -q
    ```
 
+   The suite verifies baseline drift, migration order and data preservation, retry after failure, and rejection of changed or missing history.
+
 4. Review and merge the PR into `dev`. CD pulls the SHA-tagged image, applies pending SQL from that same image and only then switches the API. Each migration is recorded with a SHA-256 checksum; never edit, rename or delete an applied file. History must remain a contiguous prefix of the files in the release.
 
 The runner serializes deployments with a PostgreSQL advisory transaction lock, sets a 5-second lock timeout and 5-minute statement timeout, and commits all pending migrations and history together. SQL files must be valid inside one transaction: do not use `BEGIN`, `COMMIT`, `ROLLBACK`, `CREATE INDEX CONCURRENTLY`, or other commands requiring transaction control. Keep migrations short; large backfills and operations with special transaction requirements need a separate, reviewed runbook. Even transactional DDL can lock tables and interrupt requests.
