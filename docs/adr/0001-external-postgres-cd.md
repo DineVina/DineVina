@@ -1,6 +1,6 @@
 # ADR: External PostgreSQL for the EC2 API deployment
 
-Status: Proposed
+Status: Partially superseded by [ADR 0002](0002-versioned-database-migrations.md) for migration execution.
 
 ## Context
 
