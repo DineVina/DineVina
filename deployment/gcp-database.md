@@ -1,6 +1,6 @@
 # PostgreSQL tự quản lý trên GCP
 
-Tài liệu này ghi lại hướng triển khai được chọn và trạng thái khảo sát ngày 2026-12-15. Xem [ADR](adr/0001-gcp-self-hosted-database.md) để biết phạm vi quyết định.
+Tài liệu này ghi lại hướng triển khai được chọn và trạng thái khảo sát ngày 2026-12-15, có cập nhật vận hành ngày 2026-12-16. Xem [ADR](adr/0001-gcp-self-hosted-database.md) để biết phạm vi quyết định.
 
 ## Truy cập máy
 
@@ -14,14 +14,14 @@ Tại thời điểm kiểm tra, tài khoản trên có `sudo` không cần mậ
 
 ## Trạng thái thực tế
 
-- Backend hiện chạy trên AWS EC2 theo thông tin của nhóm. Service `dinevina.service` cũ trên GCP đã dừng và bị vô hiệu hóa; source checkout và virtualenv cũ vẫn còn.
-- Nginx trên GCP vẫn phục vụ frontend tĩnh từ `/var/www/dinevina`; `/api/` vẫn trỏ tới backend cũ `127.0.0.1:8000` và sẽ lỗi khi service dừng. Chưa xác minh kết nối tới backend AWS.
+- Backend hiện chạy trên AWS EC2 theo thông tin của nhóm. Ngày 2026-12-16 đã xóa service `dinevina.service` và virtualenv cũ trên GCP. Source checkout cũ được giữ lại vì có thay đổi chưa commit và file cấu hình riêng.
+- Kiểm tra ngày 2026-12-16: Nginx proxy frontend tới `dinevina-web.vercel.app` và `/api/` tới backend AWS. Khi frontend upstream trả lỗi 500/502/503/504, Nginx dùng bản dự phòng trong `/var/www/dinevina-failover`. Frontend tĩnh cũ `/var/www/dinevina` đã được xóa; bản dự phòng vẫn được giữ lại.
 - PostgreSQL 17.12 trên GCP chỉ lắng nghe trên localhost. Backend EC2 đã được chuyển sang database `dinevina_gcp`; trình duyệt trên Vercel đã kiểm tra thành công `/api/venues` với nhà hàng chỉ có trong bản gộp. Tại thời điểm chuyển có 29 nhà hàng, 54 món, 10 lượt đặt và 2 yêu cầu sự kiện.
-- `dinevina_migration_test` là bản sao riêng để tham chiếu, không kết nối với ứng dụng và không tự đồng bộ: 10 bảng `public` đã được đối chiếu số dòng và nội dung với Supabase. `dinevina_backend_test` và `dinevina_backend_verify` là các bản thử nghiệm riêng. Supabase Cloud chưa bị dừng.
+- Ngày 2026-12-16 đã xóa ba database thử nghiệm `dinevina_migration_test`, `dinevina_backend_test` và `dinevina_backend_verify`; `dinevina_gcp` được giữ lại. Trước đó bản migration test có 10 bảng `public` đã được đối chiếu số dòng và nội dung với Supabase. Supabase Cloud chưa bị dừng.
 - Supabase được giữ cô lập: backend không tự đồng bộ hoặc truy vấn Supabase khi khởi động. Endpoint `/api/supabase-status` trả `enabled: false` và lý do `isolated`. Thay đổi mã này có hiệu lực sau khi backend mới được triển khai.
 - Máy có khoảng 1 GB RAM, 2 CPU và đĩa 30 GB. Không dựng đầy đủ Supabase tự quản lý trên máy này khi chưa đánh giá tài nguyên và ảnh hưởng tới dịch vụ hiện có.
 - Tại thời điểm khảo sát, Supabase có 10 bảng `public`, 0 tài khoản Auth, 0 bucket Storage và 3 chính sách RLS trong `public`. Số lượng có thể thay đổi; kiểm tra lại trước khi di chuyển.
-- Backend EC2 và Supabase có schema khác nhau. Theo lựa chọn của nhóm, bản gộp giữ bản ghi EC2 khi trùng ID, thêm 3 nhà hàng, 3 món và 4 lượt đặt từ Supabase. `dinevina_backend_verify` là bản gộp thử nghiệm, tách khỏi database đang phục vụ Vercel.
+- Backend EC2 và Supabase có schema khác nhau. Theo lựa chọn của nhóm, bản gộp giữ bản ghi EC2 khi trùng ID, thêm 3 nhà hàng, 3 món và 4 lượt đặt từ Supabase. `dinevina_backend_verify` từng là bản gộp thử nghiệm, tách khỏi database đang phục vụ Vercel, và đã được xóa.
 
 ## Bản xuất và kiểm thử
 

@@ -38,7 +38,11 @@ rollback() {
   echo "Rollout failed; attempting to restore the previous release." >&2
   if [[ -n "$previous" ]]; then
     export IMAGE_TAG="$previous"
-    compose "$root/releases/$previous" up -d --wait --wait-timeout 120 || echo 'Rollback failed; inspect docker compose logs on the VPS.' >&2
+    services=(api)
+    if compose "$root/releases/$previous" config --services | grep -Fxq web; then
+      services+=(web)
+    fi
+    compose "$root/releases/$previous" up -d --wait --wait-timeout 120 --no-deps "${services[@]}" || echo 'Rollback failed; inspect docker compose logs on the VPS.' >&2
   else
     compose "$release" stop api || true
     echo 'No previous release exists; application services stopped.' >&2
