@@ -1,0 +1,1 @@
+Place reviewed, forward-only PostgreSQL migrations here as `0001_description.sql`, `0002_description.sql`, etc. Applied files are immutable. See the migration guide for transaction and compatibility requirements.

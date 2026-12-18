@@ -1,6 +1,8 @@
 # Disposable PostgreSQL for CI only; production uses an external database.
 services:
   api:
+    environment:
+      AUTO_CREATE_SCHEMA: "true"
     depends_on:
       db:
         condition: service_healthy

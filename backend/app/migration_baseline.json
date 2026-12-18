@@ -1,0 +1,1261 @@
+{
+  "dishes": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "category_name",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "name",
+        "nullable": false,
+        "type": "VARCHAR(200)"
+      },
+      {
+        "default": null,
+        "name": "description",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "price_vnd",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "image_url",
+        "nullable": false,
+        "type": "VARCHAR(500)"
+      },
+      {
+        "default": null,
+        "name": "dietary_tags",
+        "nullable": false,
+        "type": "JSON"
+      },
+      {
+        "default": null,
+        "name": "is_signature",
+        "nullable": false,
+        "type": "BOOLEAN"
+      },
+      {
+        "default": null,
+        "name": "is_available",
+        "nullable": false,
+        "type": "BOOLEAN"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venues"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_dishes_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "name"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_dishes_name",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_dishes_venue_id",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": []
+  },
+  "event_inquiries": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "inquiry_code",
+        "nullable": false,
+        "type": "VARCHAR(24)"
+      },
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "customer_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "customer_name",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "customer_phone",
+        "nullable": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "occasion",
+        "nullable": false,
+        "type": "VARCHAR(160)"
+      },
+      {
+        "default": null,
+        "name": "preferred_date",
+        "nullable": false,
+        "type": "VARCHAR(10)"
+      },
+      {
+        "default": null,
+        "name": "party_size",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "budget_min_vnd",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "budget_max_vnd",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "special_needs",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "status",
+        "nullable": false,
+        "type": "VARCHAR(40)"
+      },
+      {
+        "default": null,
+        "name": "last_message_preview",
+        "nullable": false,
+        "type": "VARCHAR(300)"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venues"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "customer_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_customer_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id",
+          "status",
+          "preferred_date"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_dashboard",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "inquiry_code"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_inquiry_code",
+        "unique": true
+      },
+      {
+        "column_names": [
+          "preferred_date"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_preferred_date",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_status",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "updated_at"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_updated_at",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_event_inquiries_venue_id",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": []
+  },
+  "reservation_status_history": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "reservation_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "from_state",
+        "nullable": true,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "to_state",
+        "nullable": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "actor_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "actor_role",
+        "nullable": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "reason",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "reservation_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "reservations"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "created_at"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservation_status_history_created_at",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservation_status_history_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "reservation_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservation_status_history_reservation_id",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": []
+  },
+  "reservations": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "reservation_code",
+        "nullable": false,
+        "type": "VARCHAR(24)"
+      },
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "customer_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "customer_name",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "customer_phone",
+        "nullable": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "reserved_date",
+        "nullable": false,
+        "type": "VARCHAR(10)"
+      },
+      {
+        "default": null,
+        "name": "reserved_time",
+        "nullable": false,
+        "type": "VARCHAR(5)"
+      },
+      {
+        "default": null,
+        "name": "party_size",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "special_requests",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "status",
+        "nullable": false,
+        "type": "VARCHAR(32)"
+      },
+      {
+        "default": null,
+        "name": "idempotency_key",
+        "nullable": true,
+        "type": "VARCHAR(128)"
+      },
+      {
+        "default": null,
+        "name": "response_deadline",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "cancellation_deadline",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venues"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "venue_id",
+          "reserved_date",
+          "reserved_time",
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_res_slot_lookup",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "customer_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_customer_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "reservation_code"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_reservation_code",
+        "unique": true
+      },
+      {
+        "column_names": [
+          "reserved_date"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_reserved_date",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "reserved_time"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_reserved_time",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_status",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_reservations_venue_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "customer_id",
+          "idempotency_key"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": "uq_customer_idempotency",
+        "name": "uq_customer_idempotency",
+        "unique": true
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": [
+      {
+        "column_names": [
+          "customer_id",
+          "idempotency_key"
+        ],
+        "name": "uq_customer_idempotency"
+      }
+    ]
+  },
+  "venue_availability_settings": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "default_slot_capacity",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "slot_granularity_minutes",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "revision",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "updated_by",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venues"
+      }
+    ],
+    "indexes": [],
+    "primary_key": [
+      "venue_id"
+    ],
+    "unique_constraints": []
+  },
+  "venue_blocked_slots": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "blocked_date",
+        "nullable": false,
+        "type": "DATE"
+      },
+      {
+        "default": null,
+        "name": "start_time",
+        "nullable": false,
+        "type": "TIME"
+      },
+      {
+        "default": null,
+        "name": "end_time",
+        "nullable": false,
+        "type": "TIME"
+      },
+      {
+        "default": null,
+        "name": "reason",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "status",
+        "nullable": false,
+        "type": "VARCHAR(20)"
+      },
+      {
+        "default": null,
+        "name": "created_by",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "cancelled_by",
+        "nullable": true,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "cancelled_at",
+        "nullable": true,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "venue_id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venue_availability_settings"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "venue_id",
+          "blocked_date",
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_blocked_slots_lookup",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "blocked_date"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venue_blocked_slots_blocked_date",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venue_blocked_slots_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venue_blocked_slots_venue_id",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": []
+  },
+  "venue_operating_hours": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "venue_id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "day_of_week",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "open_time",
+        "nullable": false,
+        "type": "TIME"
+      },
+      {
+        "default": null,
+        "name": "close_time",
+        "nullable": false,
+        "type": "TIME"
+      },
+      {
+        "default": null,
+        "name": "is_active",
+        "nullable": false,
+        "type": "BOOLEAN"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      },
+      {
+        "default": null,
+        "name": "updated_at",
+        "nullable": false,
+        "type": "TIMESTAMP"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "constrained_columns": [
+          "venue_id"
+        ],
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "venue_id"
+        ],
+        "referred_schema": "public",
+        "referred_table": "venue_availability_settings"
+      }
+    ],
+    "indexes": [
+      {
+        "column_names": [
+          "venue_id",
+          "day_of_week"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_operating_hours_venue_day",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venue_operating_hours_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venue_operating_hours_venue_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "venue_id",
+          "day_of_week"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": "uq_operating_hours_day",
+        "name": "uq_operating_hours_day",
+        "unique": true
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": [
+      {
+        "column_names": [
+          "venue_id",
+          "day_of_week"
+        ],
+        "name": "uq_operating_hours_day"
+      }
+    ]
+  },
+  "venues": {
+    "checks": [],
+    "columns": [
+      {
+        "default": null,
+        "name": "id",
+        "nullable": false,
+        "type": "VARCHAR(64)"
+      },
+      {
+        "default": null,
+        "name": "name",
+        "nullable": false,
+        "type": "VARCHAR(200)"
+      },
+      {
+        "default": null,
+        "name": "slug",
+        "nullable": false,
+        "type": "VARCHAR(220)"
+      },
+      {
+        "default": null,
+        "name": "tagline",
+        "nullable": false,
+        "type": "VARCHAR(300)"
+      },
+      {
+        "default": null,
+        "name": "description",
+        "nullable": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "address",
+        "nullable": false,
+        "type": "VARCHAR(300)"
+      },
+      {
+        "default": null,
+        "name": "district",
+        "nullable": false,
+        "type": "VARCHAR(100)"
+      },
+      {
+        "default": null,
+        "name": "city",
+        "nullable": false,
+        "type": "VARCHAR(100)"
+      },
+      {
+        "default": null,
+        "name": "cuisine",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "price_range",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "min_budget_vnd",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "max_budget_vnd",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "max_capacity",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "rating",
+        "nullable": false,
+        "type": "DOUBLE PRECISION"
+      },
+      {
+        "default": null,
+        "name": "review_count",
+        "nullable": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "cover_image",
+        "nullable": false,
+        "type": "VARCHAR(500)"
+      },
+      {
+        "default": null,
+        "name": "gallery_images",
+        "nullable": false,
+        "type": "JSON"
+      },
+      {
+        "default": null,
+        "name": "amenities",
+        "nullable": false,
+        "type": "JSON"
+      },
+      {
+        "default": null,
+        "name": "opening_hours",
+        "nullable": false,
+        "type": "VARCHAR(120)"
+      },
+      {
+        "default": null,
+        "name": "contact_phone",
+        "nullable": false,
+        "type": "VARCHAR(40)"
+      },
+      {
+        "default": null,
+        "name": "cancellation_policy",
+        "nullable": false,
+        "type": "VARCHAR(300)"
+      },
+      {
+        "default": null,
+        "name": "available_slots",
+        "nullable": false,
+        "type": "JSON"
+      },
+      {
+        "default": null,
+        "name": "status",
+        "nullable": false,
+        "type": "VARCHAR(40)"
+      },
+      {
+        "default": null,
+        "name": "is_sample",
+        "nullable": false,
+        "type": "BOOLEAN"
+      },
+      {
+        "default": null,
+        "name": "sample_label",
+        "nullable": false,
+        "type": "VARCHAR(160)"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [
+      {
+        "column_names": [
+          "cuisine"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_cuisine",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "district"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_district",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "id"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_id",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "max_budget_vnd"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_max_budget_vnd",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "max_capacity"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_max_capacity",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "min_budget_vnd"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_min_budget_vnd",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "name"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_name",
+        "unique": false
+      },
+      {
+        "column_names": [
+          "slug"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_slug",
+        "unique": true
+      },
+      {
+        "column_names": [
+          "status"
+        ],
+        "dialect_options": {
+          "postgresql_include": []
+        },
+        "duplicates_constraint": null,
+        "name": "ix_venues_status",
+        "unique": false
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique_constraints": []
+  }
+}

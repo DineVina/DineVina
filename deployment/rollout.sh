@@ -29,6 +29,8 @@ compose() {
 # Download before touching the running containers.
 compose "$release" config --quiet
 compose "$release" pull
+# A failed migration leaves the running release untouched.
+compose "$release" run --rm --no-deps api python -m app.migrate
 previous=''
 if [[ -f "$root/current" ]]; then
   read -r previous < "$root/current"
