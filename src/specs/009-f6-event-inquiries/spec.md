@@ -1,0 +1,27 @@
+# F6 — Event Inquiries and Proposals: Feature Specification
+
+**Status:** Draft. **Trace:** FR-6.1–6.6, FR-5.7, FR-7.3; UC-C12–C13, UC-P07–P09, UC-A04. **Related:** #84, #86. Decision 2026-12-18: confirmation reserves partner-selected seats over a partner-selected time interval against F7 shared capacity.
+
+## Scope and invariants
+
+A signed-in customer submits an inquiry to an approved venue: occasion, positive party size, preferred future date, budget and special needs. Submission is not a confirmed event and does not hold capacity. Authorized venue staff review, request clarification, close as unavailable with explanation, or send a proposal containing menu summary, area, price in positive integer VND, terms, validity and event interval. Proposal versions and messages are immutable historical records. Customer supplies clarification, requests revision, declines, or accepts the current unexpired proposal. Acceptance alone does not confirm or hold capacity. Partner confirms only the accepted version, after an atomic shared F7 capacity recheck, and both parties see its locked agreed terms. Admin can investigate inquiry and history read-only.
+
+For confirmation the partner specifies a start and end aligned to 30-minute slot boundaries and an integer seats-to-reserve from 1 through venue capacity. This interval and seat count are visible to the customer before accepting the proposal; changing either requires a new proposal and acceptance. The selected seats need not equal event party size (e.g. exclusive areas), so any difference must be explicit. Every overlapping F7 slot consumes that many seats, and a capacity check includes active F5 pending/confirmed holds and already confirmed F6 event allocations. No allocation is made for inquiry, clarification, proposal or acceptance. Confirmation is rejected atomically if any slot is closed, blocked, in the past or lacks seats. This extends the earlier F5 plan that left event inventory rules unresolved; no unrelated historical record is silently changed.
+
+## State model
+
+`Submitted → Under review → Clarification requested → Under review`; `Under review → Proposal sent → Revision requested → Under review`; `Proposal sent → Proposal accepted → Event confirmed`. At review a partner can close unavailable with explanation; a customer may decline a sent proposal, closing it. Expired proposals cannot be accepted; partner can send a new version. After confirmation, customer or authorized partner may submit a cancellation request with a reason. The event stays confirmed and holds capacity until an authorized partner or administrator approves the request. Approval atomically records the decision, changes the event to cancelled and releases its allocations; rejection with a reason leaves it confirmed. Both parties can see the decision and history. A partner may approve a partner-initiated request; separation of duties is not required by the product decision. Duplicate or stale decisions cannot release capacity twice.
+
+## Acceptance scenarios
+
+1. An authenticated customer submits a valid inquiry; a persisted history entry and F7 dashboard row appear and survive restart. An unapproved venue, past date or invalid fields is rejected; guest must sign in. Retry with the same idempotency key does not create duplicates.
+2. Partner requests clarification; only the owning customer can respond; messages appear chronologically. Partner closes unavailable only with an explanation. Other customers/venues cannot see or mutate the inquiry.
+3. Partner sends version 1; customer asks for a revision; version 2 preserves version 1. Only the newest unexpired sent version can be accepted; stale or simultaneous accept/revise returns conflict without losing history.
+4. Partner confirms the accepted version. Each 30-minute slot in the agreed interval is locked and rechecked using the same capacity rules and lock order as F5/F7; all allocations, terms and status commit together. Any blocked/full/closed slot, concurrent F5 request or failure produces conflict/rollback with no partial hold.
+5. Given a successful confirmation, later F5 availability and reservation creation include the allocation. Admin reads full history; unauthorized roles are rejected. Submission, acceptance or revision never prematurely affects availability.
+6. Users see retryable storage errors without losing input; externally visible notifications are delivered through a documented mechanism and do not roll back an already committed business transition.
+7. Customer or partner requests cancellation with a reason; capacity remains reserved while the request is pending. A venue-authorized partner or admin accepts or rejects it; acceptance releases every event allocation in the same transaction, and rejection leaves every allocation intact. A foreign customer or partner cannot request or decide, and a duplicate or racing decision has no additional effect.
+
+## Boundaries and contract
+
+Amounts are VND, times use Asia/Ho_Chi_Minh with UTC timestamps. Proposed endpoints cover customer inquiry list/create/detail/respond, partner queue/review/proposals/confirm, cancellation request/decision, and admin support; define typed schemas and status codes before implementation. F7 dashboard's existing inquiry projection is not the full F6 workflow. Changes to confirmed events and the notification channel remain open; no payment/deposit is in scope.
