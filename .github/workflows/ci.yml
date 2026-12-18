@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           docker tag dinevina-api:ci ghcr.io/local/dinevina-api:ci
-          compose=(docker compose --project-name dinevina-ci -f deployment/compose.prod.yaml)
+          compose=(docker compose --project-name dinevina-ci -f deployment/compose.prod.yaml -f deployment/tests/compose.postgres.yaml)
           cleanup() {
             status=$?
             if [ "$status" -ne 0 ]; then "${compose[@]}" logs --no-color; fi
