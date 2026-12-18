@@ -3,7 +3,9 @@
 The architecture and tradeoffs are recorded in [ADR.md](ADR.md). Remaining
 availability work is tracked in [issue #67](https://github.com/nhankun2006/DineVina/issues/67).
 
-`dinevina-demo.duckdns.org` points to the VM. Its TLS Nginx server includes
+The intended hostname is `dinevina-demo.duckdns.org`. On 2026-12-16 it did not
+resolve from the operator's environment; HTTPS succeeded when explicitly mapped
+to the VM IP, so DNS needs investigation. The TLS Nginx server includes
 `/etc/nginx/snippets/dinevina-frontend-failover.conf`. Nginx proxies frontend
 requests to `dinevina-web.vercel.app`, verifies its TLS certificate, and serves
 `/var/www/dinevina-failover` when the origin times out or returns 500, 502,
@@ -36,9 +38,11 @@ Vercel 4xx responses and failures after response headers are sent do not trigger
 this fallback.
 
 The previous server configuration is saved on the VM at
-`/etc/nginx/sites-available/default.dinevina-backup`. To restore it, copy that
-file over `/etc/nginx/sites-available/default`, run `sudo nginx -t`, then
-`sudo systemctl reload nginx`; disable the timer separately if no longer needed.
+`/etc/nginx/sites-available/default.dinevina-backup`. It predates the removal
+of the old static frontend and backend service on 2026-12-16, so do not restore
+it unchanged: inspect and update its paths and upstreams first. Validate any
+replacement with `sudo nginx -t` before reloading, and disable the timer
+separately if no longer needed.
 
 ## Installation on the existing VM
 
@@ -56,7 +60,7 @@ sudo install -m 644 deployment/frontend-failover/dinevina-frontend-sync.service 
 Back up the existing Nginx server configuration outside its enabled include
 paths. Replace its existing frontend and `/api/` locations with
 `include /etc/nginx/snippets/dinevina-frontend-failover.conf;` inside the TLS
-server block; keep its HTTPS certificate and HTTP redirect configuration.
+server block; keep its HTTPS certificate and review the HTTP server configuration.
 Validate with `sudo nginx -t` before `sudo systemctl reload nginx`, and restore
 the backup if validation fails. Enable synchronization with
 `sudo systemctl daemon-reload` and
