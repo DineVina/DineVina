@@ -3,12 +3,19 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from .auth import ActorContext, require_roles
+from .auth import (
+    SESSION_COOKIE_NAME,
+    ActorContext,
+    allow_demo_login,
+    get_current_actor,
+    issue_session_token,
+    require_roles,
+)
 from .availability_service import (
     calculate_public_availability,
     cancel_blocked_slot,
@@ -45,6 +52,8 @@ from .reservations_service import (
 )
 from .schemas import (
     AppliedFiltersOut,
+    AuthSessionCreateIn,
+    AuthSessionOut,
     AvailabilitySettingsOut,
     AvailabilitySettingsUpdateIn,
     BlockedSlotCreateIn,
@@ -68,6 +77,14 @@ from .schemas import (
     VenueListResponse,
     VenueSummaryOut,
 )
+from .security import (
+    classify_portal_origin,
+    get_cors_allow_origin_regex,
+    get_cors_allow_origins,
+    is_role_allowed_for_portal,
+    portal_boundary_enabled,
+    portal_origin_middleware,
+)
 from .seed import (
     seed_f3_database,
     seed_f5_database,
@@ -76,6 +93,7 @@ from .seed import (
 
 _DB_INITIALIZED = False
 _DB_DEPENDENCY = Depends(get_db)
+_ANY_ACTOR = Depends(get_current_actor)
 _CUSTOMER_ACTOR = Depends(require_roles("customer"))
 _PARTNER_ACTOR = Depends(require_roles("partner_staff"))
 _ADMIN_ACTOR = Depends(require_roles("administrator"))
@@ -111,12 +129,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.middleware("http")(portal_origin_middleware)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=get_cors_allow_origins(),
+    allow_origin_regex=get_cors_allow_origin_regex(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-User-Id",
+        "X-User-Role",
+        "X-Partner-Venues",
+    ],
 )
 
 
@@ -183,6 +210,71 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
 def health() -> dict[str, str]:
     ensure_db_seeded()
     return {"status": "ok"}
+
+
+@app.post("/api/auth/session", response_model=AuthSessionOut)
+def create_auth_session(
+    payload: AuthSessionCreateIn,
+    request: Request,
+    response: Response,
+) -> AuthSessionOut:
+    if not allow_demo_login():
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "DEMO_LOGIN_DISABLED",
+                "message": "Demo session issuance is disabled in this environment.",
+            },
+        )
+    if portal_boundary_enabled():
+        portal = classify_portal_origin(request.headers.get("origin"))
+        if portal and not is_role_allowed_for_portal(portal, payload.role):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "FORBIDDEN_PORTAL_ORIGIN",
+                    "message": f"Role '{payload.role}' cannot authenticate from portal '{portal}'.",
+                },
+            )
+    venues = sorted({v.strip() for v in payload.venue_ids if v.strip()})
+    token, expires_at = issue_session_token(payload.user_id, payload.role, venues)
+    is_https = (
+        request.headers.get("x-forwarded-proto", "").lower() == "https"
+        or request.url.scheme == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        secure=is_https,
+        samesite="lax",
+        max_age=86_400,
+        path="/",
+    )
+    return AuthSessionOut(
+        user_id=payload.user_id.strip(),
+        role=payload.role,
+        owned_venue_ids=venues,
+        access_token=token,
+        expires_at=expires_at,
+    )
+
+
+@app.get("/api/auth/session", response_model=AuthSessionOut)
+def read_auth_session(
+    actor: ActorContext = _ANY_ACTOR,
+) -> AuthSessionOut:
+    return AuthSessionOut(
+        user_id=actor.user_id,
+        role=actor.role,
+        owned_venue_ids=sorted(actor.owned_venue_ids),
+    )
+
+
+@app.delete("/api/auth/session")
+def delete_auth_session(response: Response) -> dict[str, str]:
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"status": "signed_out"}
 
 
 @app.get("/api/supabase-status")

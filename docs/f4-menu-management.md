@@ -18,7 +18,8 @@ Yêu cầu actor role `partner_staff` và `venue_id` thuộc danh sách nhà hà
 ## 2. Hiển thị khách hàng (F3)
 
 - `GET /api/venues` và `GET /api/venues/{venue_id}` lọc `DishModel.deleted_at IS NULL` và vẫn giữ chặt điều kiện `VenueModel.status == "approved"`.
-- `frontend/src/VenueDetailModal.tsx` bỏ hoàn toàn `fallbackMenu` cứng, nhóm món theo `menu_categories`, hiển thị badge `Món đặc trưng`, `dietary_tags`, làm mờ và gắn nhãn `Hết món` khi `!is_available`, và hiển thị empty state khi thực đơn trống.
+- `apps/web/src/VenueDetailModal.tsx` bỏ hoàn toàn `fallbackMenu` cứng, nhóm món theo `menu_categories`, hiển thị badge `Món đặc trưng`, `dietary_tags`, làm mờ và gắn nhãn `Hết món` khi `!is_available`, và hiển thị empty state khi thực đơn trống.
+- `apps/partner/src/PartnerMenu.tsx` cung cấp tab `Quản lý menu` trên Cổng đối tác (`apps/partner`), dùng `@dinevina/shared` (`partnerMenuApi`).
 
 ## 3. Database Migration & CI Baseline
 
