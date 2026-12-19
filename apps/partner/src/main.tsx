@@ -4,6 +4,7 @@ import '@dinevina/shared/styles/base.css'
 import '@dinevina/shared/styles/reservations.css'
 import '@dinevina/shared/styles/staffReservations.css'
 import '@dinevina/shared/styles/promotions.css'
+import '@dinevina/shared/styles/eventInquiries.css'
 import '@dinevina/shared/styles/onboarding.css'
 import App from './App'
 

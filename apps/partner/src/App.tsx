@@ -15,6 +15,7 @@ const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
 const PartnerMenu = lazy(() => import('./PartnerMenu'))
 const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
 const PartnerPromotions = lazy(() => import('./PartnerPromotions'))
+const PartnerEvents = lazy(() => import('./PartnerEvents'))
 
 type PartnerSessionState = {
   userId: string
@@ -25,7 +26,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
+  const [tab, setTab] = useState<'queue' | 'events' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [staffIdInput, setStaffIdInput] = useState('partner-demo')
@@ -172,7 +173,7 @@ export default function App() {
               <div>
                 <p className="eyebrow">DineVina Partner · Quản lý vận hành</p>
                 <h1>Điều phối vận hành nhà hàng</h1>
-                <p>Xử lý hàng chờ đặt bàn (F5), quản lý thực đơn nhà hàng (F4), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
+                <p>Xử lý hàng chờ đặt bàn (F5), yêu cầu đặt tiệc (F6), quản lý thực đơn nhà hàng (F4), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
               </div>
               <div className="portal-tabs" role="tablist" aria-label="Phân hệ đối tác">
                 <button
@@ -183,6 +184,15 @@ export default function App() {
                   onClick={() => setTab('queue')}
                 >
                   Xử lý đặt bàn
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'events'}
+                  className={tab === 'events' ? 'active' : ''}
+                  onClick={() => setTab('events')}
+                >
+                  Yêu cầu tiệc
                 </button>
                 <button
                   type="button"
@@ -231,6 +241,13 @@ export default function App() {
                   <PartnerReservations
                     staffName={session.displayName}
                     initialActor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
+                  />
+                ) : tab === 'events' ? (
+                  <PartnerEvents
+                    actor={actor}
+                    staffName={session.displayName}
                     venues={venues}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
