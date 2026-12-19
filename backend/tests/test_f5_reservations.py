@@ -686,3 +686,72 @@ def test_smtp_uses_starttls_and_shared_sender(monkeypatch: pytest.MonkeyPatch) -
     message.set_content('test')
     send_message(message)
     assert calls == ['ehlo', 'starttls', 'ehlo', 'login', 'send']
+
+
+def test_cancellation_email_requires_partner_session_for_owned_venue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.auth import issue_session_token
+    from app.models import CancellationEmailModel
+
+    booking = _create_booking(reserved_date=_future_date_str(22))
+    with SessionLocal() as db:
+        row = db.get(ReservationModel, booking['id'])
+        row.customer_email = 'signed-session@example.test'
+        db.commit()
+    assert client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
+    ).status_code == 200
+    monkeypatch.setenv('AUTH_ALLOW_DEMO_HEADERS', 'false')
+    customer, _ = issue_session_token('test-cust-1', 'customer')
+    foreign, _ = issue_session_token('test-foreign', 'partner_staff', ['v-hcmc-002'])
+    owner, _ = issue_session_token('test-owner', 'partner_staff', ['v-hcmc-001'])
+    url = f"/api/partner/reservations/{booking['id']}/cancel"
+    payload = {'reason': 'Nhà hàng tạm đóng cửa', 'partner_name': 'Chủ quán An'}
+    for token in (customer, foreign):
+        response = client.post(url, json=payload, headers={'Authorization': f'Bearer {token}'})
+        assert response.status_code == 403
+    with SessionLocal() as db:
+        assert db.get(CancellationEmailModel, booking['id']) is None
+    assert client.post(url, json=payload, headers=PARTNER_V1).status_code == 401
+    assert client.post(url, json=payload, headers={'Authorization': f'Bearer {owner}'}).status_code == 200
+    with SessionLocal() as db:
+        queued = db.get(CancellationEmailModel, booking['id'])
+        assert queued is not None
+        assert queued.recipient == 'signed-session@example.test'
+        db.delete(queued)
+        db.commit()
+
+
+def test_concurrent_partner_cancellations_queue_one_email() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.database import engine
+    from app.models import CancellationEmailModel
+
+    if engine.dialect.name != 'postgresql':
+        pytest.skip('PostgreSQL row locking required')
+    booking = _create_booking(reserved_date=_future_date_str(24))
+    with SessionLocal() as db:
+        row = db.get(ReservationModel, booking['id'])
+        row.customer_email = 'concurrent@example.test'
+        db.commit()
+    assert client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
+    ).status_code == 200
+    barrier = Barrier(2)
+
+    def cancel() -> int:
+        with TestClient(app) as concurrent_client:
+            barrier.wait(timeout=10)
+            return concurrent_client.post(
+                f"/api/partner/reservations/{booking['id']}/cancel",
+                json={'reason': 'Bảo trì', 'partner_name': 'Chủ quán'},
+                headers=PARTNER_V1,
+            ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(lambda _: cancel(), range(2))) == [200, 409]
+    with SessionLocal() as db:
+        assert db.query(CancellationEmailModel).filter_by(reservation_id=booking['id']).count() == 1
