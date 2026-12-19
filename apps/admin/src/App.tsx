@@ -11,6 +11,7 @@ import {
 import type { ApiVenueSummary, StaffVenueOption } from '@dinevina/shared'
 
 const AdminReservations = lazy(() => import('./AdminReservations'))
+const AdminPromotions = lazy(() => import('./AdminPromotions'))
 
 type AdminSessionState = {
   userId: string
@@ -20,6 +21,7 @@ type AdminSessionState = {
 export default function App() {
   const [session, setSession] = useState<AdminSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
+  const [tab, setTab] = useState<'reservations' | 'promotions'>('reservations')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [adminIdInput, setAdminIdInput] = useState('admin-001')
@@ -121,17 +123,45 @@ export default function App() {
               <div>
                 <p className="eyebrow">DineVina Admin · Giám sát & hỗ trợ</p>
                 <h1>Kiểm duyệt nền tảng</h1>
-                <p>Tra cứu đặt bàn liên nhà hàng, kiểm tra nhật ký trạng thái bất biến và xác minh phân quyền RBAC.</p>
+                <p>Tra cứu đặt bàn liên nhà hàng, duyệt khuyến mãi đối tác (F8) và xác minh phân quyền RBAC.</p>
+              </div>
+              <div className="portal-tabs" role="tablist" aria-label="Phân hệ quản trị">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'reservations'}
+                  className={tab === 'reservations' ? 'active' : ''}
+                  onClick={() => setTab('reservations')}
+                >
+                  Hỗ trợ đặt bàn
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'promotions'}
+                  className={tab === 'promotions' ? 'active' : ''}
+                  onClick={() => setTab('promotions')}
+                >
+                  Duyệt khuyến mãi
+                </button>
               </div>
             </section>
 
             <section className="portal-surface">
-              <Suspense fallback={<p className="staff-empty" role="status">Đang tải bảng kiểm toán…</p>}>
-                <AdminReservations
-                  adminName={session.displayName}
-                  initialAdminId={session.userId}
-                  venues={venues}
-                />
+              <Suspense fallback={<p className="staff-empty" role="status">Đang tải không gian quản trị…</p>}>
+                {tab === 'reservations' ? (
+                  <AdminReservations
+                    adminName={session.displayName}
+                    initialAdminId={session.userId}
+                    venues={venues}
+                  />
+                ) : (
+                  <AdminPromotions
+                    adminName={session.displayName}
+                    adminId={session.userId}
+                    venues={venues}
+                  />
+                )}
               </Suspense>
             </section>
           </>
