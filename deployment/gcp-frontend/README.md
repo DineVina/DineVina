@@ -4,12 +4,12 @@ This directory configures role-separated frontend hosting directly on the GCP Ng
 
 ## 1. Workspace & Domain Mapping
 
-| Workspace | Root Directory | Local Dev Port | GCP Domain | Nginx Static Root |
-| --- | --- | --- | --- | --- |
-| `@dinevina/web` | `apps/web` | `5173` | `dinevina-demo.duckdns.org` | `/var/www/dinevina-web` |
-| `@dinevina/partner` | `apps/partner` | `5174` | `dinevina-partner.duckdns.org` | `/var/www/dinevina-partner` |
-| `@dinevina/admin` | `apps/admin` | `5175` | `dinevina-admin.duckdns.org` | `/var/www/dinevina-admin` |
-| `@dinevina/shared` | `packages/shared` | — | — | Shared library (triggers all 3 builds on change) |
+| Role / Portal | Workspace | Local Dev URL | Production URL (GCP) | Nginx Static Root | Allowed API Scope |
+| --- | --- | --- | --- | --- | --- |
+| Customer | `apps/web` (`@dinevina/web`) | http://127.0.0.1:5173 | https://dinevina-demo.duckdns.org | `/var/www/dinevina-web` | `/api/venues`, `/api/reservations`, `/api/auth`, `/api/health` |
+| Partner (`partner_staff`) | `apps/partner` (`@dinevina/partner`) | http://127.0.0.1:5174 | https://dinevina-partner.duckdns.org | `/var/www/dinevina-partner` | `/api/partner/*`, `/api/venues`, `/api/auth`, `/api/health` |
+| Admin (`administrator`) | `apps/admin` (`@dinevina/admin`) | http://127.0.0.1:5175 | https://dinevina-admin.duckdns.org | `/var/www/dinevina-admin` | `/api/admin/*`, `/api/venues`, `/api/auth`, `/api/health` |
+| Shared package | `packages/shared` (`@dinevina/shared`) | — | — | — | Triggers all 3 app builds on change |
 
 ## 2. Selective Build via `ignoreCommand`
 
