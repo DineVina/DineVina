@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 
 class TimeSlotInfo(BaseModel):
@@ -27,6 +27,88 @@ class DishOut(BaseModel):
 class MenuCategoryOut(BaseModel):
     category_name: str
     dishes: list[DishOut]
+
+
+class PartnerDishOut(DishOut):
+    revision: int = 1
+    deleted_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    updated_by: str = "seed"
+
+
+class PartnerMenuCategoryOut(BaseModel):
+    category_name: str
+    dishes: list[PartnerDishOut]
+
+
+class PartnerMenuOut(BaseModel):
+    venue_id: str
+    venue_name: str
+    venue_status: str
+    available_categories: list[str]
+    dishes: list[PartnerDishOut]
+    menu_categories: list[PartnerMenuCategoryOut]
+
+
+class DishCreateIn(BaseModel):
+    category_name: str = Field(min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    price_vnd: StrictInt = Field(ge=0)
+    image_url: str = Field(default="", max_length=500)
+    dietary_tags: list[str] = Field(default_factory=list, max_length=10)
+    is_signature: bool = False
+    is_available: bool = True
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        cleaned = " ".join(value.strip().split())
+        if not cleaned:
+            raise ValueError("Tên món không được để trống.")
+        return cleaned
+
+    @field_validator("category_name")
+    @classmethod
+    def _clean_category(cls, value: str) -> str:
+        from .menu_service import normalize_menu_category
+
+        return normalize_menu_category(value)
+
+    @field_validator("description")
+    @classmethod
+    def _clean_description(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("image_url")
+    @classmethod
+    def _clean_image_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if cleaned and not cleaned.startswith(("https://", "http://", "/")):
+            raise ValueError("Ảnh món ăn phải là đường dẫn http(s) hoặc đường dẫn tương đối hợp lệ.")
+        return cleaned
+
+    @field_validator("dietary_tags")
+    @classmethod
+    def _clean_tags(cls, tags: list[str]) -> list[str]:
+        result: list[str] = []
+        seen: set[str] = set()
+        for raw in tags:
+            cleaned = " ".join(raw.strip().split())
+            if not cleaned:
+                continue
+            if len(cleaned) > 60:
+                raise ValueError("Tag ăn kiêng tối đa 60 ký tự.")
+            key = cleaned.casefold()
+            if key not in seen:
+                seen.add(key)
+                result.append(cleaned)
+        return result
+
+
+class DishUpdateIn(DishCreateIn):
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
 
 
 class VenueSummaryOut(BaseModel):
