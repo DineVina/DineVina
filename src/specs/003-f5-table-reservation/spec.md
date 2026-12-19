@@ -101,3 +101,11 @@ stateDiagram-v2
 * **Latency (`PERF-02`):** Slot booking submission and partner decision endpoints target `p95 <= 500 ms` under relational locking.
 * **No Silent Fallback (`REL-03`):** When PostgreSQL/database persistence fails, mutations abort cleanly via transaction rollback and return `503 Service Unavailable`—never writing silently to a secondary in-memory store.
 * **Standard Error Envelope (`STD-01`):** Error responses return structured fields (`code`, `message`, `request_id`, plus optional context such as `suggested_slots` or `venue_hotline`).
+
+### Proposed: Partner cancellation email (issue #99)
+
+When an authorized partner cancels a confirmed reservation, DineVina sends an email from one shared DineVina sender through Google SMTP. The email identifies the partner, includes the partner's entered message, and uses a shared system template with a customer action. The current implementation captures an optional contact email at booking; verification and trustworthy identity are separate work and must be completed before external delivery is enabled. The cancellation and durable delivery request must commit together. SMTP acceptance is not proof of delivery to the inbox; retries after an ambiguous SMTP response can result in duplicate messages.
+
+Reservations without an email are cancelled without a queued message. The action opens the DineVina homepage; customers may then open their bookings. Before enabling delivery, complete authenticated partner identity, venue authorization, and verified customer email. SMTP credentials are provided by the operator and must not be committed.
+
+Acceptance tests must cover authorized cancellation, the entered partner message and action in the email, recipient ownership, unauthorized partner and foreign venue, absent or unverified email, transaction failure, retry and concurrent requests, and the partner UI end to end. SMTP must be mocked in automated tests.
