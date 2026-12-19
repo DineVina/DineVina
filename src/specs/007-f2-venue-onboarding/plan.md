@@ -1,9 +1,9 @@
 # F2 — Implementation Plan
 
-1. **Persistence & Migrations (`backend/app/models.py`, `backend/migrations/versions/0003_f2_venue_onboarding.sql`, `backend/app/seed.py`):**
+1. **Persistence & Migrations (`backend/app/models.py`, `backend/migrations/versions/0004_f2_venue_onboarding.sql`, `backend/app/seed.py`):**
    - Extend `VenueModel` (`venues`) with `owner_user_id`, `published_revision_id`, `latest_revision_id`, `created_by`, `updated_by`, `created_at`, `updated_at`.
    - Add `VenueRevisionModel` (`venue_revisions`) storing immutable profile snapshots (`revision_number`, 10+ onboarding fields, `status`, `submitted_by/at`, `reviewed_by/at`, `decision_reason`) and `VenueModerationAuditModel` (`venue_moderation_audits`) storing chronological history (`action`, `from_status`, `to_status`, `actor_id`, `actor_role`, `reason`, `created_at`).
-   - Add idempotent forward-only PostgreSQL migration `0003_f2_venue_onboarding.sql` compatible with `migration_baseline.json` + `migrate.py`.
+   - Add idempotent forward-only PostgreSQL migration `0004_f2_venue_onboarding.sql` compatible with `migration_baseline.json` + `migrate.py`.
    - Add `seed_f2_onboarding()` in `seed.py` to idempotently backfill revision #1 and audit entries for seeded F3 venues (preserving exact `total_in_db = 26` and `approved_in_db = 20` invariants in `test_f3_discovery.py`) while populating realistic `pending` (`v-unapproved-001`), `returned` (`v-unapproved-002` with correction reason), and `approved` histories.
 
 2. **Onboarding State Machine & Moderation Service (`backend/app/onboarding_service.py`, `backend/app/schemas.py`, `backend/app/main.py`):**
@@ -20,6 +20,6 @@
 
 4. **Tests & Documentation:**
    - Backend `pytest`: `backend/tests/test_f2_onboarding.py` covering draft -> submit -> return (reason required + visible) -> edit & resubmit -> approve -> F3 search & detail visibility, unapproved non-leakage, incomplete field `422`, editing already-approved venue preserving live snapshot, concurrent moderation `409 REVISION_CONFLICT`, and full RBAC matrix (`401`/`403` across guest, customer, foreign partner, partner calling admin, admin calling partner).
-   - Update `backend/tests/test_migration_runner.py` to assert F2 tables/columns exist after applying `0003_f2_venue_onboarding.sql`.
+   - Update `backend/tests/test_migration_runner.py` to assert F2 tables/columns exist after applying `0004_f2_venue_onboarding.sql`.
    - Playwright E2E: `tests-e2e/f2-onboarding.spec.ts` covering the full cross-portal lifecycle (`apps/partner` -> `apps/admin` -> `apps/partner` -> `apps/admin` -> `apps/web`).
    - Docs & Test Cases: `docs/f2-venue-onboarding.md` and `docs/test-cases/f2-venue-onboarding.md` (>= 10 PA5 test cases).
