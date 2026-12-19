@@ -202,13 +202,14 @@ export function cancelPartnerReservation(
   actor: PartnerActor,
   reservationId: string,
   reason: string,
+  partnerName: string,
 ): Promise<StaffReservation> {
   return staffRequest<StaffReservation>(
     `/api/partner/reservations/${encodeURIComponent(reservationId)}/cancel`,
     {
       method: 'POST',
       headers: { ...partnerHeaders(actor), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify({ reason, partner_name: partnerName }),
     },
   )
 }
