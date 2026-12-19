@@ -4,9 +4,12 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Sprint / Milestone**: PA3 (Sprint 3 — Build B2)  
-**Status**: Completed & Verified  
+**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59), Load Benchmark (`PERF-01`), & F3 E2E Pending  
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
-**Scope**: End-to-End Implementation of Functional Group F3 (Vision Section 5.3)  
+**Scope**: End-to-End Implementation of Functional Group F3 ([PA3 Vision §5.3](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md))  
+**Functional Requirements Realized**: `FR-3.1` – `FR-3.5`, `PERF-01`, `PERF-04`  
+**Use Cases Covered**: `UC-C04`, `UC-C05`  
+**Related Issues**: `#53`, `#59`, `#82`, `#98`  
 
 ---
 
@@ -24,7 +27,7 @@ As a customer browsing DineVina without signing in, I want to view approved rest
 **Independent Test**: `GET /api/venues` and `GET /api/venues?q=<keyword>`
 
 **Acceptance Scenarios**:
-1. **Given** a database seeded with 8 approved venues and 3 unapproved venues (`pending`, `returned`, `rejected`), **When** a customer requests `GET /api/venues`, **Then** the API returns HTTP `200 OK` containing only the 8 approved venues, each marked with `status: "approved"` and `is_sample: true`.
+1. **Given** a database seeded with 20 approved venues and 6 unapproved venues (`pending`, `returned`, `rejected`; originally 8+3 in PA3 B2, expanded in `f3_venues_fixture.json`), **When** a customer requests `GET /api/venues`, **Then** the API returns HTTP `200 OK` containing only the 20 approved venues, each marked with `status: "approved"` and `is_sample: true`.
 2. **Given** approved venues with dishes in the database, **When** a customer searches `GET /api/venues?q=Phở` or `GET /api/venues?q=Sashimi`, **Then** the API returns only approved venues whose name, cuisine, description, or menu dishes match the keyword case-insensitively.
 3. **Given** a keyword that matches no approved venue (`GET /api/venues?q=xyznonexistent`), **When** the request is executed, **Then** the API returns HTTP `200 OK` with `total: 0` and an empty `items: []` array so the UI can render a clean empty state.
 
@@ -58,5 +61,16 @@ As a customer who selected a venue card from the discovery list, I want to open 
 ## 3. Non-Functional & Data Contract Invariants
 * **Public Access**: No authentication token or geolocation permission is required for any F3 endpoint.
 * **Approved-Only Guardrail**: Enforced at the SQLAlchemy query layer (`VenueModel.status == "approved"`).
-* **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label: "Sample Data — PA3 Validated Fixture"`.
-* **Performance**: $p95$ response latency $\le 300\text{ ms}$ via indexed SQL columns (`status`, `district`, `cuisine`, `min_budget_vnd`, `max_capacity`).
+* **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label` (`"Sample Data — PA3 Validated Fixture"`).
+* **Performance (`PERF-01`, `PERF-04`)**: List APIs default to 20 and cap at 50 items per page (verified). Vision targets $p95 \le 300\text{ ms}$ at 50 req/s against 1,000 labeled fixture venues for 5 minutes (**unverified**: no load test recorded yet).
+
+---
+
+## 4. Verification Evidence & Known Limits (Reconciled 2026-12-18, #98)
+
+| Criterion / Area | Evidence | Status & Known Limits |
+| :--- | :--- | :--- |
+| `FR-3.1`–`FR-3.5` Backend API (`UC-C04`, `UC-C05`) | `backend/app/main.py` (`/api/venues`, `/api/venues/filters`, `/api/venues/{venue_id}` + `/api/v1/restaurants/*` aliases); `backend/tests/test_f3_discovery.py` | **Verified (SQLite & PostgreSQL 17):** 24/24 local integration tests pass on both SQLite and `postgres:17-alpine`; 2 Supabase rollout tests skipped without `.env`. |
+| `FR-3.2`, `FR-3.5` Frontend Discovery UI | `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `frontend/src/VenueDetailModal.tsx` | **Partial / Contract Drift (`#59`):** `bun run build` passes, but UI filter options are hardcoded instead of reading `/api/venues/filters`, and `offer`/`serviceType` dropdowns are no-ops because `VenueSummaryOut` lacks deal/service-type fields. |
+| `PERF-01` Load Benchmark | — | **Unverified:** No 5-minute / 50 req/s / 1,000-venue load test has been executed. |
+| UI / Playwright E2E for F3 | — | **Unverified:** `frontend/tests/` and `frontend/tests-e2e/` cover F5 and F7; no dedicated F3 discovery/filter/detail E2E spec exists yet (`#82`, `#59`). |

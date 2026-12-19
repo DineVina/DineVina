@@ -1,7 +1,9 @@
 # Actionable Tasks: Table Reservation & Restaurant Discovery Backend
 
+> **Historical / Superseded (2026-12-18, #98):** This checklist reflects the PA2 tutorial baseline only. `store.py` and `test_reservations.py` no longer exist in the repository; active backend tasks live in `002-f3-venue-discovery`, `003-f5-table-reservation`, and `004-f7-availability-partner-dashboard`.
+
 **Feature Branch**: `001-reservation-api`  
-**Status**: 100% Completed  
+**Status**: Historical / Superseded (PA2 Tutorial Baseline)  
 **Owner**: Nguyễn Trung Kiên (Backend Engineer)  
 
 ---
