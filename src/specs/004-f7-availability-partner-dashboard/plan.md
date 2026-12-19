@@ -3,9 +3,10 @@
 **Performed by:** Lương Thiện Nhân | **Reviewed by:** Nguyễn Trung Kiên | **Edited by:** Lương Thiện Nhân
 
 **Spec Reference:** [spec.md](./spec.md)  
+**Status:** Implemented (Backend + `PartnerF7.tsx`); Contract/Clock/Concurrency/Test Fixes Open (`#93`–`#97`)  
 **Implementation Branch:** `feat/PA4_F7_Nhan`  
 **Research/Docs Branch:** `research/PA4_Nhan`  
-**Baseline:** `origin/dev` at `4072ede`, with schema/API coordination informed by Kiên's F5 branch contract
+**Baseline:** `origin/dev` at `4072ede`, reconciled against `origin/dev` (`cc3352b`) on 2026-12-18 (`#98`)
 
 ---
 
@@ -37,10 +38,10 @@ The implementation must work with PostgreSQL through `compose.yaml` and with the
 | `backend/app/schemas.py` | Add typed Pydantic request/response contracts for settings, blocks, availability slots, dashboard summary, and queue rows. |
 | `backend/app/availability_service.py` | Contain validation, transactional settings mutation, block conflict checks, slot generation/capacity calculation, lazy pending-expiry handling, and dashboard aggregation. |
 | `backend/app/main.py` | Register public availability and partner availability/dashboard endpoints. |
-| `backend/app/seed.py` | Add `seed_f7_database()` and invoke it idempotently after F3 seeding. |
-| `backend/app/fixtures/f7_operations_fixture.json` | Store deterministic demo operating exceptions, reservations, and event inquiries using relative day offsets where needed. |
-| `backend/migrations/002_f7_availability_dashboard.sql` | Provide idempotent PostgreSQL migration SQL for PA4 submission evidence. |
-| `backend/tests/test_f7_availability_dashboard.py` | Retain generated/derived pytest coverage for the acceptance scenarios. |
+| `backend/app/seed.py` | Add `seed_f7_availability_dashboard()` and invoke it idempotently after F3/F5 seeding. |
+| `backend/app/fixtures/f7_availability_dashboard_fixture.json` | Store deterministic demo settings, blocked slots, reservations, and event inquiries using relative day offsets. *(Replaces planned name `f7_operations_fixture.json`.)* |
+| `backend/app/migrate.py`, `backend/app/migration_baseline.json`, `backend/migrations/002_f7_availability_dashboard.sql` | Versioned PostgreSQL migration runner + frozen baseline (`002_f7_availability_dashboard.sql` retained as historical reference). |
+| `backend/tests/test_f7_availability_dashboard.py` | Canonical pytest coverage for F7 acceptance scenarios (`src/specs/004-.../tests/` holds spec snapshot). |
 
 ### 2.2 Schema plan
 
@@ -139,11 +140,10 @@ The implementation must work with PostgreSQL through `compose.yaml` and with the
 
 | File | Responsibility |
 | --- | --- |
-| `frontend/src/availabilityApi.ts` | Typed API client, actor-header helper, error formatting, and F7 response types. |
-| `frontend/src/PartnerAvailability.tsx` | Weekly operating-hours editor, capacity field, optimistic revision handling, blocked-slot form/list, validation/conflict display. |
-| `frontend/src/PartnerDashboard.tsx` | Summary cards, reservation/event queues, status/date filters, pagination metadata, retry/empty states. |
-| `frontend/src/partnerF7.css` | Responsive accessible layout for partner operational screens. |
-| `frontend/src/App.tsx` | Integrate the F7 screens into the existing partner workspace without disturbing customer discovery behavior. |
+| `frontend/src/PartnerF7.tsx` | Combined Partner Dashboard (`Tổng quan`) and Availability/Blocked-slot editor (`Giờ & sức chứa`) with typed F7 API calls and actor headers (`<= 20 KB` modular file, replacing the earlier split draft of `availabilityApi.ts`, `PartnerAvailability.tsx`, and `PartnerDashboard.tsx`). |
+| `frontend/src/staffReservations.css` | Shared responsive accessible styles for partner/admin operational screens (replacing `partnerF7.css`). |
+| `frontend/src/App.tsx` & `frontend/src/WorkspaceModal.tsx` | Lazy-load `PartnerF7Modal` from the partner workspace without disturbing customer discovery behavior. |
+| `frontend/tests-e2e/f7-partner-dashboard.spec.ts` | Canonical Playwright E2E spec verifying F7 workspace navigation and public availability endpoint (`src/specs/004-.../tests-e2e/` holds spec snapshot). |
 
 The existing frontend is a monolithic React prototype. F7 components will therefore be modular but integrated through the current workspace modal rather than introducing a new router dependency.
 
