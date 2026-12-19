@@ -239,12 +239,12 @@ def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
 
 def test_full_slot_rejects_with_409_and_adjacent_suggestions() -> None:
     target_date = _future_date_str(7)
-    # v-hcmc-008 max_capacity = 55; fill 50 seats on 19:00
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40; fill 36 seats on 19:00
     _create_booking(
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=50,
+        party_size=36,
     )
     res_full = client.post(
         "/api/reservations",
@@ -496,20 +496,20 @@ def test_partner_queue_list_filters_and_ownership_guardrail() -> None:
 
 def test_overlapping_capacity_and_release_on_decline() -> None:
     target_date = _future_date_str(18)
-    # v-hcmc-008 max_capacity = 50
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40
     b1 = _create_booking(
         headers=CUST_1,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=30,
+        party_size=25,
     )
     _create_booking(
         headers=CUST_2,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=20,
+        party_size=15,
     )
 
     res_overflow = client.post(
