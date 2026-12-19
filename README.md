@@ -99,6 +99,13 @@ cd frontend && npm run test:e2e
 
 When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + Vite) run against disposable `postgres:17-alpine` service containers.
 
+Notes on backend test isolation and skipped tests:
+
+- **F7 dashboard pending tests:** `backend/tests/test_f7_availability_dashboard.py` isolates `f7-test-*` rows (`_isolate_f7_test_data`) and freezes `availability_service._now` (`monkeypatch`) so `test_dashboard_summary_filters_and_admin_access` and `test_dashboard_pending_expiration_boundary` pass deterministically on both clean databases and long-lived/reused databases where seeded 10/25-minute demo reservations have already expired.
+- **Skipped tests by environment:**
+  - `test_f3_discovery.py` (2 Supabase rollout tests) and `test_f5_reservations.py::test_supabase_reservations_table_reachability` (1 test) skip when `SUPABASE_URL` / Supabase keys are not configured in `.env` (or Supabase is unreachable).
+  - `test_migration_runner.py` (10 tests) skips when `MIGRATION_TEST_DATABASE_URL` is not set to a disposable PostgreSQL database (expected on local SQLite runs; executed in PostgreSQL CI).
+
 ## Repository map
 
 ```text
