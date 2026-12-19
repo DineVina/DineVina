@@ -99,7 +99,8 @@ jobs:
           printf '%s\n' "$GCP_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
           for app in $BUILT_APPS; do
+            [[ "$app" =~ ^(web|partner|admin)$ ]]
             tar -C "gcp-dist/dinevina-$app" -cf - . | \
               ssh -p "$GCP_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$GCP_USER@$GCP_HOST" \
-              "sudo mkdir -p /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.new/* && sudo tar -xf - -C /var/www/dinevina-$app.new && sudo chmod -R a+rX /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.prev && { [ ! -d /var/www/dinevina-$app ] || sudo mv /var/www/dinevina-$app /var/www/dinevina-$app.prev; } && sudo mv /var/www/dinevina-$app.new /var/www/dinevina-$app"
+              "sudo -n /usr/local/sbin/dinevina-frontend-deploy $app"
           done
