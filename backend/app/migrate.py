@@ -56,6 +56,60 @@ def schema_snapshot(connection: Connection) -> dict:
     return json.loads(json.dumps(result, default=str))
 
 
+def create_baseline_schema(connection: Connection, baseline_path: Path = BASELINE) -> None:
+    """Provision an empty PostgreSQL public schema matching the frozen baseline snapshot."""
+    if connection.dialect.name != "postgresql":
+        raise RuntimeError("Baseline schema bootstrap requires PostgreSQL")
+    baseline = json.loads(baseline_path.read_text())
+    pending = dict(baseline)
+    ordered_tables: list[str] = []
+    while pending:
+        ready = sorted(
+            table
+            for table, spec in pending.items()
+            if all(
+                fk["referred_table"] in ordered_tables or fk["referred_table"] == table
+                for fk in spec.get("foreign_keys", [])
+            )
+        )
+        if not ready:
+            raise RuntimeError("Cyclic foreign keys in migration baseline")
+        for table in ready:
+            ordered_tables.append(table)
+            pending.pop(table)
+
+    for table in ordered_tables:
+        spec = baseline[table]
+        clauses: list[str] = []
+        for col in spec["columns"]:
+            null_sql = " NOT NULL" if not col["nullable"] else ""
+            default_sql = f" DEFAULT {col['default']}" if col.get("default") is not None else ""
+            clauses.append(f'"{col["name"]}" {col["type"]}{null_sql}{default_sql}')
+        if spec.get("primary_key"):
+            pk_cols = ", ".join(f'"{c}"' for c in spec["primary_key"])
+            clauses.append(f"PRIMARY KEY ({pk_cols})")
+        for uq in spec.get("unique_constraints", []):
+            uq_cols = ", ".join(f'"{c}"' for c in uq["column_names"])
+            clauses.append(f'CONSTRAINT "{uq["name"]}" UNIQUE ({uq_cols})')
+        for fk in spec.get("foreign_keys", []):
+            src_cols = ", ".join(f'"{c}"' for c in fk["constrained_columns"])
+            ref_cols = ", ".join(f'"{c}"' for c in fk["referred_columns"])
+            ondelete = (fk.get("options") or {}).get("ondelete")
+            ondelete_sql = f" ON DELETE {ondelete}" if ondelete else ""
+            clauses.append(
+                f'FOREIGN KEY ({src_cols}) REFERENCES "{fk["referred_table"]}" ({ref_cols}){ondelete_sql}'
+            )
+        connection.exec_driver_sql(f'CREATE TABLE "{table}" ({", ".join(clauses)})')
+        for idx in spec.get("indexes", []):
+            if idx.get("duplicates_constraint"):
+                continue
+            unique_sql = "UNIQUE " if idx.get("unique") else ""
+            idx_cols = ", ".join(f'"{c}"' for c in idx["column_names"])
+            connection.exec_driver_sql(
+                f'CREATE {unique_sql}INDEX "{idx["name"]}" ON "{table}" ({idx_cols})'
+            )
+
+
 def apply_migrations(connection: Connection, versions: Path = VERSIONS) -> int:
     if connection.dialect.name != "postgresql":
         raise RuntimeError("Database migrations require PostgreSQL")
