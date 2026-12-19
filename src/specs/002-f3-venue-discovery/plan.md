@@ -4,7 +4,7 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Created**: 2026-11-12  
-**Status**: Completed & Verified  
+**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59) & Load/E2E Pending  
 **Specification Reference**: `src/specs/002-f3-venue-discovery/spec.md`  
 
 ---
@@ -35,9 +35,9 @@ flowchart LR
    * `venues`: `id`, `name`, `slug`, `tagline`, `description`, `address`, `district`, `city`, `cuisine`, `price_range`, `min_budget_vnd`, `max_budget_vnd`, `max_capacity`, `rating`, `review_count`, `cover_image`, `gallery_images`, `amenities`, `opening_hours`, `contact_phone`, `cancellation_policy`, `available_slots`, `status`, `is_sample`, `sample_label`.
    * `dishes`: `id`, `venue_id` (FK), `category_name`, `name`, `description`, `price_vnd`, `image_url`, `dietary_tags`, `is_signature`, `is_available`.
 3. `backend/app/schemas.py`: Defines Pydantic v2 models (`DishOut`, `MenuCategoryOut`, `VenueSummaryOut`, `VenueDetailOut`, `FilterOptionsOut`, `VenueListResponse`).
-4. `backend/app/fixtures/f3_venues_fixture.json` & `backend/app/seed.py`: Loads 8 approved HCMC venues (with 32+ authentic dishes) and 3 unapproved venues (`pending`, `returned`, `rejected`) into the database idempotently.
-5. `backend/app/main.py`: Implements F3 REST endpoints (`/api/health`, `/api/venues`, `/api/venues/filters`, `/api/venues/{venue_id}`) with CORS and structured error handling.
-6. `backend/tests/test_f3_discovery.py`: Comprehensive `pytest` suite verifying all positive, negative, boundary, and security/moderation invariants.
+4. `backend/app/fixtures/f3_venues_fixture.json` & `backend/app/seed.py`: Idempotently loads 20 approved HCMC venues (`v-hcmc-*` + `rest_01..12`) and 6 unapproved moderation venues (`pending`, `returned`, `rejected`) with categorized dishes into the database (expanded from the initial 8+3 PA3 B2 set).
+5. `backend/app/main.py`: Implements F3 REST endpoints (`/api/health`, `/api/venues`, `/api/venues/filters`, `/api/venues/{venue_id}`, plus `/api/v1/restaurants/search` and `/api/v1/restaurants/{venue_id}` aliases) with CORS and structured error handling.
+6. `backend/tests/test_f3_discovery.py`: Automated `pytest` suite (24 local integration tests + 2 optional Supabase rollout tests) verifying positive, negative, boundary, and moderation invariants. Note: `backend/app/supabase_sync.py` is kept isolated on startup (`test_supabase_isolation.py`).
 
 ---
 

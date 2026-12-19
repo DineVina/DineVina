@@ -3,9 +3,11 @@
 **Performed by:** Lương Thiện Nhân | **Reviewed by:** Nguyễn Trung Kiên | **Edited by:** Lương Thiện Nhân
 
 **Feature Branch:** `004-f7-availability-partner-dashboard` (`research/PA4_Nhan` for artifacts; `feat/PA4_F7_Nhan` for implementation)  
-**PA4 Target:** Section E (`F7 - Availability and Partner Dashboard`)  
+**PA4 Target:** Section E (`F7 - Availability and Partner Dashboard`) & [PA3 Vision §5.7](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md)  
+**Status:** Implemented (Backend + `PartnerF7.tsx` + Read-Only E2E on PostgreSQL 17); Contract/Clock/Concurrency/Test Fixes Open (`#93`–`#97`)  
 **Functional Requirements Realized:** `FR-7.1`, `FR-7.2`, `FR-7.3`  
-**Use Cases Covered:** `UC-P04`, `UC-P05`; supporting contract for `UC-C08` and atomic integration with `UC-P06`
+**Use Cases Covered:** `UC-P04`, `UC-P05`; supporting contract for `UC-C08` and atomic integration with `UC-P06`  
+**Related Issues:** `#67`, `#87`, `#88`, `#89`, `#93`, `#94`, `#95`, `#96`, `#97`, `#98`
 
 ---
 
@@ -227,3 +229,18 @@ stateDiagram-v2
 * Event clarification, proposal generation, proposal acceptance, and event confirmation are F6 scope. F7 only displays a persisted event-inquiry queue projection.
 * Production authentication, password storage, and account registration are F1 scope. F7 uses the agreed PA4 header-based actor contract for demo/test isolation.
 * Payment, deposits, no-show fees, and notification-provider integration are outside PA4 F7.
+
+---
+
+## 8. Verification Evidence & Known Limits (Reconciled 2026-12-18, #98)
+
+Verified on 2026-12-18 against stale SQLite (`dinevina_f3.db`), fresh `postgres:17-alpine`, and Playwright Chromium:
+
+| Criterion / Area | Code & Test Evidence | Status & Known Limits |
+| :--- | :--- | :--- |
+| `FR-7.1` / `UC-P04` Settings & Blocked Slots (`US-F7-01`, `US-F7-04`, `US-F7-05`) | `availability_service.py` (`save_availability_settings`, `create_blocked_slot`, `cancel_blocked_slot`); `test_f7_availability_dashboard.py` (tests 3–6 pass on SQLite & PostgreSQL 17) | **Partial (`#94`, `#96`):** Core CRUD and conflict detection work, but error codes diverge from spec (`REVISION_CONFLICT` vs `STALE_AVAILABILITY_REVISION`, `CONFIRMED_RESERVATION_CONFLICT` vs `BLOCKED_SLOT_CONFLICT`, `CAPACITY_REDUCTION_CONFLICT` vs `CAPACITY_CONFLICT`) and settings/block writes lack `SELECT ... FOR UPDATE` locking. |
+| `SEC-04` Role & Venue Ownership (`US-F7-02`) | `auth.py`, `ensure_partner_access`; tests 1–2 pass on SQLite & PostgreSQL 17 | **Partial (`#96`):** Returns `401 AUTH_REQUIRED` and `403 FORBIDDEN_ROLE`, but venue denial returns `VENUE_ACCESS_DENIED` instead of spec `FORBIDDEN_VENUE`. |
+| `UC-C08` / `FR-7.3` Public Slot Calculation (`US-F7-03`) | `calculate_public_availability` (`main.py:693`); test 7 passes on SQLite & PostgreSQL 17; E2E read test passes | **Partial (`#93`, `#95`):** Uses UTC instead of `Asia/Ho_Chi_Minh`, does not filter today's past slots (`#95`), emits lowercase statuses (`"available"`/`"unavailable"`/`"blocked"`), and F5 booking/confirm does not yet enforce F7 capacity/blocks (`#93`). |
+| `FR-7.2` / `UC-P05` Partner Dashboard (`US-F7-06`, `PERF-04`) | `get_partner_dashboard` (`main.py:704`); `PartnerF7.tsx`; tests 8–9 pass on fresh PostgreSQL 17, E2E read test passes | **Partial (`#97`, `PERF-04`):** `test_dashboard_summary_filters_and_admin_access` **fails** (`0 >= 1`) when DB is >30m old (`#97`); `main.py:714` caps `page_size` at `100` instead of `50`; `PartnerF7.tsx` has no `date` filter control. |
+| PostgreSQL Schema & Migrations | `models.py`, `migration_baseline.json`, `002_f7_availability_dashboard.sql`, `test_migration_runner.py` (10/10 pass on `postgres:17-alpine`) | **Verified (Schema/Migration):** Concurrency locking across F5/F7 (`#94`) remains unverified. |
+| Frontend UI & E2E (`PLAT-01`, `A11Y-01`) | `frontend/src/PartnerF7.tsx`, `frontend/tests-e2e/f7-partner-dashboard.spec.ts` (2/2 pass on SQLite & `postgres:17-alpine`), `check:files` & `bun run build` pass | **Partial:** Read/navigation E2E passes, but settings save (`PUT`), blocked-slot create/cancel (`POST`/`DELETE`), filter interactions, and `PERF-02` load benchmark are **unverified**. |
