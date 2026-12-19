@@ -3,7 +3,7 @@
 **Performed by:** Lương Thiện Nhân | **Reviewed by:** Nguyễn Trung Kiên | **Edited by:** Lương Thiện Nhân
 
 **Spec Reference:** [spec.md](./spec.md)  
-**Status:** Implemented (Backend + `PartnerF7.tsx`); Contract/Clock/Concurrency/Test Fixes Open (`#93`–`#97`)  
+**Status:** Implemented (Backend + `PartnerF7.tsx`); Contract/Clock/Concurrency Fixes Open (`#93`–`#96`)  
 **Implementation Branch:** `feat/PA4_F7_Nhan`  
 **Research/Docs Branch:** `research/PA4_Nhan`  
 **Baseline:** `origin/dev` at `4072ede`, reconciled against `origin/dev` (`cc3352b`) on 2026-12-18 (`#98`)
