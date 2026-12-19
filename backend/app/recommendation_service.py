@@ -691,7 +691,10 @@ def _call_llm_provider(
         raise RuntimeError("LLM_API_KEY_MISSING")
 
     timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "2.0") or "2.0")
-    model = os.getenv("F9_LLM_MODEL", "gemini-2.5-flash" if provider == "gemini" else "gpt-4o-mini").strip()
+    model = os.getenv(
+        "F9_LLM_MODEL",
+        "gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini",
+    ).strip()
     facts = [
         {
             "id": c.venue.id,
