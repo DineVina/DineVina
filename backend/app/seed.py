@@ -16,7 +16,9 @@ from .models import (
     VenueAvailabilitySettingsModel,
     VenueBlockedSlotModel,
     VenueModel,
+    VenueModerationAuditModel,
     VenueOperatingHoursModel,
+    VenueRevisionModel,
 )
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "f3_venues_fixture.json"
@@ -477,3 +479,136 @@ def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, in
     db.commit()
     total = db.query(PromotionModel).count()
     return {"inserted_promotions": inserted, "total_promotions": total}
+
+
+def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, int]:
+    """Idempotently backfill F2 venue revisions and audit logs for existing venues."""
+    if force_refresh:
+        db.query(VenueModerationAuditModel).delete()
+        db.query(VenueRevisionModel).delete()
+        for v in db.query(VenueModel).all():
+            v.latest_revision_id = None
+            v.published_revision_id = None
+        db.commit()
+
+    now_utc = datetime.now(UTC)
+    created_revs = 0
+    venues = db.query(VenueModel).order_by(VenueModel.id.asc()).all()
+
+    default_reasons = {
+        "returned": "Vui lòng bổ sung ảnh bìa rõ nét, cập nhật số điện thoại liên hệ và mô tả không gian chi tiết hơn.",
+        "rejected": "Hồ sơ chưa đáp ứng điều kiện vận hành tại thời điểm kiểm duyệt.",
+    }
+
+    for venue in venues:
+        if venue.latest_revision_id is not None:
+            continue
+        rev_id = f"{venue.id}-rev-1"
+        existing_rev = db.get(VenueRevisionModel, rev_id)
+        if existing_rev is not None:
+            venue.latest_revision_id = rev_id
+            if venue.status == "approved":
+                venue.published_revision_id = rev_id
+            continue
+
+        status = venue.status or "pending"
+        created_at = now_utc - timedelta(hours=4)
+        submitted_at = now_utc - timedelta(hours=3) if status != "draft" else None
+        reviewed_at = (
+            now_utc - timedelta(hours=1)
+            if status in ("approved", "returned", "rejected", "suspended")
+            else None
+        )
+        decision_reason = default_reasons.get(status, "")
+        owner = venue.owner_user_id or "seed"
+        reviewer = "admin-seed" if reviewed_at is not None else None
+
+        rev = VenueRevisionModel(
+            id=rev_id,
+            venue_id=venue.id,
+            revision_number=1,
+            name=venue.name,
+            tagline=venue.tagline,
+            description=venue.description,
+            address=venue.address,
+            district=venue.district,
+            city=venue.city,
+            cuisine=venue.cuisine,
+            price_range=venue.price_range,
+            min_budget_vnd=venue.min_budget_vnd,
+            max_budget_vnd=venue.max_budget_vnd,
+            max_capacity=venue.max_capacity,
+            cover_image=venue.cover_image,
+            gallery_images=list(venue.gallery_images or []),
+            amenities=list(venue.amenities or []),
+            opening_hours=venue.opening_hours,
+            contact_phone=venue.contact_phone,
+            cancellation_policy=venue.cancellation_policy,
+            status=status,
+            submitted_by=owner if submitted_at else None,
+            submitted_at=submitted_at,
+            reviewed_by=reviewer,
+            reviewed_at=reviewed_at,
+            decision_reason=decision_reason,
+            created_by=owner,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+        )
+        db.add(rev)
+        db.flush()
+
+        venue.latest_revision_id = rev_id
+        if status == "approved":
+            venue.published_revision_id = rev_id
+
+        db.add(
+            VenueModerationAuditModel(
+                id=f"vaudit-{rev_id}-create",
+                venue_id=venue.id,
+                revision_id=rev_id,
+                revision_number=1,
+                action="created_draft",
+                from_status=None,
+                to_status="draft",
+                actor_id=owner,
+                actor_role="partner_staff",
+                reason="Khởi tạo hồ sơ nhà hàng",
+                created_at=created_at,
+            )
+        )
+        if submitted_at is not None:
+            db.add(
+                VenueModerationAuditModel(
+                    id=f"vaudit-{rev_id}-submit",
+                    venue_id=venue.id,
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action="submitted",
+                    from_status="draft",
+                    to_status="pending",
+                    actor_id=owner,
+                    actor_role="partner_staff",
+                    reason="",
+                    created_at=submitted_at,
+                )
+            )
+        if reviewed_at is not None and reviewer is not None:
+            db.add(
+                VenueModerationAuditModel(
+                    id=f"vaudit-{rev_id}-review",
+                    venue_id=venue.id,
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action=status,
+                    from_status="pending",
+                    to_status=status,
+                    actor_id=reviewer,
+                    actor_role="administrator",
+                    reason=decision_reason,
+                    created_at=reviewed_at,
+                )
+            )
+        created_revs += 1
+
+    db.commit()
+    return {"backfilled_revisions": created_revs}
