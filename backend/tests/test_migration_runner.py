@@ -1,6 +1,7 @@
 """Integration tests: MIGRATION_TEST_DATABASE_URL must be a disposable database."""
 
 import os
+from pathlib import Path
 
 import pytest
 from app import models
@@ -20,6 +21,9 @@ def db():
         connection.exec_driver_sql("DROP SCHEMA public CASCADE")
         connection.exec_driver_sql("CREATE SCHEMA public")
         Base.metadata.create_all(connection)
+        # Recreate the frozen pre-0001 baseline, not the current ORM schema.
+        connection.exec_driver_sql("DROP TABLE public.cancellation_emails")
+        connection.exec_driver_sql("ALTER TABLE public.reservations DROP COLUMN customer_email")
     yield engine
     engine.dispose()
 
@@ -136,3 +140,13 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
         apply_migrations(conn, tmp_path)
     with db.connect() as conn:
         assert "note" not in {column["name"] for column in inspect(conn).get_columns("venues")}
+
+
+def test_cancellation_email_migration_applies_to_frozen_baseline(db):
+    migrations = Path(__file__).resolve().parents[1] / "migrations" / "versions"
+    with db.connect() as conn:
+        assert apply_migrations(conn, migrations) == 1
+        assert apply_migrations(conn, migrations) == 0
+        inspector = inspect(conn)
+        assert "customer_email" in {col["name"] for col in inspector.get_columns("reservations")}
+        assert inspector.has_table("cancellation_emails")
