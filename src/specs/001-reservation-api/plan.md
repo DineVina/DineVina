@@ -1,8 +1,10 @@
 # Implementation Plan: Table Reservation & Restaurant Discovery Backend
 
+> **Historical / Superseded (2026-12-18, #98):** The in-memory modules `backend/app/store.py`, `backend/app/seed_data.py`, and `backend/tests/test_reservations.py` described below were removed when PA3/PA4 migrated to SQLAlchemy 2.0 + PostgreSQL. See [`002-f3-venue-discovery/plan.md`](../002-f3-venue-discovery/plan.md), [`003-f5-table-reservation/plan.md`](../003-f5-table-reservation/plan.md), and [`004-f7-availability-partner-dashboard/plan.md`](../004-f7-availability-partner-dashboard/plan.md) for the active architecture.
+
 **Feature Branch**: `001-reservation-api`  
 **Created**: 2026-10-26  
-**Status**: Completed  
+**Status**: Historical / Superseded  
 **Owner**: Nguyễn Trung Kiên (Backend Engineer)  
 
 ---
