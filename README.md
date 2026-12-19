@@ -15,6 +15,16 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | 24127068 | Nguyễn Trung Kiên | Backend Engineer | ntkien2418@clc.fitus.edu.vn |
 | 24127160 | Trương Khánh Duy | AI Engineer | tkduy2414@clc.fitus.edu.vn |
 
+## Role-separated web portals
+
+| Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |
+| --- | --- | --- | --- | --- |
+| Customer | <https://dinevina-demo.duckdns.org> | <http://127.0.0.1:5173> | `apps/web` | Discovery, booking flow, customer reservations (`/api/venues`, `/api/reservations`) |
+| Partner (`partner_staff`) | <https://dinevina-partner.duckdns.org> | <http://127.0.0.1:5174> | `apps/partner` | Reservation queue F5, availability & dashboard F7 (`/api/partner/*`) |
+| Admin (`administrator`) | <https://dinevina-admin.duckdns.org> | <http://127.0.0.1:5175> | `apps/admin` | Cross-venue support lookup, immutable audit logs, RBAC probe (`/api/admin/*`) |
+
+See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
+
 ## Environment variables (Infisical)
 
 Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](deployment/infisical-env-sync.md) for onboarding, access and troubleshooting.
@@ -70,12 +80,13 @@ uv run uvicorn app.main:app --app-dir backend --reload
 `uv sync` creates or updates `.venv` from `pyproject.toml` and the committed `uv.lock` file. The `requirements*.txt` files remain available for the pip and Docker workflows.
 
 ```bash
-cd frontend
-npm ci
-npm run dev
+./scripts/frontend.sh install
+./scripts/frontend.sh dev:web      # http://127.0.0.1:5173
+./scripts/frontend.sh dev:partner  # http://127.0.0.1:5174
+./scripts/frontend.sh dev:admin    # http://127.0.0.1:5175
 ```
 
-The Vite development server is at <http://localhost:5173> and proxies `/api` to the local backend.
+Each portal proxies `/api` to the local backend (`127.0.0.1:8000`).
 
 ### Localhost fullstack with PostgreSQL (without full Compose)
 
@@ -83,7 +94,7 @@ To run PostgreSQL 17 in a local container (`127.0.0.1:5432`) alongside hot-reloa
 
 1. Start `postgres:17-alpine` via `podman` or `docker` exposing `127.0.0.1:5432:5432` with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env`.
 2. Start Uvicorn with `DATABASE_URL` pointing to `127.0.0.1:5432` (do not use `@db:5432` from Compose `.env` when running on the host), then hit `/api/health` and apply `backend/migrations/001_f5_reservations.sql` and `backend/migrations/002_f7_availability_dashboard.sql`.
-3. Start the frontend via `./scripts/frontend.sh dev -- --port 5173 --strictPort`.
+3. Start the portals via `./scripts/frontend.sh dev:web` (and `dev:partner`, `dev:admin`).
 
 Run checks from the repository root:
 
@@ -93,24 +104,26 @@ pytest
 # or, without activating .venv:
 uv run ruff check backend
 uv run pytest
-cd frontend && npm run build
-cd frontend && npm run test:e2e
+./scripts/frontend.sh check:files
+./scripts/frontend.sh build
+./scripts/frontend.sh test:e2e
 ```
 
-When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + Vite) run against disposable `postgres:17-alpine` service containers.
+When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + all 3 Vite portals) run against disposable `postgres:17-alpine` service containers.
 
 ## Repository map
 
 ```text
-backend/app/              FastAPI endpoints and future domain modules
-backend/tests/            Backend tests
-frontend/src/             React/TypeScript client
-docs/product-scope.md     Actors, functional groups, AI stages, MVP
-docs/architecture.md      Planned architecture and data boundaries
-docs/roadmap.md           Suggested delivery slices
-docs/weekly-reports/      Weekly report source and evidence links
-docs/adr/                 Architecture decision records
-.github/workflows/        CI and container publishing
+apps/web/                 Customer SPA (https://dinevina-demo.duckdns.org)
+apps/partner/             Partner Portal SPA (https://dinevina-partner.duckdns.org)
+apps/admin/               Admin Portal SPA (https://dinevina-admin.duckdns.org)
+packages/shared/          Shared types, API clients, components, and styles
+backend/app/              FastAPI endpoints, auth/CORS security, domain services
+backend/tests/            Backend unit, RBAC, and integration tests
+tests-e2e/                Cross-portal Playwright E2E suite
+deployment/gcp-frontend/  GCP Nginx multi-domain config and selective build tests
+docs/adr/                 Architecture decision records (tracked in Git; /docs/ itself is gitignored)
+.github/workflows/        CI, backend CD, and selective GCP frontend deployment
 ```
 
 See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Project reports and PDFs belong in `docs/`; screenshots used as evidence may be committed there if they contain no secrets or personal customer data.
