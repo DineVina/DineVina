@@ -1,9 +1,6 @@
 ---
 name: localhost-fullstack-setup
-description: Set up and verify local PostgreSQL, FastAPI backend, and Vite frontend on localhost for testing in any DineVina git worktree.
-triggers:
-  - user
-  - model
+description: Set up and verify local PostgreSQL, FastAPI backend, and the customer, partner and admin Vite portals on localhost for testing in any DineVina git worktree.
 ---
 
 # DineVina Localhost Fullstack Setup
@@ -14,7 +11,7 @@ Use this skill when asked to run or set up the full DineVina stack (PostgreSQL +
 
 1. **Never print or commit secrets.** Never read `.env` or `.env.bak` into output or echo `POSTGRES_PASSWORD`, `DATABASE_URL`, `SUPABASE_*`, or `HF_TOKEN`.
 2. **Do not overwrite `.env` for localhost hostnames.** `.env` typically sets `DATABASE_URL=...@db:5432/...` for Compose (`db` does not resolve on the host). Keep `.env` intact and override `DATABASE_URL` only in the backend process environment to point at `127.0.0.1`.
-3. **Handle git worktree isolation.** A fresh git worktree does not contain `.env`, `.venv/`, or `frontend/node_modules/`. Check for existing ports (`5432`, `8000`, `5173`) before starting services so parallel worktrees do not collide silently.
+3. **Handle git worktree isolation.** A fresh git worktree does not contain `.env`, `.venv/`, or `frontend/node_modules/`. Check for existing ports (`5432`, `8000`, `5173`, `5174`, `5175`) before starting services so parallel worktrees do not collide silently.
 
 ## Step 1: Preflight Checks (Worktree & Ports)
 
@@ -22,7 +19,7 @@ Check available tools, environment files, and occupied ports:
 
 ```bash
 command -v podman docker psql pg_isready uv bun npm python3
-ss -tlnp 2>/dev/null | grep -E ':(5432|8000|5173)\b' || true
+ss -tlnp 2>/dev/null | grep -E ':(5432|8000|5173|5174|5175)\b' || true
 ```
 
 Ensure `.env` exists (if missing in a new worktree, pull from Infisical or copy `.env.example` as fallback):
@@ -34,7 +31,7 @@ fi
 ./scripts/sync-env.sh --check || true
 ```
 
-Ensure Python `.venv` and `frontend/node_modules` exist in the current worktree:
+Ensure Python `.venv` and root `node_modules` exist in the current worktree:
 
 ```bash
 if [ ! -x .venv/bin/python ]; then
@@ -46,7 +43,7 @@ if [ ! -x .venv/bin/python ]; then
   fi
 fi
 
-if [ ! -d frontend/node_modules ]; then
+if [ ! -d node_modules ]; then
   ./scripts/frontend.sh install
 fi
 ```
@@ -108,46 +105,33 @@ exec .venv/bin/uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 
 '
 ```
 
-## Step 4: Initialize Seed & Apply Idempotent SQL Migrations
+## Step 4: Initialize the local schema
 
-Hit `/api/health` first so `ensure_db_seeded()` creates base SQLAlchemy tables and loads F3/F5/F7 demo fixtures, then apply the idempotent SQL migrations so PostgreSQL partial unique indexes and check constraints match production:
+For a fresh, isolated development database, the backend startup creates the current SQLAlchemy schema and seeds demo data when `AUTO_CREATE_SCHEMA` is enabled. Verify `/api/health` and the seed data. Do not apply the historical `001_f5_reservations.sql` or `002_f7_availability_dashboard.sql` to a fresh current schema. For an existing database that needs upgrading, follow `backend/migrations/README.md`; do not reset or mutate another worktree's database.
 
-```bash
-curl -sS -f http://127.0.0.1:8000/api/health
-"$CONTAINER_RT" exec -i "${DB_CONTAINER:-dinevina-postgres}" psql -U "${POSTGRES_USER:-dinevina}" -d "${POSTGRES_DB:-dinevina}" < backend/migrations/001_f5_reservations.sql
-"$CONTAINER_RT" exec -i "${DB_CONTAINER:-dinevina-postgres}" psql -U "${POSTGRES_USER:-dinevina}" -d "${POSTGRES_DB:-dinevina}" < backend/migrations/002_f7_availability_dashboard.sql
-```
+## Step 5: Start all three role portals
 
-## Step 5: Start Frontend Dev Server (`http://localhost:5173`)
-
-Launch Vite in the background (`timeout: 0` when using `exec`) using the Bun-first wrapper (`frontend/vite.config.ts` proxies `/api` to `http://127.0.0.1:8000`):
+Run each command in its own long-running terminal from the repository root. Use the workspace's installed Vite binary so host and port arguments reach Vite directly. Bind to loopback and use strict ports; if any port is occupied, identify the process before choosing a different port.
 
 ```bash
-./scripts/frontend.sh dev -- --port 5173 --strictPort
+(cd apps/web && ../../node_modules/.bin/vite --host 127.0.0.1 --port 5173 --strictPort)
+(cd apps/partner && ../../node_modules/.bin/vite --host 127.0.0.1 --port 5174 --strictPort)
+(cd apps/admin && ../../node_modules/.bin/vite --host 127.0.0.1 --port 5175 --strictPort)
 ```
 
-## Step 6: Verify Full Stack & Open Preview
+The portals' Vite configurations proxy `/api` to `http://127.0.0.1:8000`. If testing cancellation email, use a separate disposable local database and explicitly start the SMTP worker only when the user has authorized real delivery; see `deployment/cancellation-email.md`. Never start it with shared or production data just to test locally.
 
-Verify direct backend, Vite `/api` proxy, seeded data, and database row counts:
+## Step 6: Verify and share the links
+
+Check the backend and all three proxy paths, then confirm each portal returns HTML:
 
 ```bash
-curl -sS -f http://127.0.0.1:8000/api/health
-curl -sS -f http://127.0.0.1:5173/api/health
-curl -sS -f http://127.0.0.1:8000/api/venues | python3 -c "import json,sys; d=json.load(sys.stdin); print('approved_venues:', d.get('total'))"
-"$CONTAINER_RT" exec "${DB_CONTAINER:-dinevina-postgres}" psql -U "${POSTGRES_USER:-dinevina}" -d "${POSTGRES_DB:-dinevina}" -c "
-SELECT 'venues' AS tbl, COUNT(*) FROM venues
-UNION ALL SELECT 'dishes', COUNT(*) FROM dishes
-UNION ALL SELECT 'reservations', COUNT(*) FROM reservations
-UNION ALL SELECT 'venue_availability_settings', COUNT(*) FROM venue_availability_settings
-UNION ALL SELECT 'venue_operating_hours', COUNT(*) FROM venue_operating_hours
-UNION ALL SELECT 'venue_blocked_slots', COUNT(*) FROM venue_blocked_slots
-UNION ALL SELECT 'event_inquiries', COUNT(*) FROM event_inquiries
-ORDER BY tbl;
-"
+for port in 8000 5173 5174 5175; do
+  curl -fsS "http://127.0.0.1:${port}/api/health"
+done
+for port in 5173 5174 5175; do
+  curl -fsS "http://127.0.0.1:${port}/" >/dev/null
+done
 ```
 
-If available, call `browser_preview` on `http://localhost:5173` so the user can test immediately, and report:
-- DB host/port/container name
-- Backend URL (`http://127.0.0.1:8000`, `/docs`, `/api/health`)
-- Frontend URL (`http://localhost:5173/`)
-- How to stop the container (`podman stop dinevina-postgres` / `docker stop dinevina-postgres`) without losing data.
+Report the actual links and roles: customer `http://localhost:5173/`, partner `http://localhost:5174/`, admin `http://localhost:5175/`, and backend `http://localhost:8000/docs`. Explain how to stop the processes without deleting the database. If available, open the customer preview.
