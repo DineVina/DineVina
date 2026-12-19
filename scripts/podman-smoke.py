@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory(prefix="dinevina-podman-smoke-") as temp:
         test_db = yaml.safe_load((ROOT / "deployment/tests/compose.postgres.yaml").read_text())
         config["services"]["db"] = test_db["services"]["db"]
         config["services"]["api"]["depends_on"] = test_db["services"]["api"]["depends_on"]
+        config["services"]["api"]["environment"]["AUTO_CREATE_SCHEMA"] = "true"
     services = [name for name in ("api", "web") if name in config["services"]]
     for name in services:
         service = config["services"][name]
