@@ -19,3 +19,13 @@ docker compose --project-name dinevina-mail --env-file /path/to/protected-env -f
 Keep `CANCELLATION_EMAIL_ENABLED=false` until the delivery prerequisites are satisfied; do not start the worker while disabled because it exits and the restart policy will retry it. To stop delivery, run the same command with `stop` instead of `up -d`. The worker uses its own Compose project so the API rollout's orphan cleanup does not remove it. Upgrade the worker image deliberately alongside the API and inspect worker logs and failed rows. Do not print the expanded Compose configuration, which contains credentials.
 
 The SMTP login must be an account authorized to send from `SMTP_FROM`. For Gmail SMTP password login, use a Google app password when available; account policy may prevent school or organization accounts from creating one. See [Google's app password guidance](https://support.google.com/accounts/answer/185833). Never use the normal account password or commit credentials.
+
+## Local live SMTP E2E
+
+`tests-e2e/smtp-live.spec.ts` sends a real cancellation email to `luongthiennhana2@gmail.com` only when `SMTP_LIVE_E2E=1` is explicitly set; the default test suite skips it. Use only with an isolated local stack and the disposable PostgreSQL instance at Unix socket `/tmp`, port `55450`, database and role `dinevina_local`. Start the local SMTP worker with credentials in the environment and point it to that same database. Run:
+
+```bash
+SMTP_LIVE_E2E=1 ./scripts/frontend.sh test:e2e tests-e2e/smtp-live.spec.ts
+```
+
+The test creates and confirms a reservation, cancels it through the partner portal, then waits for the outbox to report `sent`. This confirms SMTP acceptance; it does not verify inbox delivery. Every explicit run can send a new real email.
