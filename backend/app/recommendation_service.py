@@ -431,7 +431,9 @@ def _pick_slot(
     availability: VenueAvailabilityOut,
     reserved_time: str | None,
 ) -> tuple[SlotAvailabilityItemOut | None, list[str]]:
-    open_slots = [s for s in availability.slots if s.status == "available" and not s.is_blocked]
+    open_slots = [
+        s for s in availability.slots if s.status.lower() == "available" and not s.is_blocked
+    ]
     open_times = [s.time for s in open_slots]
     if not open_slots:
         return None, []
