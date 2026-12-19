@@ -435,6 +435,138 @@ class AuthSessionOut(BaseModel):
     expires_at: datetime | None = None
 
 
+class RecommendationRequestIn(BaseModel):
+    consent_granted: bool = False
+    party_size: StrictInt | None = Field(default=None, ge=1, le=50)
+    reserved_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    reserved_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    district: str | None = Field(default=None, max_length=100)
+    cuisine: str | None = Field(default=None, max_length=120)
+    min_budget_vnd: StrictInt | None = Field(default=None, ge=0)
+    max_budget_vnd: StrictInt | None = Field(default=None, ge=0)
+    occasion: str | None = Field(default=None, max_length=120)
+    amenities: list[str] = Field(default_factory=list, max_length=12)
+    mandatory_amenities: list[str] = Field(default_factory=list, max_length=8)
+    natural_query: str | None = Field(default=None, max_length=400)
+    limit: StrictInt = Field(default=6, ge=1, le=20)
+
+    @field_validator(
+        "district",
+        "cuisine",
+        "occasion",
+        "natural_query",
+        mode="before",
+    )
+    @classmethod
+    def _clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).strip().split())
+        return cleaned or None
+
+    @field_validator("amenities", "mandatory_amenities", mode="before")
+    @classmethod
+    def _clean_amenity_list(cls, values: list[str] | None) -> list[str]:
+        if not values:
+            return []
+        result: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            cleaned = " ".join(str(raw).strip().split())
+            if not cleaned:
+                continue
+            key = cleaned.casefold()
+            if key not in seen:
+                seen.add(key)
+                result.append(cleaned)
+        return result
+
+
+class RecommendationParsedIntentOut(BaseModel):
+    party_size: int
+    reserved_date: str
+    reserved_time: str | None = None
+    district: str | None = None
+    cuisine: str | None = None
+    min_budget_vnd: int | None = None
+    max_budget_vnd: int | None = None
+    occasion: str | None = None
+    amenities: list[str] = Field(default_factory=list)
+    mandatory_amenities: list[str] = Field(default_factory=list)
+    dish_keywords: list[str] = Field(default_factory=list)
+
+
+class RecommendationScoreBreakdownOut(BaseModel):
+    district_score: float
+    cuisine_score: float
+    budget_score: float
+    occasion_amenity_dish_score: float
+    quality_slot_score: float
+    total_score: float
+
+
+class RecommendationAvailabilitySnapshotOut(BaseModel):
+    date: str
+    time: str | None = None
+    party_size: int
+    remaining_capacity: int
+    total_capacity: int
+    available_times: list[str] = Field(default_factory=list)
+    discount_percent: int = 0
+    snapshot_note: str
+
+
+class RecommendationItemOut(BaseModel):
+    rank: int
+    venue: VenueSummaryOut
+    score: float
+    score_breakdown: RecommendationScoreBreakdownOut
+    matched_attributes: list[str]
+    matched_dishes: list[str] = Field(default_factory=list)
+    explanation: str
+    factual_badges: list[str]
+    recommended_slot: str
+    availability_snapshot: RecommendationAvailabilitySnapshotOut
+
+
+class RecommendationF3FallbackOut(BaseModel):
+    q: str | None = None
+    district: str | None = None
+    cuisine: str | None = None
+    min_budget: int | None = None
+    max_budget: int | None = None
+    party_size: int
+    amenity: str | None = None
+
+
+class RecommendationResponseOut(BaseModel):
+    items: list[RecommendationItemOut]
+    total_eligible: int
+    parsed_intent: RecommendationParsedIntentOut
+    relaxed_constraints: list[str] = Field(default_factory=list)
+    suggested_times: list[str] = Field(default_factory=list)
+    explanation_mode: Literal[
+        "deterministic", "llm_grounded", "rule_based_fallback"
+    ]
+    fallback_used: bool = False
+    fallback_reason: str | None = None
+    notice: str | None = None
+    f3_fallback_filters: RecommendationF3FallbackOut
+    latency_ms: float
+    generated_at: datetime
+
+
+class RecommendationOptionsOut(BaseModel):
+    districts: list[str]
+    cuisines: list[str]
+    amenities: list[str]
+    occasions: list[str]
+    min_budget_vnd: int
+    max_budget_vnd: int
+    max_capacity: int
+    total_approved_venues: int
+
+
 class PromotionWriteIn(BaseModel):
     kind: Literal["promotion", "editorial_content"] = "promotion"
     title: str = Field(min_length=1, max_length=200)
