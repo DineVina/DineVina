@@ -62,6 +62,7 @@ from .promotions_service import (
     update_partner_promotion,
     withdraw_partner_promotion,
 )
+from .recommendation_service import get_recommendation_options, recommend_venues
 from .reservations_service import (
     admin_get_reservation,
     admin_search_reservations,
@@ -106,6 +107,9 @@ from .schemas import (
     PromotionWriteIn,
     PublicPromotionListResponse,
     PublicPromotionOut,
+    RecommendationOptionsOut,
+    RecommendationRequestIn,
+    RecommendationResponseOut,
     ReservationCreateIn,
     ReservationListResponse,
     ReservationNoShowIn,
@@ -347,6 +351,25 @@ def get_venue_filter_options(db: Session = _DB_DEPENDENCY) -> FilterOptionsOut:
     """
     ensure_db_seeded()
     return _compute_filter_options(db)
+
+
+@app.get("/api/recommendations/options", response_model=RecommendationOptionsOut)
+def get_f9_recommendation_options(
+    db: Session = _DB_DEPENDENCY,
+) -> RecommendationOptionsOut:
+    """F9: Return approved-only preference facets for the AI Recommender."""
+    ensure_db_seeded()
+    return get_recommendation_options(db)
+
+
+@app.post("/api/recommendations", response_model=RecommendationResponseOut)
+def create_f9_recommendations(
+    payload: RecommendationRequestIn,
+    db: Session = _DB_DEPENDENCY,
+) -> RecommendationResponseOut:
+    """UC-AI01: Explainable deterministic restaurant recommendations with fallback."""
+    ensure_db_seeded()
+    return recommend_venues(db, payload)
 
 
 @app.get("/api/venues", response_model=VenueListResponse)
