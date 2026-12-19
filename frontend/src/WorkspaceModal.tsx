@@ -4,6 +4,7 @@ import type { EventRequest, UserRole, Venue } from './venueTypes'
 
 const CustomerReservations = lazy(() => import('./CustomerReservations'))
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
+const PartnerMenu = lazy(() => import('./PartnerMenu'))
 const AdminReservations = lazy(() => import('./AdminReservations'))
 
 export default function WorkspaceModal({
@@ -30,10 +31,13 @@ export default function WorkspaceModal({
   onOpenF7: () => void
 }) {
   const initialTab = role === 'partner' ? 'partner' : role === 'admin' ? 'admin' : 'bookings'
-  const [tab, setTab] = useState<'bookings' | 'events' | 'partner' | 'admin'>(initialTab)
+  const [tab, setTab] = useState<'bookings' | 'events' | 'partner' | 'menu' | 'admin'>(initialTab)
   const tabs: Array<{ key: typeof tab; label: string }> = [{ key: 'events', label: 'Sự kiện' }]
   if (role === 'customer') tabs.unshift({ key: 'bookings', label: 'Đặt bàn' })
-  if (role === 'partner') tabs.unshift({ key: 'partner', label: 'Xử lý đặt bàn' })
+  if (role === 'partner') {
+    tabs.unshift({ key: 'menu', label: 'Quản lý menu' })
+    tabs.unshift({ key: 'partner', label: 'Xử lý đặt bàn' })
+  }
   if (role === 'admin') tabs.unshift({ key: 'admin', label: 'Hỗ trợ đặt bàn' })
 
   const staffVenues = venues
@@ -106,6 +110,9 @@ export default function WorkspaceModal({
           )}
           {tab === 'partner' && (
             <PartnerReservations staffName={userName} venues={staffVenues} onNotify={onNotify} />
+          )}
+          {tab === 'menu' && role === 'partner' && (
+            <PartnerMenu staffName={userName} onNotify={onNotify} />
           )}
           {tab === 'admin' && (
             <AdminReservations adminName={userName} venues={staffVenues} />
