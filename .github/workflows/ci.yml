@@ -150,7 +150,9 @@ jobs:
           }
           trap cleanup EXIT
           "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --wait --wait-timeout 180 db
+          "${compose[@]}" run --rm --no-deps api python -c "from app.database import engine; from app.migrate import create_baseline_schema; exec('with engine.begin() as conn:\n create_baseline_schema(conn)')"
+          "${compose[@]}" run --rm --no-deps api python -m app.migrate
+          "${compose[@]}" run --rm --no-deps api python -m app.migrate
           "${compose[@]}" up -d --wait --wait-timeout 180
           curl --fail --silent --show-error http://127.0.0.1:18080/api/health
-          "${compose[@]}" run --rm --no-deps api python -m app.migrate
-          "${compose[@]}" run --rm --no-deps api python -m app.migrate
