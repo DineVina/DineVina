@@ -11,7 +11,9 @@ import {
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
+const PartnerMenu = lazy(() => import('./PartnerMenu'))
 const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
+const PartnerPromotions = lazy(() => import('./PartnerPromotions'))
 
 type PartnerSessionState = {
   userId: string
@@ -22,7 +24,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'f7'>('queue')
+  const [tab, setTab] = useState<'queue' | 'menu' | 'f7' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [staffIdInput, setStaffIdInput] = useState('partner-demo')
@@ -169,7 +171,7 @@ export default function App() {
               <div>
                 <p className="eyebrow">DineVina Partner · Quản lý vận hành</p>
                 <h1>Điều phối vận hành nhà hàng</h1>
-                <p>Xử lý hàng chờ đặt bàn (F5), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
+                <p>Xử lý hàng chờ đặt bàn (F5), quản lý thực đơn nhà hàng (F4), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
               </div>
               <div className="portal-tabs" role="tablist" aria-label="Phân hệ đối tác">
                 <button
@@ -184,11 +186,29 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={tab === 'menu'}
+                  className={tab === 'menu' ? 'active' : ''}
+                  onClick={() => setTab('menu')}
+                >
+                  Quản lý menu
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={tab === 'f7'}
                   className={tab === 'f7' ? 'active' : ''}
                   onClick={() => setTab('f7')}
                 >
                   Lịch mở cửa & Tổng quan
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'promotions'}
+                  className={tab === 'promotions' ? 'active' : ''}
+                  onClick={() => setTab('promotions')}
+                >
+                  Khuyến mãi
                 </button>
               </div>
             </section>
@@ -204,11 +224,23 @@ export default function App() {
                     venues={venues}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
-                ) : (
+                ) : tab === 'menu' ? (
+                  <PartnerMenu
+                    actor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
+                  />
+                ) : tab === 'f7' ? (
                   <PartnerF7Panel
                     actor={actor}
                     venues={venues}
                     onBackToQueue={() => setTab('queue')}
+                  />
+                ) : (
+                  <PartnerPromotions
+                    actor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 )}
               </Suspense>

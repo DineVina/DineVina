@@ -1,12 +1,10 @@
 """Integration tests: MIGRATION_TEST_DATABASE_URL must be a disposable database."""
 
 import os
-from pathlib import Path
 
 import pytest
 from app import models
-from app.database import Base
-from app.migrate import LOCK_ID, apply_migrations
+from app.migrate import LOCK_ID, VERSIONS, apply_migrations, create_baseline_schema
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -20,10 +18,7 @@ def db():
     with engine.begin() as connection:
         connection.exec_driver_sql("DROP SCHEMA public CASCADE")
         connection.exec_driver_sql("CREATE SCHEMA public")
-        Base.metadata.create_all(connection)
-        # Recreate the frozen pre-0001 baseline, not the current ORM schema.
-        connection.exec_driver_sql("DROP TABLE public.cancellation_emails")
-        connection.exec_driver_sql("ALTER TABLE public.reservations DROP COLUMN customer_email")
+        create_baseline_schema(connection)
     yield engine
     engine.dispose()
 
@@ -143,10 +138,60 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
 
 
 def test_cancellation_email_migration_applies_to_frozen_baseline(db):
-    migrations = Path(__file__).resolve().parents[1] / "migrations" / "versions"
     with db.connect() as conn:
-        assert apply_migrations(conn, migrations) == 1
-        assert apply_migrations(conn, migrations) == 0
+        assert apply_migrations(conn, VERSIONS) == 3
+        assert apply_migrations(conn, VERSIONS) == 0
         inspector = inspect(conn)
         assert "customer_email" in {col["name"] for col in inspector.get_columns("reservations")}
         assert inspector.has_table("cancellation_emails")
+
+
+def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
+    with db.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO public.venues (id, name, slug, tagline, description, address, district, city, "
+            "cuisine, price_range, min_budget_vnd, max_budget_vnd, max_capacity, rating, review_count, "
+            "cover_image, gallery_images, amenities, opening_hours, contact_phone, cancellation_policy, "
+            "available_slots, status, is_sample, sample_label) VALUES "
+            "('v-mig-1', 'Mig Venue', 'v-mig-1', '', '', 'Addr', 'Q1', 'HCM', 'Viet', '100K', "
+            "100000, 200000, 20, 4.5, 1, '', '[]', '[]', '10:00 - 22:00', '', '', '[]', 'approved', true, 'test')"
+        ))
+        conn.execute(text(
+            "INSERT INTO public.dishes (id, venue_id, category_name, name, description, price_vnd, "
+            "image_url, dietary_tags, is_signature, is_available) VALUES "
+            "('d-mig-1', 'v-mig-1', 'Món chính', 'Phở', '', 85000, '', '[]', true, true)"
+        ))
+
+    with db.connect() as conn:
+        applied = apply_migrations(conn, VERSIONS)
+        assert applied >= 2
+        assert apply_migrations(conn, VERSIONS) == 0
+        dish_cols = {col["name"] for col in inspect(conn).get_columns("dishes")}
+        assert {"revision", "deleted_at", "created_at", "updated_at", "updated_by"} <= dish_cols
+        row = conn.execute(text(
+            "SELECT name, price_vnd, revision, deleted_at, updated_by FROM public.dishes WHERE id = 'd-mig-1'"
+        )).one()
+        assert row[0] == "Phở"
+        assert row[1] == 85000
+        assert row[2] == 1
+        assert row[3] is None
+        assert row[4] == "seed"
+        tables = set(inspect(conn).get_table_names(schema="public"))
+        assert {"promotions", "promotion_revisions", "promotion_moderation_audits"} <= tables
+
+
+def test_cancellation_upgrade_after_existing_f4_f8_migrations(db, tmp_path):
+    import shutil
+
+    for filename in (
+        "0001_f4_menu_audit_soft_delete.sql",
+        "0002_f8_promotions_moderation.sql",
+    ):
+        shutil.copyfile(VERSIONS / filename, tmp_path / filename)
+    with db.connect() as conn:
+        assert apply_migrations(conn, tmp_path) == 2
+        assert apply_migrations(conn, VERSIONS) == 1
+        assert apply_migrations(conn, VERSIONS) == 0
+        assert inspect(conn).has_table("cancellation_emails")
+        columns = {col["name"] for col in inspect(conn).get_columns("reservations")}
+        assert "customer_email" in columns
