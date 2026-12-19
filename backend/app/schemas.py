@@ -612,3 +612,225 @@ class AdminPromotionListResponse(BaseModel):
     pending_count: int
     items: list[StaffPromotionOut]
 
+
+def _validate_safe_url(value: str, field_label: str) -> str:
+    cleaned = value.strip()
+    if cleaned and not cleaned.startswith(("https://", "http://", "/")):
+        raise ValueError(
+            f"{field_label} phải là đường dẫn http(s):// hoặc đường dẫn tương đối hợp lệ."
+        )
+    return cleaned
+
+
+class VenueWriteIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    tagline: str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=3000)
+    address: str = Field(default="", max_length=300)
+    district: str = Field(default="", max_length=100)
+    city: str = Field(default="TP. Hồ Chí Minh", max_length=100)
+    cuisine: str = Field(default="", max_length=120)
+    price_range: str = Field(default="", max_length=120)
+    min_budget_vnd: StrictInt = Field(default=0, ge=0)
+    max_budget_vnd: StrictInt = Field(default=0, ge=0)
+    max_capacity: StrictInt = Field(default=0, ge=0, le=2000)
+    cover_image: str = Field(default="", max_length=500)
+    gallery_images: list[str] = Field(default_factory=list, max_length=10)
+    amenities: list[str] = Field(default_factory=list, max_length=20)
+    opening_hours: str = Field(default="", max_length=120)
+    contact_phone: str = Field(default="", max_length=40)
+    cancellation_policy: str = Field(
+        default="Hủy miễn phí trước giờ hẹn ít nhất 2 tiếng.", max_length=300
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, value: str) -> str:
+        cleaned = " ".join(value.strip().split())
+        if not cleaned:
+            raise ValueError("Tên nhà hàng không được để trống.")
+        return cleaned
+
+    @field_validator(
+        "tagline",
+        "description",
+        "address",
+        "district",
+        "city",
+        "cuisine",
+        "price_range",
+        "opening_hours",
+        "contact_phone",
+        "cancellation_policy",
+    )
+    @classmethod
+    def _strip_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("cover_image")
+    @classmethod
+    def _clean_cover_image(cls, value: str) -> str:
+        return _validate_safe_url(value, "Ảnh bìa")
+
+    @field_validator("gallery_images")
+    @classmethod
+    def _clean_gallery(cls, urls: list[str]) -> list[str]:
+        cleaned_list: list[str] = []
+        for raw in urls:
+            url = _validate_safe_url(raw, "Ảnh thư viện")
+            if url:
+                cleaned_list.append(url)
+        return cleaned_list
+
+    @field_validator("amenities")
+    @classmethod
+    def _clean_amenities(cls, items: list[str]) -> list[str]:
+        result: list[str] = []
+        seen: set[str] = set()
+        for raw in items:
+            cleaned = " ".join(raw.strip().split())
+            if not cleaned:
+                continue
+            key = cleaned.casefold()
+            if key not in seen:
+                seen.add(key)
+                result.append(cleaned[:80])
+        return result
+
+    @model_validator(mode="after")
+    def _validate_bounds(self) -> "VenueWriteIn":
+        if self.max_budget_vnd < self.min_budget_vnd:
+            raise ValueError(
+                "Giá tối đa (max_budget_vnd) phải lớn hơn hoặc bằng giá tối thiểu (min_budget_vnd)."
+            )
+        if not self.city:
+            self.city = "TP. Hồ Chí Minh"
+        if not self.cancellation_policy:
+            self.cancellation_policy = "Hủy miễn phí trước giờ hẹn ít nhất 2 tiếng."
+        return self
+
+
+class VenueUpdateIn(VenueWriteIn):
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class VenueSubmitIn(BaseModel):
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class VenueApproveIn(BaseModel):
+    revision_id: str | None = Field(default=None, max_length=64)
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+    note: str = Field(default="", max_length=500)
+
+
+class VenueReturnIn(BaseModel):
+    revision_id: str | None = Field(default=None, max_length=64)
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Lý do trả sửa là bắt buộc và không được để trống.")
+        return cleaned
+
+
+class VenueSuspendIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Lý do tạm ngưng là bắt buộc và không được để trống.")
+        return cleaned
+
+
+class VenueRevisionOut(BaseModel):
+    id: str
+    venue_id: str
+    revision_number: int
+    name: str
+    tagline: str
+    description: str
+    address: str
+    district: str
+    city: str
+    cuisine: str
+    price_range: str
+    min_budget_vnd: int
+    max_budget_vnd: int
+    max_capacity: int
+    cover_image: str
+    gallery_images: list[str] = Field(default_factory=list)
+    amenities: list[str] = Field(default_factory=list)
+    opening_hours: str
+    contact_phone: str
+    cancellation_policy: str
+    status: str
+    submitted_by: str | None = None
+    submitted_at: datetime | None = None
+    submitted_at_vn: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    reviewed_at_vn: str | None = None
+    decision_reason: str = ""
+    missing_required_fields: list[str] = Field(default_factory=list)
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class VenueAuditOut(BaseModel):
+    id: str
+    revision_id: str
+    revision_number: int
+    action: str
+    from_status: str | None = None
+    to_status: str
+    actor_id: str
+    actor_role: str
+    reason: str
+    created_at: datetime
+    created_at_vn: str
+
+
+class StaffVenueOut(BaseModel):
+    id: str
+    slug: str
+    owner_user_id: str
+    published_status: str
+    lifecycle_status: str
+    is_public: bool
+    has_published_version: bool
+    published_revision: VenueRevisionOut | None = None
+    latest_revision: VenueRevisionOut
+    revisions: list[VenueRevisionOut] = Field(default_factory=list)
+    audits: list[VenueAuditOut] = Field(default_factory=list)
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+    updated_by: str
+    is_sample: bool
+    sample_label: str
+
+
+class PartnerVenueListResponse(BaseModel):
+    total: int
+    items: list[StaffVenueOut]
+
+
+class AdminVenueListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    pending_count: int
+    returned_count: int
+    approved_count: int
+    draft_count: int
+    items: list[StaffVenueOut]
+
