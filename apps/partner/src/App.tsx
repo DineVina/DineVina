@@ -1,0 +1,223 @@
+import { FormEvent, Suspense, lazy, useEffect, useState } from 'react'
+import {
+  FALLBACK_DEMO_VENUES,
+  PortalHeader,
+  SiteFooter,
+  apiFetch,
+  clearAuthSession,
+  createAuthSession,
+  getAuthSession,
+} from '@dinevina/shared'
+import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
+
+const PartnerReservations = lazy(() => import('./PartnerReservations'))
+const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
+
+type PartnerSessionState = {
+  userId: string
+  displayName: string
+  venueIds: string[]
+}
+
+export default function App() {
+  const [session, setSession] = useState<PartnerSessionState | null>(null)
+  const [restoring, setRestoring] = useState(true)
+  const [tab, setTab] = useState<'queue' | 'f7'>('queue')
+  const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
+
+  const [staffIdInput, setStaffIdInput] = useState('partner-demo')
+  const [nameInput, setNameInput] = useState('Nhân viên đối tác')
+  const [selectedVenues, setSelectedVenues] = useState<string[]>(['v-hcmc-001', 'v-hcmc-002'])
+  const [authError, setAuthError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    apiFetch('/api/venues?page_size=20', { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
+      .then((data) => {
+        if (!controller.signal.aborted && data?.items?.length) {
+          const priority = ['v-hcmc-001', 'v-hcmc-002', 'v-hcmc-003']
+          const mapped = data.items
+            .filter((v) => v.sample_label !== 'F5 branch selection demo')
+            .map((v) => ({ id: v.id, name: v.name }))
+            .sort((a, b) => {
+              const pa = priority.indexOf(a.id)
+              const pb = priority.indexOf(b.id)
+              if (pa !== -1 || pb !== -1) {
+                return (pa === -1 ? 999 : pa) - (pb === -1 ? 999 : pb)
+              }
+              return a.name.localeCompare(b.name, 'vi')
+            })
+          setVenues(mapped)
+        }
+      })
+      .catch(() => {})
+
+    getAuthSession(controller.signal)
+      .then((active) => {
+        if (!controller.signal.aborted && active && active.role === 'partner_staff') {
+          setSession({
+            userId: active.user_id,
+            displayName: active.user_id,
+            venueIds: active.owned_venue_ids.length > 0 ? active.owned_venue_ids : ['v-hcmc-001', 'v-hcmc-002'],
+          })
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setRestoring(false)
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  function toggleVenueSelection(venueId: string) {
+    setSelectedVenues((prev) =>
+      prev.includes(venueId) ? prev.filter((id) => id !== venueId) : [...prev, venueId],
+    )
+  }
+
+  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const cleanId = staffIdInput.trim()
+    if (!cleanId) {
+      setAuthError('Vui lòng nhập mã nhân viên đối tác.')
+      return
+    }
+    setSubmitting(true)
+    setAuthError('')
+    try {
+      const created = await createAuthSession({
+        user_id: cleanId,
+        role: 'partner_staff',
+        venue_ids: selectedVenues,
+      })
+      setSession({
+        userId: created.user_id,
+        displayName: nameInput.trim() || created.user_id,
+        venueIds: created.owned_venue_ids.length > 0 ? created.owned_venue_ids : selectedVenues,
+      })
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập cổng đối tác.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleSignOut() {
+    await clearAuthSession()
+    setSession(null)
+    setNotice('')
+  }
+
+  const actor: PartnerActor | null = session
+    ? { userId: session.userId, venueIds: session.venueIds }
+    : null
+
+  return (
+    <div className="portal-shell">
+      <PortalHeader
+        portal="partner"
+        badge="Partner Portal"
+        userLabel={session ? `${session.displayName} (${session.userId})` : undefined}
+        onSignOut={session ? () => void handleSignOut() : undefined}
+      />
+
+      <main className="portal-main">
+        {restoring ? (
+          <div className="portal-surface">
+            <p className="staff-empty" role="status">Đang kiểm tra phiên đăng nhập đối tác…</p>
+          </div>
+        ) : !actor || !session ? (
+          <form className="portal-login-card feature-form" onSubmit={handleSignIn}>
+            <p className="eyebrow">DineVina Partner · Xác thực vai trò</p>
+            <h1>Đăng nhập Cổng đối tác</h1>
+            <p>Cổng riêng cho nhân viên và quản lý nhà hàng trên domain độc lập.</p>
+            <label>
+              Tên hiển thị
+              <input value={nameInput} onChange={(e) => setNameInput(e.target.value)} required />
+            </label>
+            <label>
+              Mã nhân viên đối tác
+              <input value={staffIdInput} onChange={(e) => setStaffIdInput(e.target.value)} required placeholder="partner-demo" />
+            </label>
+            <div>
+              <span className="field-label">Nhà hàng được phân quyền</span>
+              <div className="portal-venue-checks">
+                {venues.slice(0, 4).map((venue) => (
+                  <label key={venue.id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedVenues.includes(venue.id)}
+                      onChange={() => toggleVenueSelection(venue.id)}
+                    />
+                    <span>{venue.name} (<code>{venue.id}</code>)</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            {authError && <p className="reservation-error" role="alert">{authError}</p>}
+            <button type="submit" className="primary-button full" disabled={submitting}>
+              {submitting ? 'Đang tạo phiên…' : 'Đăng nhập cổng đối tác'}
+            </button>
+          </form>
+        ) : (
+          <>
+            <section className="portal-hero" aria-label="Điều hướng vận hành đối tác">
+              <div>
+                <p className="eyebrow">DineVina Partner · Quản lý vận hành</p>
+                <h1>Điều phối vận hành nhà hàng</h1>
+                <p>Xử lý hàng chờ đặt bàn (F5), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
+              </div>
+              <div className="portal-tabs" role="tablist" aria-label="Phân hệ đối tác">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'queue'}
+                  className={tab === 'queue' ? 'active' : ''}
+                  onClick={() => setTab('queue')}
+                >
+                  Xử lý đặt bàn
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'f7'}
+                  className={tab === 'f7' ? 'active' : ''}
+                  onClick={() => setTab('f7')}
+                >
+                  Lịch mở cửa & Tổng quan
+                </button>
+              </div>
+            </section>
+
+            {notice && <div className="workspace-message" role="status">{notice}</div>}
+
+            <section className="portal-surface">
+              <Suspense fallback={<p className="staff-empty" role="status">Đang tải không gian vận hành…</p>}>
+                {tab === 'queue' ? (
+                  <PartnerReservations
+                    staffName={session.displayName}
+                    initialActor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
+                  />
+                ) : (
+                  <PartnerF7Panel
+                    actor={actor}
+                    venues={venues}
+                    onBackToQueue={() => setTab('queue')}
+                  />
+                )}
+              </Suspense>
+            </section>
+          </>
+        )}
+      </main>
+
+      <SiteFooter />
+    </div>
+  )
+}

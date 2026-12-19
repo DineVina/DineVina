@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -302,3 +303,18 @@ class PartnerDashboardOut(BaseModel):
     summary: DashboardSummaryOut
     reservation_queue: DashboardReservationQueue
     event_queue: DashboardEventQueue
+
+
+class AuthSessionCreateIn(BaseModel):
+    user_id: str = Field(min_length=1, max_length=64)
+    role: Literal["customer", "partner_staff", "administrator"]
+    venue_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class AuthSessionOut(BaseModel):
+    user_id: str
+    role: str
+    owned_venue_ids: list[str]
+    access_token: str | None = None
+    expires_at: datetime | None = None
+

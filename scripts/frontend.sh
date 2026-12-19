@@ -3,10 +3,9 @@ set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
-FRONTEND_DIR="$REPO_ROOT/frontend"
 
 if [ "$#" -eq 0 ]; then
-  echo "Usage: $0 <install|add|remove|dev|build|test:e2e|test:f5|sync:lock|exec ...>" >&2
+  echo "Usage: $0 <install|add|remove|dev|dev:web|dev:partner|dev:admin|build|build:web|build:partner|build:admin|test:e2e|test:f5|check:files|sync:lock|exec ...>" >&2
   exit 1
 fi
 
@@ -15,57 +14,77 @@ shift
 
 sync_npm_lock() {
   if command -v npm >/dev/null 2>&1; then
-    (cd "$FRONTEND_DIR" && npm install --package-lock-only --ignore-scripts)
+    if [ -d "$REPO_ROOT/node_modules/.bun" ]; then
+      tmp_lock_dir="$(mktemp -d)"
+      cp "$REPO_ROOT/package.json" "$tmp_lock_dir/"
+      for pkg in "$REPO_ROOT"/apps/*/package.json "$REPO_ROOT"/packages/*/package.json; do
+        [ -f "$pkg" ] || continue
+        rel="${pkg#$REPO_ROOT/}"
+        mkdir -p "$tmp_lock_dir/$(dirname "$rel")"
+        cp "$pkg" "$tmp_lock_dir/$rel"
+      done
+      (cd "$tmp_lock_dir" && npm install --package-lock-only --ignore-scripts >/dev/null)
+      cp "$tmp_lock_dir/package-lock.json" "$REPO_ROOT/package-lock.json"
+      rm -rf "$tmp_lock_dir"
+    else
+      (cd "$REPO_ROOT" && npm install --package-lock-only --ignore-scripts)
+    fi
   else
-    echo "[frontend] Warning: npm not found, frontend/package-lock.json was not synced." >&2
+    echo "[frontend] Warning: npm not found, package-lock.json was not synced." >&2
   fi
 }
 
 if command -v bun >/dev/null 2>&1; then
   case "$CMD" in
     install|ci)
-      (cd "$FRONTEND_DIR" && bun install "$@")
+      (cd "$REPO_ROOT" && bun install "$@")
       ;;
     add|remove|update)
-      (cd "$FRONTEND_DIR" && bun "$CMD" "$@")
+      (cd "$REPO_ROOT" && bun "$CMD" "$@")
       sync_npm_lock
       ;;
     sync:lock)
       sync_npm_lock
       ;;
     exec)
-      (cd "$FRONTEND_DIR" && bunx "$@")
+      (cd "$REPO_ROOT" && bunx "$@")
+      ;;
+    dev)
+      (cd "$REPO_ROOT" && bun run dev:web "$@")
       ;;
     *)
-      (cd "$FRONTEND_DIR" && bun run "$CMD" "$@")
+      (cd "$REPO_ROOT" && bun run "$CMD" "$@")
       ;;
   esac
 elif command -v npm >/dev/null 2>&1; then
   case "$CMD" in
     install|ci)
       if [ "$#" -eq 0 ]; then
-        (cd "$FRONTEND_DIR" && npm ci)
+        (cd "$REPO_ROOT" && npm ci)
       else
-        (cd "$FRONTEND_DIR" && npm install "$@")
+        (cd "$REPO_ROOT" && npm install "$@")
       fi
       ;;
     add)
-      (cd "$FRONTEND_DIR" && npm install "$@")
+      (cd "$REPO_ROOT" && npm install "$@")
       ;;
     remove)
-      (cd "$FRONTEND_DIR" && npm uninstall "$@")
+      (cd "$REPO_ROOT" && npm uninstall "$@")
       ;;
     update)
-      (cd "$FRONTEND_DIR" && npm update "$@")
+      (cd "$REPO_ROOT" && npm update "$@")
       ;;
     sync:lock)
       sync_npm_lock
       ;;
     exec)
-      (cd "$FRONTEND_DIR" && npx "$@")
+      (cd "$REPO_ROOT" && npx "$@")
+      ;;
+    dev)
+      (cd "$REPO_ROOT" && npm run dev:web "$@")
       ;;
     *)
-      (cd "$FRONTEND_DIR" && npm run "$CMD" "$@")
+      (cd "$REPO_ROOT" && npm run "$CMD" "$@")
       ;;
   esac
 else

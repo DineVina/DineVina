@@ -3,8 +3,9 @@
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên
 
 **Feature Branch:** `003-f5-table-reservation` (`research/PA4_Kien`)  
-**Spec Reference:** [spec.md](file:///d:/DineVina/src/specs/003-f5-table-reservation/spec.md)  
-**Upstream Constitution:** [constitution.md](file:///d:/DineVina/src/constitution.md)
+**Status:** Partially Implemented; F5/F7 Capacity/Lock Sync (#93, #94) & Email Notification (#99) Open  
+**Spec Reference:** [spec.md](./spec.md)  
+**Upstream Constitution:** [constitution.md](../../constitution.md)
 
 ---
 
@@ -28,7 +29,9 @@ F5 extends the existing FastAPI + SQLAlchemy 2.0 + PostgreSQL 17 backend establi
 
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên
 
-Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` (`DishModel`), linking cleanly to F7 availability tables (`venue_availability_rules`, `venue_blocked_slots` coordinated with Nhân):
+Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` (`DishModel`), alongside F7 availability tables (`venue_availability_settings`, `venue_operating_hours`, `venue_blocked_slots` in `backend/app/models.py`):
+
+> **Reconciliation Note (#93, #94):** While `create_reservation` checks F7 `venue_operating_hours` for closed days (`VENUE_CLOSED`), `create_reservation` and `partner_confirm` still calculate capacity from `venues.max_capacity` and slots from `venues.opening_hours` without consulting `venue_availability_settings.default_slot_capacity`, active per-day `open_time`/`close_time`, or `venue_blocked_slots`. Row-level locking (`SELECT ... FOR UPDATE`) is present in F5 but not yet shared with F7 mutations.
 
 ### 2.1 `reservations` (`ReservationModel`)
 * `id` (`String(64)`, PK) — UUID / deterministic test ID (plus human-readable `reservation_code` `String(24)`, unique, indexed).
@@ -100,8 +103,8 @@ Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` 
   * `reservations_service.py` (new) — atomic slot capacity computation, state transition guard table, lazy expiry/no-show handling, and audit logging.
   * `auth.py` (coordinated with Ngọc/Duy) — lightweight session/role dependency (`get_current_user`, `require_roles`) supporting Customer, Partner Staff, and Administrator contexts.
   * `main.py` — register Customer, Partner, and Admin F5 routers/endpoints.
-  * `seed.py` & `fixtures/f5_reservations_fixture.json` — seed realistic demo reservations covering `Pending confirmation`, `Confirmed`, `Declined`, `Expired`, `Cancelled by customer`, `Cancelled by restaurant`, `Completed`, and `No-show` for immediate UI & Admin verification.
+  * `seed.py` & `fixtures/f5_reservations_fixture.json` — seeds 3 demo reservations (`Confirmed`, `Pending confirmation`, `Completed`); `f7_availability_dashboard_fixture.json` adds additional F7 operational rows. *(Note: full 8-state seed coverage planned here is not yet present in `f5_reservations_fixture.json`.)*
 * **Database Initialization & Migration Instructions:**
-  * `Base.metadata.create_all(bind=engine)` and `seed_f3_database()` + `seed_f5_database()` initialize PostgreSQL tables and idempotent seed rows automatically on FastAPI startup (`compose.yaml` `api` container -> PostgreSQL `db` container), with documented reset/migration commands for local PostgreSQL & SQLite verification.
-* **Automated Test Suite (`backend/tests/test_f5_reservations.py`):**
-  * Generated and retained `pytest` integration tests verifying every Given–When–Then criterion, 2-hour cutoff boundary (`119m`, `120m`, `121m`), 30-minute expiry window, 30-minute no-show grace period, idempotency retry, overlapping capacity concurrency checks, and `401`/`403`/`404`/`409`/`422` error paths.
+  * Versioned PostgreSQL migrations now use `backend/app/migrate.py` + `backend/app/migration_baseline.json` + `backend/migrations/versions/` (`backend/migrations/README.md`); `001_f5_reservations.sql` is retained as historical reference. `Base.metadata.create_all(bind=engine)` and `seed_f3_database()` + `seed_f5_database()` + `seed_f7_availability_dashboard()` initialize disposable dev/CI databases on startup.
+* **Automated Test Suite (`backend/tests/test_f5_reservations.py` & `frontend/tests/f5-reservations.spec.ts`):**
+  * 15 local `pytest` integration tests pass on both SQLite and `postgres:17-alpine` (1 Supabase reachability test skipped without `.env`). 9 Playwright customer E2E tests pass on both SQLite and `postgres:17-alpine`. Concurrent 20-request PostgreSQL tests (`#94`) and Partner/Admin E2E tests remain open.
