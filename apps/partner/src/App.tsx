@@ -38,11 +38,19 @@ export default function App() {
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {
-          setVenues(
-            data.items
-              .filter((v) => v.sample_label !== 'F5 branch selection demo')
-              .map((v) => ({ id: v.id, name: v.name })),
-          )
+          const priority = ['v-hcmc-001', 'v-hcmc-002', 'v-hcmc-003']
+          const mapped = data.items
+            .filter((v) => v.sample_label !== 'F5 branch selection demo')
+            .map((v) => ({ id: v.id, name: v.name }))
+            .sort((a, b) => {
+              const pa = priority.indexOf(a.id)
+              const pb = priority.indexOf(b.id)
+              if (pa !== -1 || pb !== -1) {
+                return (pa === -1 ? 999 : pa) - (pb === -1 ? 999 : pb)
+              }
+              return a.name.localeCompare(b.name, 'vi')
+            })
+          setVenues(mapped)
         }
       })
       .catch(() => {})
