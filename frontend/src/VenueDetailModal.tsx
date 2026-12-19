@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import ReservationDialog from './ReservationDialog'
+import { groupDishesByCategory } from './partnerMenuApi'
 import { mapSummaryToVenue } from './venueTypes'
-import type { ApiVenueDetail, Venue } from './venueTypes'
+import type { ApiVenueDetail, DishItem, MenuCategory, Venue } from './venueTypes'
 
 export default function VenueDetailModal({
   venue,
@@ -35,6 +36,7 @@ export default function VenueDetailModal({
           phone: data.contact_phone || '028 3822 8899',
           cancellationPolicy: data.cancellation_policy,
           dishes: data.dishes,
+          menuCategories: data.menu_categories,
         })
       })
       .catch(() => {
@@ -47,21 +49,11 @@ export default function VenueDetailModal({
     return () => controller.abort()
   }, [venue])
 
-  const fallbackMenu = [
-    { name: `Khai vị ${detail.cuisine}`, description: 'Nguyên liệu theo mùa, trình bày tinh tế', price: '95.000đ', available: true },
-    { name: 'Món đặc trưng của bếp', description: 'Công thức riêng được yêu thích tại nhà hàng', price: '245.000đ', available: true },
-    { name: 'Set chia sẻ DineVina', description: 'Phù hợp nhóm 3–4 khách', price: '699.000đ', available: true },
-    { name: 'Món theo mùa', description: 'Nhà hàng đang cập nhật nguyên liệu', price: 'Liên hệ', available: false },
-  ]
-
-  const displayedMenu = detail.dishes && detail.dishes.length > 0
-    ? detail.dishes.map((d) => ({
-        name: d.name,
-        description: `${d.category_name} · ${d.description}`,
-        price: `${d.price_vnd.toLocaleString('vi-VN')}đ`,
-        available: d.is_available,
-      }))
-    : fallbackMenu
+  const dishes: DishItem[] = detail.dishes ?? []
+  const categories: MenuCategory[] =
+    detail.menuCategories && detail.menuCategories.length > 0
+      ? detail.menuCategories
+      : groupDishesByCategory(dishes)
 
   return (
     <ReservationDialog label={`Chi tiết ${detail.name}`} className="feature-modal venue-detail-modal" onClose={onClose}>
@@ -78,7 +70,7 @@ export default function VenueDetailModal({
           Tổng quan
         </button>
         <button type="button" role="tab" aria-selected={tab === 'menu'} className={tab === 'menu' ? 'active' : ''} onClick={() => setTab('menu')}>
-          Thực đơn ({displayedMenu.length})
+          Thực đơn ({dishes.length})
         </button>
         <button type="button" role="tab" aria-selected={tab === 'reviews'} className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>
           Đánh giá
@@ -108,22 +100,44 @@ export default function VenueDetailModal({
           <div>
             <div className="detail-section-heading">
               <div>
-                <h3>Thực đơn nổi bật</h3>
-                <p>{loadingDetail ? 'Đang tải thực đơn chi tiết…' : 'Cập nhật gần nhất hôm nay · Giá niêm yết VNĐ'}</p>
+                <h3>Thực đơn nhà hàng</h3>
+                <p>{loadingDetail ? 'Đang tải thực đơn chi tiết…' : 'Cập nhật trực tiếp từ nhà hàng · Giá niêm yết VNĐ'}</p>
               </div>
+              <span>{categories.length} danh mục</span>
             </div>
-            <div className="menu-grid">
-              {displayedMenu.map((dish) => (
-                <article className={!dish.available ? 'unavailable' : ''} key={dish.name}>
-                  <div>
-                    <h4>{dish.name}</h4>
-                    <p>{dish.description}</p>
-                  </div>
-                  <strong>{dish.price}</strong>
-                  {!dish.available && <span>Tạm hết</span>}
-                </article>
-              ))}
-            </div>
+            {loadingDetail && dishes.length === 0 ? (
+              <div className="empty-inline" role="status">Đang tải thực đơn…</div>
+            ) : categories.length === 0 ? (
+              <div className="empty-inline" role="status">Nhà hàng chưa cập nhật thực đơn.</div>
+            ) : (
+              <div className="menu-category-list">
+                {categories.map((cat) => (
+                  <section className="menu-category-group" key={cat.category_name}>
+                    <h4 className="menu-category-title">{cat.category_name}</h4>
+                    <div className="menu-grid">
+                      {cat.dishes.map((dish) => (
+                        <article className={!dish.is_available ? 'unavailable' : ''} key={dish.id}>
+                          <div>
+                            <div className="dish-title-row">
+                              <h5>{dish.name}</h5>
+                              {dish.is_signature && <span className="dish-badge signature">Món đặc trưng</span>}
+                            </div>
+                            {dish.description && <p>{dish.description}</p>}
+                            {dish.dietary_tags && dish.dietary_tags.length > 0 && (
+                              <div className="dish-tags">
+                                {dish.dietary_tags.map((tag) => <span key={tag}>{tag}</span>)}
+                              </div>
+                            )}
+                          </div>
+                          <strong>{dish.price_vnd.toLocaleString('vi-VN')}đ</strong>
+                          {!dish.is_available && <span className="dish-unavailable-label">Hết món</span>}
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {tab === 'reviews' && (
