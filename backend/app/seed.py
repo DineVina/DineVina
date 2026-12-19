@@ -1,12 +1,16 @@
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from .models import (
     DishModel,
     EventInquiryModel,
+    PromotionModel,
+    PromotionModerationAuditModel,
+    PromotionRevisionModel,
     ReservationModel,
     ReservationStatusHistoryModel,
     VenueAvailabilitySettingsModel,
@@ -336,3 +340,140 @@ def seed_f7_availability_dashboard(
         "inserted_events": inserted_events,
         "inserted_blocked_slots": inserted_blocks,
     }
+
+
+F8_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "f8_promotions_fixture.json"
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, int]:
+    """Idempotently seed F8 promotion fixtures with sample transparency metadata."""
+    if not F8_FIXTURE_PATH.exists():
+        return {"inserted_promotions": 0, "total_promotions": 0}
+    payload = json.loads(F8_FIXTURE_PATH.read_text(encoding="utf-8"))
+    sample_label = payload.get("sample_label", "Sample Data — PA5 F8 Fixture")
+    if force_refresh:
+        db.query(PromotionModerationAuditModel).delete()
+        db.query(PromotionRevisionModel).delete()
+        db.query(PromotionModel).delete()
+        db.commit()
+
+    now_utc = datetime.now(UTC)
+    today_vn = now_utc.astimezone(VN_TZ).date()
+    inserted = 0
+
+    for item in payload.get("promotions", []):
+        if db.get(PromotionModel, item["id"]) is not None:
+            continue
+        if db.get(VenueModel, item["venue_id"]) is None:
+            continue
+
+        start_date = today_vn + timedelta(days=int(item["start_day_offset"]))
+        end_date = today_vn + timedelta(days=int(item["end_day_offset"]))
+        starts_at = datetime.combine(start_date, time(0, 0), tzinfo=VN_TZ).astimezone(UTC)
+        ends_at = datetime.combine(end_date, time(0, 0), tzinfo=VN_TZ).astimezone(UTC)
+
+        status = item["status"]
+        rev_id = f"{item['id']}-rev-1"
+        created_by = item.get("created_by", "partner-demo")
+        reviewed_by = item.get("reviewed_by")
+        decision_reason = item.get("decision_reason", "")
+        created_at = now_utc - timedelta(hours=3)
+        submitted_at = now_utc - timedelta(hours=2) if status != "draft" else None
+        reviewed_at = now_utc - timedelta(hours=1) if status in ("approved", "rejected") else None
+
+        promo = PromotionModel(
+            id=item["id"],
+            venue_id=item["venue_id"],
+            kind=item.get("kind", "promotion"),
+            lifecycle_status=status,
+            published_revision_id=rev_id if status == "approved" else None,
+            latest_revision_id=rev_id,
+            created_by=created_by,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+            updated_by=reviewed_by or created_by,
+            is_sample=True,
+            sample_label=sample_label,
+        )
+        db.add(promo)
+        db.flush()
+
+        rev = PromotionRevisionModel(
+            id=rev_id,
+            promotion_id=item["id"],
+            revision_number=1,
+            kind=item.get("kind", "promotion"),
+            title=item["title"],
+            description=item.get("description", ""),
+            discount_type=item.get("discount_type", "none"),
+            discount_value=int(item.get("discount_value", 0)),
+            conditions=item.get("conditions", ""),
+            image_url=item.get("image_url", ""),
+            starts_at=starts_at,
+            ends_at=ends_at,
+            status=status,
+            submitted_by=created_by if submitted_at else None,
+            submitted_at=submitted_at,
+            reviewed_by=reviewed_by if reviewed_at else None,
+            reviewed_at=reviewed_at,
+            decision_reason=decision_reason,
+            created_by=created_by,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+        )
+        db.add(rev)
+        db.flush()
+
+        db.add(
+            PromotionModerationAuditModel(
+                id=f"audit-{rev_id}-create",
+                promotion_id=item["id"],
+                revision_id=rev_id,
+                revision_number=1,
+                action="created_draft",
+                from_status=None,
+                to_status="draft",
+                actor_id=created_by,
+                actor_role="partner_staff",
+                reason="Seeded F8 draft",
+                created_at=created_at,
+            )
+        )
+        if submitted_at is not None:
+            db.add(
+                PromotionModerationAuditModel(
+                    id=f"audit-{rev_id}-submit",
+                    promotion_id=item["id"],
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action="submitted",
+                    from_status="draft",
+                    to_status="pending",
+                    actor_id=created_by,
+                    actor_role="partner_staff",
+                    reason="",
+                    created_at=submitted_at,
+                )
+            )
+        if reviewed_at is not None and reviewed_by:
+            db.add(
+                PromotionModerationAuditModel(
+                    id=f"audit-{rev_id}-review",
+                    promotion_id=item["id"],
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action=status,
+                    from_status="pending",
+                    to_status=status,
+                    actor_id=reviewed_by,
+                    actor_role="administrator",
+                    reason=decision_reason,
+                    created_at=reviewed_at,
+                )
+            )
+        inserted += 1
+
+    db.commit()
+    total = db.query(PromotionModel).count()
+    return {"inserted_promotions": inserted, "total_promotions": total}
