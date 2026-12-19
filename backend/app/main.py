@@ -36,6 +36,20 @@ from .menu_service import (
     update_partner_dish,
 )
 from .models import DishModel, VenueModel
+from .promotions_service import (
+    admin_approve_promotion,
+    admin_get_promotion,
+    admin_list_promotions,
+    admin_reject_promotion,
+    admin_suspend_promotion,
+    create_partner_promotion_draft,
+    get_active_public_promotions_by_venue,
+    list_partner_promotions,
+    list_public_promotions,
+    submit_partner_promotion,
+    update_partner_promotion,
+    withdraw_partner_promotion,
+)
 from .recommendation_service import get_recommendation_options, recommend_venues
 from .reservations_service import (
     admin_get_reservation,
@@ -52,6 +66,7 @@ from .reservations_service import (
     partner_no_show,
 )
 from .schemas import (
+    AdminPromotionListResponse,
     AppliedFiltersOut,
     AuthSessionCreateIn,
     AuthSessionOut,
@@ -67,6 +82,16 @@ from .schemas import (
     PartnerDashboardOut,
     PartnerDishOut,
     PartnerMenuOut,
+    PartnerPromotionListResponse,
+    PromotionApproveIn,
+    PromotionRejectIn,
+    PromotionSubmitIn,
+    PromotionSuspendIn,
+    PromotionUpdateIn,
+    PromotionWithdrawIn,
+    PromotionWriteIn,
+    PublicPromotionListResponse,
+    PublicPromotionOut,
     RecommendationOptionsOut,
     RecommendationRequestIn,
     RecommendationResponseOut,
@@ -75,6 +100,7 @@ from .schemas import (
     ReservationNoShowIn,
     ReservationOut,
     ReservationReasonIn,
+    StaffPromotionOut,
     TimeSlotInfo,
     VenueAvailabilityOut,
     VenueDetailOut,
@@ -93,6 +119,7 @@ from .seed import (
     seed_f3_database,
     seed_f5_database,
     seed_f7_availability_dashboard,
+    seed_f8_promotions,
 )
 
 _DB_INITIALIZED = False
@@ -114,6 +141,7 @@ def ensure_db_seeded() -> None:
         seed_f3_database(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
         seed_f7_availability_dashboard(session, force_refresh=False)
+        seed_f8_promotions(session, force_refresh=False)
     _DB_INITIALIZED = True
 
 
@@ -151,7 +179,10 @@ app.add_middleware(
 )
 
 
-def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
+def _build_venue_summary(
+    venue: VenueModel,
+    active_promotions: list[PublicPromotionOut] | None = None,
+) -> VenueSummaryOut:
     venue_any: Any = venue
     dishes_list: list[Any] = [
         d for d in (venue_any.dishes or []) if getattr(d, "deleted_at", None) is None
@@ -167,6 +198,7 @@ def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
         update={
             "amenities": list(base_summary.amenities or []),
             "signature_dishes_preview": signature_names[:4],
+            "active_promotions": list(active_promotions or []),
         }
     )
 
@@ -490,7 +522,13 @@ def list_approved_venues(
     end_idx = start_idx + page_size
     paged_venues = candidates[start_idx:end_idx]
 
-    items = [_build_venue_summary(v) for v in paged_venues]
+    promos_by_venue = get_active_public_promotions_by_venue(
+        db, [v.id for v in paged_venues]
+    )
+    items = [
+        _build_venue_summary(v, promos_by_venue.get(v.id, []))
+        for v in paged_venues
+    ]
 
     return VenueListResponse(
         total=total,
@@ -540,7 +578,8 @@ def get_approved_venue_detail(
             detail="Không tìm thấy nhà hàng đã được duyệt hoặc nhà hàng chưa được công bố.",
         )
 
-    summary = _build_venue_summary(venue)
+    promos_by_venue = get_active_public_promotions_by_venue(db, [venue.id])
+    summary = _build_venue_summary(venue, promos_by_venue.get(venue.id, []))
     dishes_out = [
         DishOut.model_validate(d) for d in venue.dishes if d.deleted_at is None
     ]
@@ -916,3 +955,177 @@ def partner_delete_dish(
 ) -> PartnerDishOut:
     ensure_db_seeded()
     return delete_partner_dish(db, actor, venue_id, dish_id, expected_revision)
+
+
+@app.get("/api/promotions", response_model=PublicPromotionListResponse)
+def public_list_promotions(
+    venue_id: str | None = Query(default=None),
+    kind: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    db: Session = _DB_DEPENDENCY,
+) -> PublicPromotionListResponse:
+    """UC-C07: Public list of approved, non-suspended, currently valid offers."""
+    ensure_db_seeded()
+    return list_public_promotions(
+        db, venue_id=venue_id, kind=kind, page=page, page_size=page_size
+    )
+
+
+@app.get(
+    "/api/partner/venues/{venue_id}/promotions",
+    response_model=PartnerPromotionListResponse,
+)
+def partner_get_promotions(
+    venue_id: str,
+    status: str | None = Query(default=None),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerPromotionListResponse:
+    """UC-P10: List promotions and revision status for an owned partner venue."""
+    ensure_db_seeded()
+    return list_partner_promotions(db, actor, venue_id, status_filter=status)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions",
+    response_model=StaffPromotionOut,
+    status_code=201,
+)
+def partner_create_promotion(
+    venue_id: str,
+    payload: PromotionWriteIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner creates a promotion draft before submitting for moderation."""
+    ensure_db_seeded()
+    return create_partner_promotion_draft(db, actor, venue_id, payload)
+
+
+@app.put(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}",
+    response_model=StaffPromotionOut,
+)
+def partner_edit_promotion(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner edits draft or creates new draft revision preserving published version."""
+    ensure_db_seeded()
+    return update_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}/submit",
+    response_model=StaffPromotionOut,
+)
+def partner_submit_promotion_endpoint(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionSubmitIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner submits a draft revision for administrator approval."""
+    ensure_db_seeded()
+    return submit_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}/withdraw",
+    response_model=StaffPromotionOut,
+)
+def partner_withdraw_promotion_endpoint(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionWithdrawIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner withdraws a promotion and removes it from public view."""
+    ensure_db_seeded()
+    return withdraw_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.get("/api/admin/promotions", response_model=AdminPromotionListResponse)
+def admin_promotions_queue(
+    status: str | None = Query(default=None),
+    venue_id: str | None = Query(default=None),
+    kind: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> AdminPromotionListResponse:
+    """UC-A03: Administrator lists promotion moderation queue and history."""
+    ensure_db_seeded()
+    return admin_list_promotions(
+        db,
+        status_filter=status,
+        venue_id=venue_id,
+        kind=kind,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@app.get("/api/admin/promotions/{promotion_id}", response_model=StaffPromotionOut)
+def admin_promotion_detail(
+    promotion_id: str,
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator inspects promotion revisions and audit log."""
+    ensure_db_seeded()
+    return admin_get_promotion(db, promotion_id)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/approve",
+    response_model=StaffPromotionOut,
+)
+def admin_approve_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionApproveIn | None = None,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator atomically approves an exact pending revision."""
+    ensure_db_seeded()
+    return admin_approve_promotion(db, actor, promotion_id, payload)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/reject",
+    response_model=StaffPromotionOut,
+)
+def admin_reject_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionRejectIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator rejects a pending revision with required reason."""
+    ensure_db_seeded()
+    return admin_reject_promotion(db, actor, promotion_id, payload)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/suspend",
+    response_model=StaffPromotionOut,
+)
+def admin_suspend_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionSuspendIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator suspends a promotion immediately with reason."""
+    ensure_db_seeded()
+    return admin_suspend_promotion(db, actor, promotion_id, payload)
