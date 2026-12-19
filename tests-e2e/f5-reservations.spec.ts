@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { signInCustomer, signInPartner } from './support/auth'
 
 // Run with the F5 FastAPI routes and a disposable local database on port 8000.
 const futureDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' })
@@ -33,8 +34,7 @@ async function selectPreferredTime(dialog: Locator) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.getByLabel('Email', { exact: true }).fill(email)
-  await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
+  await signInCustomer(page, email)
 }
 
 async function openGuestBooking(page: Page) {
@@ -324,7 +324,7 @@ test('the default demo account cancels a confirmed sample in the browser', async
   )
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
+  await signInCustomer(page, 'minhanh@dinevina.vn')
   await page.getByRole('button', { name: 'Lịch của tôi' }).click()
   const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
 
@@ -364,8 +364,7 @@ test('partner enters a cancellation message for the customer email', async ({ pa
   const booking = await created.json()
   expect((await request.post(`/api/partner/reservations/${booking.id}/confirm`, { headers: partnerHeaders })).ok()).toBeTruthy()
   await page.goto('http://127.0.0.1:5174/')
-  await page.getByLabel('Tên hiển thị').fill('Chủ quán An')
-  await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+  await signInPartner(page, 'partner-demo')
   await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
   const card = page.locator('article').filter({ hasText: booking.reservation_code })
   await card.getByRole('button', { name: 'Hủy vận hành' }).click()
@@ -376,6 +375,6 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     page.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(),
   ])
   expect(response.status()).toBe(200)
-  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'Chủ quán An' })
+  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'partner-demo' })
   await expect(card).toContainText('Nhà hàng hủy')
 })

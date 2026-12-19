@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectAdminSignIn, expectPartnerSignIn, signInCustomer } from './support/auth'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -8,7 +9,7 @@ test.describe('Cross-origin portal isolation', () => {
     await page.goto('http://127.0.0.1:5173', { waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
     await expect(page.getByLabel('Trải nghiệm với vai trò')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
+    await signInCustomer(page, 'cross-origin@example.test')
     await expect(page.getByRole('button', { name: 'Lịch của tôi' })).toBeVisible()
 
     const webToken = await page.evaluate(() => window.sessionStorage.getItem('dinevina:access-token'))
@@ -33,7 +34,7 @@ test.describe('Cross-origin portal isolation', () => {
     // 2. Partner origin (:5174) does not inherit Customer token and is blocked from Admin & Customer endpoints
     await page.goto('http://127.0.0.1:5174', { waitUntil: 'domcontentloaded' })
     expect(await page.evaluate(() => window.sessionStorage.getItem('dinevina:access-token'))).toBeNull()
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng đối tác' })).toBeVisible()
+    await expectPartnerSignIn(page)
 
     const partnerProbes = await page.evaluate(async (api) => {
       const adminRes = await fetch(`${api}/api/admin/reservations/support`, {
@@ -49,7 +50,7 @@ test.describe('Cross-origin portal isolation', () => {
     // 3. Admin origin (:5175) does not inherit tokens and is blocked from Customer booking endpoints
     await page.goto('http://127.0.0.1:5175', { waitUntil: 'domcontentloaded' })
     expect(await page.evaluate(() => window.sessionStorage.getItem('dinevina:access-token'))).toBeNull()
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng quản trị' })).toBeVisible()
+    await expectAdminSignIn(page)
 
     const adminProbes = await page.evaluate(async (api) => {
       const custRes = await fetch(`${api}/api/reservations`, {
