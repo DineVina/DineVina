@@ -565,3 +565,42 @@
   gap: 8px;
   font-size: 0.88rem;
 }
+
+@media (max-width: 680px) {
+  .portal-shell .site-header {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .portal-shell .header-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .portal-role-badge {
+    white-space: nowrap;
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+
+  .portal-user-chip {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+  }
+
+  .portal-main {
+    width: calc(100% - 20px);
+    margin: 16px auto 32px;
+  }
+
+  .portal-surface,
+  .portal-hero {
+    padding: 14px;
+  }
+}
