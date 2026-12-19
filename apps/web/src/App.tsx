@@ -113,6 +113,7 @@ function App() {
     else if (privateRoom === 'Có phòng riêng') params.set('amenity', 'Phòng riêng')
 
     params.set('sort', sort === 'Giá thấp trước' ? 'price_asc' : 'rating')
+    params.set('page_size', '50')
 
     setLoadingVenues(true)
     apiFetch(`/api/venues?${params.toString()}`, { signal: controller.signal })

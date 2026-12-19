@@ -11,6 +11,7 @@ import {
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
+const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
 const PartnerMenu = lazy(() => import('./PartnerMenu'))
 const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
 const PartnerPromotions = lazy(() => import('./PartnerPromotions'))
@@ -24,7 +25,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'menu' | 'f7' | 'promotions'>('queue')
+  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [staffIdInput, setStaffIdInput] = useState('partner-demo')
@@ -186,6 +187,15 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={tab === 'onboarding'}
+                  className={tab === 'onboarding' ? 'active' : ''}
+                  onClick={() => setTab('onboarding')}
+                >
+                  Hồ sơ nhà hàng
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={tab === 'menu'}
                   className={tab === 'menu' ? 'active' : ''}
                   onClick={() => setTab('menu')}
@@ -222,6 +232,11 @@ export default function App() {
                     staffName={session.displayName}
                     initialActor={actor}
                     venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
+                  />
+                ) : tab === 'onboarding' ? (
+                  <PartnerOnboarding
+                    actor={actor}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'menu' ? (
