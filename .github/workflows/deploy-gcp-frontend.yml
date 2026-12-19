@@ -1,0 +1,105 @@
+name: Deploy GCP frontends
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.base.json'
+      - 'scripts/gcp/**'
+      - 'deployment/gcp-frontend/**'
+  workflow_dispatch:
+    inputs:
+      build_all:
+        description: 'Build and deploy all 3 portal apps regardless of diff'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gcp-frontend
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      built_apps: ${{ steps.selective.outputs.built_apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Selectively build changed portal apps
+        id: selective
+        run: |
+          args=(--stage-dir .gcp-dist)
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.build_all }}" == "true" ]]; then
+            args+=(--all)
+          else
+            args+=(--prev-sha "${{ github.event.before }}")
+          fi
+          bash scripts/gcp/build-changed-apps.sh "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.selective.outputs.built_apps != ''
+        with:
+          name: gcp-frontend-dist
+          path: .gcp-dist
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.built_apps != ''
+    runs-on: ubuntu-latest
+    environment: gcp-frontend
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gcp-frontend-dist
+          path: .gcp-dist
+      - name: Check GCP SSH configuration
+        id: sshcfg
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USER }}
+          GCP_SSH_KEY: ${{ secrets.GCP_SSH_KEY }}
+          GCP_KNOWN_HOSTS: ${{ secrets.GCP_KNOWN_HOSTS }}
+        run: |
+          if [[ -n "$GCP_HOST" && -n "$GCP_USER" && -n "$GCP_SSH_KEY" && -n "$GCP_KNOWN_HOSTS" ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'GCP_HOST/GCP_USER/GCP_SSH_KEY/GCP_KNOWN_HOSTS not configured; skipping remote upload.'
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload built portal bundles to GCP VM
+        if: steps.sshcfg.outputs.ready == 'true'
+        env:
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USER }}
+          GCP_PORT: ${{ vars.GCP_PORT || '22' }}
+          GCP_SSH_KEY: ${{ secrets.GCP_SSH_KEY }}
+          GCP_KNOWN_HOSTS: ${{ secrets.GCP_KNOWN_HOSTS }}
+          BUILT_APPS: ${{ needs.build.outputs.built_apps }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$GCP_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$GCP_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          for app in $BUILT_APPS; do
+            tar -C ".gcp-dist/dinevina-$app" -cf - . | \
+              ssh -p "$GCP_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$GCP_USER@$GCP_HOST" \
+              "sudo mkdir -p /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.new/* && sudo tar -xf - -C /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.prev && { [ ! -d /var/www/dinevina-$app ] || sudo mv /var/www/dinevina-$app /var/www/dinevina-$app.prev; } && sudo mv /var/www/dinevina-$app.new /var/www/dinevina-$app"
+          done

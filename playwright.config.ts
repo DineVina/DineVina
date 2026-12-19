@@ -13,15 +13,13 @@ function hasBun(): boolean {
 
 const pkgRunner = hasBun() ? 'bun' : 'npm'
 
-// Runs the F5 customer suite (tests/) and the F7 partner suite (tests-e2e/)
-// against a real FastAPI backend and the Vite dev server.
 const python =
   process.env.E2E_PYTHON ??
-  (process.platform === 'win32' ? '..\\.venv\\Scripts\\python.exe' : '../.venv/bin/python')
+  (process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python')
 
 export default defineConfig({
-  testDir: '.',
-  testMatch: ['tests/**/*.spec.ts', 'tests-e2e/**/*.spec.ts'],
+  testDir: './tests-e2e',
+  testMatch: ['**/*.spec.ts'],
   timeout: 100_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
@@ -37,14 +35,26 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${python} -m uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port 8000`,
+      command: `${python} -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`,
       url: 'http://127.0.0.1:8000/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
     {
-      command: `${pkgRunner} run dev -- --host 127.0.0.1 --port 5173 --strictPort`,
+      command: `${pkgRunner} run dev:web -- --host 127.0.0.1 --port 5173 --strictPort`,
       url: 'http://127.0.0.1:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: `${pkgRunner} run dev:partner -- --host 127.0.0.1 --port 5174 --strictPort`,
+      url: 'http://127.0.0.1:5174',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: `${pkgRunner} run dev:admin -- --host 127.0.0.1 --port 5175 --strictPort`,
+      url: 'http://127.0.0.1:5175',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
