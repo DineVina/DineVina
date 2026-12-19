@@ -1,22 +1,5 @@
 import { useEffect } from 'react'
-import type { EventRequest, NotificationItem, PublicPromotion, Venue } from '@dinevina/shared'
-
-export const initialEventRequests: EventRequest[] = [
-  {
-    id: 1,
-    venueName: 'Hoàng Gia Lẩu & Nướng Than Hoa',
-    occasion: 'Sinh nhật',
-    date: '2026-11-26',
-    guests: '24',
-    budget: '10–20 triệu',
-    needs: 'Phòng VIP & máy chiếu',
-    status: 'Đã gửi đề xuất',
-    messages: [
-      'Bạn: Cần không gian riêng cho 24 khách.',
-      'Nhà hàng: Đã gửi gói 14,8 triệu gồm menu và phòng VIP.',
-    ],
-  },
-]
+import type { NotificationItem, PublicPromotion, Venue } from '@dinevina/shared'
 
 export const initialNotifications: NotificationItem[] = [
   {

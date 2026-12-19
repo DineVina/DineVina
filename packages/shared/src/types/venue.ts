@@ -81,18 +81,6 @@ export type ApiVenueDetail = ApiVenueSummary & {
 
 export type UserRole = 'customer' | 'partner' | 'admin'
 
-export type EventRequest = {
-  id: number
-  venueName: string
-  occasion: string
-  date: string
-  guests: string
-  budget: string
-  needs: string
-  status: 'Đã gửi' | 'Cần làm rõ' | 'Đã gửi đề xuất' | 'Đã chấp nhận'
-  messages: string[]
-}
-
 export type NotificationItem = {
   id: number
   title: string

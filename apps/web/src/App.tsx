@@ -13,7 +13,7 @@ import {
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, EventRequest, NotificationItem, PublicPromotion,
+  ApiVenueSummary, NotificationItem, PublicPromotion,
   RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
@@ -25,7 +25,7 @@ import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
 import {
-  initialEventRequests, initialNotifications, promoToVenue, useRevealOnScroll,
+  initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
 import { buildF3FallbackState } from './recommenderFallback'
 
@@ -35,6 +35,7 @@ const EventBookingModal = lazy(() => import('./EventBookingModal'))
 const RecommenderModal = lazy(() => import('./RecommenderModal'))
 const VenueDetailModal = lazy(() => import('./VenueDetailModal'))
 const WorkspaceModal = lazy(() => import('./WorkspaceModal'))
+type WorkspaceTab = 'bookings' | 'events'
 
 function App() {
   const [query, setQuery] = useState('')
@@ -71,10 +72,10 @@ function App() {
   const [accountOpen, setAccountOpen] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
   const [workspaceReservationId, setWorkspaceReservationId] = useState<string | null>(null)
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('bookings')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userName, setUserName] = useState('')
   const [customerId, setCustomerId] = useState('')
-  const [eventRequests, setEventRequests] = useState<EventRequest[]>(initialEventRequests)
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
 
@@ -214,8 +215,9 @@ function App() {
     const matched = venuesData.find((v) => v.id === promo.venue_id)
     setDetailVenue(matched ?? promoToVenue(promo))
   }
-  const openWorkspace = (reservationId: string | null = null) => {
+  const openWorkspace = (reservationId: string | null = null, tab: WorkspaceTab = 'bookings') => {
     setWorkspaceReservationId(reservationId)
+    setWorkspaceTab(tab)
     setWorkspaceOpen(true)
   }
   const customer = userName && customerId ? { id: customerId, name: userName } : null
@@ -341,19 +343,16 @@ function App() {
         </Suspense>
       )}
       {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
-      {eventOpen && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} onClose={() => setEventOpen(false)} onSubmit={(request) => { setEventRequests((items) => [{ ...request, id: Date.now(), status: 'Đã gửi', messages: ['Bạn: Đã gửi yêu cầu sự kiện đến nhà hàng.'] }, ...items]); addNotification('Đã gửi yêu cầu tiệc', `${request.venueName} sẽ phản hồi bằng đề xuất.`) }} /></Suspense>}
+      {eventOpen && customer && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} customer={customer} onClose={() => setEventOpen(false)}
+        onSubmitted={(inquiry) => addNotification('Đã gửi yêu cầu tiệc', `${inquiry.venue_name} sẽ phản hồi bằng đề xuất (${inquiry.inquiry_code}).`)}
+        onTrack={() => { setEventOpen(false); openWorkspace(null, 'events') }} /></Suspense>}
       {modalAccount}
       {workspaceOpen && (
         <Suspense fallback={null}>
           <WorkspaceModal
-            customerId={customerId}
-            initialReservationId={workspaceReservationId}
-            events={eventRequests}
-            onClose={() => setWorkspaceOpen(false)}
-            onEventAccept={(id) => {
-              setEventRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Đã chấp nhận', messages: [...item.messages, 'Bạn: Đã chấp nhận đề xuất.'] } : item))
-              addNotification('Đề xuất đã được chấp nhận', 'Điều khoản sự kiện đã được lưu trong lịch sử trao đổi.')
-            }}
+            customerId={customerId} customerName={userName} initialReservationId={workspaceReservationId} initialTab={workspaceTab}
+            onClose={() => setWorkspaceOpen(false)} onNotify={addNotification}
+            onRequestEvent={() => { setWorkspaceOpen(false); setEventOpen(true) }}
           />
         </Suspense>
       )}

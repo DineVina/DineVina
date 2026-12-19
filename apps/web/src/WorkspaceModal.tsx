@@ -1,23 +1,29 @@
 import { Suspense, lazy, useState } from 'react'
 import { ReservationDialog } from '@dinevina/shared'
-import type { EventRequest } from '@dinevina/shared'
 
 const CustomerReservations = lazy(() => import('./CustomerReservations'))
+const CustomerEventRequests = lazy(() => import('./CustomerEventRequests'))
+
+export type WorkspaceTab = 'bookings' | 'events'
 
 export default function WorkspaceModal({
   customerId,
+  customerName,
   initialReservationId,
-  events,
+  initialTab = 'bookings',
   onClose,
-  onEventAccept,
+  onNotify,
+  onRequestEvent,
 }: {
   customerId: string
+  customerName: string
   initialReservationId: string | null
-  events: EventRequest[]
+  initialTab?: WorkspaceTab
   onClose: () => void
-  onEventAccept: (id: number) => void
+  onNotify: (title: string, message: string) => void
+  onRequestEvent: () => void
 }) {
-  const [tab, setTab] = useState<'bookings' | 'events'>('bookings')
+  const [tab, setTab] = useState<WorkspaceTab>(initialTab)
   const tabs: Array<{ key: typeof tab; label: string }> = [
     { key: 'bookings', label: 'Đặt bàn' },
     { key: 'events', label: 'Sự kiện' },
@@ -49,38 +55,7 @@ export default function WorkspaceModal({
             <CustomerReservations customerId={customerId} initialId={initialReservationId} />
           )}
           {tab === 'events' && (
-            <div>
-              <div className="detail-section-heading">
-                <div>
-                  <h3>Yêu cầu tiệc & trao đổi</h3>
-                  <p>Theo dõi đề xuất, điều kiện và lịch sử hội thoại</p>
-                </div>
-                <span>{events.length} yêu cầu</span>
-              </div>
-              <div className="event-request-list">
-                {events.length === 0 ? (
-                  <div className="empty-inline">Bạn chưa gửi yêu cầu sự kiện.</div>
-                ) : (
-                  events.map((item) => (
-                    <article key={item.id}>
-                      <div className="record-title">
-                        <h4>{item.occasion} · {item.venueName}</h4>
-                        <span className="status-chip confirmed">{item.status}</span>
-                      </div>
-                      <p>{item.date} · {item.guests} khách · {item.budget}</p>
-                      <div className="event-thread">
-                        {item.messages.map((entry) => <span key={entry}>{entry}</span>)}
-                      </div>
-                      {item.status === 'Đã gửi đề xuất' && (
-                        <button type="button" className="primary-button small" onClick={() => onEventAccept(item.id)}>
-                          Chấp nhận đề xuất
-                        </button>
-                      )}
-                    </article>
-                  ))
-                )}
-              </div>
-            </div>
+            <CustomerEventRequests customer={{ id: customerId, name: customerName }} onNotify={onNotify} onRequestEvent={onRequestEvent} />
           )}
         </Suspense>
       </div>
