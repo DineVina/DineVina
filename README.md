@@ -78,13 +78,16 @@ npm run dev
 The Vite development server is at <http://localhost:5173> and proxies `/api` to the local backend. Run checks from the repository root:
 
 ```bash
-ruff check backend       # pip environment
+ruff check backend       # pip environment (uses SQLite fallback when DATABASE_URL is unset)
 pytest
 # or, without activating .venv:
 uv run ruff check backend
 uv run pytest
 cd frontend && npm run build
+cd frontend && npm run test:e2e
 ```
+
+When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + Vite) run against disposable `postgres:17-alpine` service containers.
 
 ## Repository map
 
