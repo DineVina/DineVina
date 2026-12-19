@@ -137,7 +137,7 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
         assert "note" not in {column["name"] for column in inspect(conn).get_columns("venues")}
 
 
-def test_real_versions_apply_from_baseline_and_preserve_dishes(db):
+def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
     with db.begin() as conn:
         conn.execute(text(
             "INSERT INTO public.venues (id, name, slug, tagline, description, address, district, city, "
@@ -155,7 +155,7 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes(db):
 
     with db.connect() as conn:
         applied = apply_migrations(conn, VERSIONS)
-        assert applied >= 1
+        assert applied >= 2
         assert apply_migrations(conn, VERSIONS) == 0
         dish_cols = {col["name"] for col in inspect(conn).get_columns("dishes")}
         assert {"revision", "deleted_at", "created_at", "updated_at", "updated_by"} <= dish_cols
@@ -167,3 +167,5 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes(db):
         assert row[2] == 1
         assert row[3] is None
         assert row[4] == "seed"
+        tables = set(inspect(conn).get_table_names(schema="public"))
+        assert {"promotions", "promotion_revisions", "promotion_moderation_audits"} <= tables

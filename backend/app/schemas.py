@@ -1,7 +1,14 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 
 class TimeSlotInfo(BaseModel):
@@ -112,6 +119,32 @@ class DishUpdateIn(DishCreateIn):
     expected_revision: StrictInt | None = Field(default=None, ge=1)
 
 
+class PublicPromotionOut(BaseModel):
+    id: str
+    venue_id: str
+    venue_name: str
+    venue_slug: str
+    venue_district: str
+    venue_cuisine: str
+    venue_cover_image: str
+    revision_id: str
+    revision_number: int
+    kind: Literal["promotion", "editorial_content"]
+    title: str
+    description: str
+    discount_type: Literal["percent", "amount_vnd", "none"]
+    discount_value: int
+    discount_label: str
+    conditions: str
+    image_url: str
+    starts_at: datetime
+    ends_at: datetime
+    starts_at_vn: str
+    ends_at_vn: str
+    is_sample: bool
+    sample_label: str
+
+
 class VenueSummaryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -137,6 +170,7 @@ class VenueSummaryOut(BaseModel):
     is_sample: bool
     sample_label: str
     signature_dishes_preview: list[str] = Field(default_factory=list)
+    active_promotions: list[PublicPromotionOut] = Field(default_factory=list)
 
 
 class VenueDetailOut(VenueSummaryOut):
@@ -394,4 +428,187 @@ class AuthSessionOut(BaseModel):
     owned_venue_ids: list[str]
     access_token: str | None = None
     expires_at: datetime | None = None
+
+
+class PromotionWriteIn(BaseModel):
+    kind: Literal["promotion", "editorial_content"] = "promotion"
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    discount_type: Literal["percent", "amount_vnd", "none"] = "percent"
+    discount_value: StrictInt = Field(default=0, ge=0)
+    conditions: str = Field(default="", max_length=2000)
+    image_url: str = Field(default="", max_length=500)
+    starts_at: str = Field(min_length=1, max_length=64)
+    ends_at: str = Field(min_length=1, max_length=64)
+
+    @field_validator("title")
+    @classmethod
+    def _clean_title(cls, value: str) -> str:
+        cleaned = " ".join(value.strip().split())
+        if not cleaned:
+            raise ValueError("Tiêu đề khuyến mãi không được để trống.")
+        return cleaned
+
+    @field_validator("description", "conditions")
+    @classmethod
+    def _clean_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("image_url")
+    @classmethod
+    def _clean_image_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if cleaned and not cleaned.startswith(("https://", "http://", "/")):
+            raise ValueError(
+                "Ảnh khuyến mãi phải là đường dẫn http(s) hoặc đường dẫn tương đối hợp lệ."
+            )
+        return cleaned
+
+    @model_validator(mode="after")
+    def _validate_discount_and_conditions(self) -> "PromotionWriteIn":
+        if self.kind == "promotion":
+            if self.discount_type == "none":
+                raise ValueError(
+                    "Khuyến mãi phải chọn mức giảm theo phần trăm (%) hoặc số tiền (VNĐ)."
+                )
+            if not self.conditions:
+                raise ValueError("Khuyến mãi bắt buộc có điều kiện áp dụng.")
+        if self.discount_type == "percent" and not (1 <= self.discount_value <= 100):
+            raise ValueError("Mức giảm phần trăm phải nằm trong khoảng 1 đến 100.")
+        if self.discount_type == "amount_vnd" and self.discount_value <= 0:
+            raise ValueError("Mức giảm theo số tiền phải là số nguyên dương (> 0 VNĐ).")
+        if self.discount_type == "none" and self.discount_value != 0:
+            raise ValueError("Nội dung không giảm giá phải có giá trị giảm bằng 0.")
+        return self
+
+
+class PromotionUpdateIn(PromotionWriteIn):
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class PromotionSubmitIn(BaseModel):
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class PromotionWithdrawIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+class PromotionApproveIn(BaseModel):
+    revision_id: str | None = Field(default=None, max_length=64)
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+    note: str = Field(default="", max_length=500)
+
+
+class PromotionRejectIn(BaseModel):
+    revision_id: str | None = Field(default=None, max_length=64)
+    expected_revision: StrictInt | None = Field(default=None, ge=1)
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Lý do từ chối là bắt buộc và không được để trống.")
+        return cleaned
+
+
+class PromotionSuspendIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Lý do tạm ngưng là bắt buộc và không được để trống.")
+        return cleaned
+
+
+class PromotionRevisionOut(BaseModel):
+    id: str
+    promotion_id: str
+    revision_number: int
+    kind: str
+    title: str
+    description: str
+    discount_type: str
+    discount_value: int
+    discount_label: str
+    conditions: str
+    image_url: str
+    starts_at: datetime
+    ends_at: datetime
+    starts_at_vn: str
+    ends_at_vn: str
+    status: str
+    validity_state: Literal["upcoming", "active", "expired"]
+    submitted_by: str | None = None
+    submitted_at: datetime | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+    decision_reason: str = ""
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class PromotionAuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    revision_id: str
+    revision_number: int
+    action: str
+    from_status: str | None = None
+    to_status: str
+    actor_id: str
+    actor_role: str
+    reason: str
+    created_at: datetime
+
+
+class StaffPromotionOut(BaseModel):
+    id: str
+    venue_id: str
+    venue_name: str
+    venue_status: str
+    kind: str
+    lifecycle_status: str
+    has_published_version: bool
+    is_public_active: bool
+    published_revision: PromotionRevisionOut | None = None
+    latest_revision: PromotionRevisionOut
+    revisions: list[PromotionRevisionOut] = Field(default_factory=list)
+    audits: list[PromotionAuditOut] = Field(default_factory=list)
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+    updated_by: str
+    is_sample: bool
+    sample_label: str
+
+
+class PublicPromotionListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[PublicPromotionOut]
+
+
+class PartnerPromotionListResponse(BaseModel):
+    venue_id: str
+    venue_name: str
+    venue_status: str
+    total: int
+    items: list[StaffPromotionOut]
+
+
+class AdminPromotionListResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    pending_count: int
+    items: list[StaffPromotionOut]
 
