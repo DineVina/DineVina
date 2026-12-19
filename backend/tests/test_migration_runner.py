@@ -4,8 +4,7 @@ import os
 
 import pytest
 from app import models
-from app.database import Base
-from app.migrate import LOCK_ID, apply_migrations
+from app.migrate import LOCK_ID, VERSIONS, apply_migrations, create_baseline_schema
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -19,7 +18,7 @@ def db():
     with engine.begin() as connection:
         connection.exec_driver_sql("DROP SCHEMA public CASCADE")
         connection.exec_driver_sql("CREATE SCHEMA public")
-        Base.metadata.create_all(connection)
+        create_baseline_schema(connection)
     yield engine
     engine.dispose()
 
@@ -136,3 +135,12 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
         apply_migrations(conn, tmp_path)
     with db.connect() as conn:
         assert "note" not in {column["name"] for column in inspect(conn).get_columns("venues")}
+
+
+def test_real_versions_apply_from_baseline_and_create_f8_tables(db):
+    with db.connect() as conn:
+        applied = apply_migrations(conn, VERSIONS)
+        assert applied >= 1
+        assert apply_migrations(conn, VERSIONS) == 0
+        tables = set(inspect(conn).get_table_names(schema="public"))
+        assert {"promotions", "promotion_revisions", "promotion_moderation_audits"} <= tables
