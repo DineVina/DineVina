@@ -167,6 +167,7 @@ class ReservationCreateIn(BaseModel):
     party_size: int = Field(ge=1, le=50)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: str = Field(min_length=6, max_length=32)
+    customer_email: str | None = Field(default=None, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     special_requests: str = Field(default="", max_length=500)
     idempotency_key: str | None = Field(default=None, max_length=128)
 
@@ -189,6 +190,10 @@ class ReservationReasonIn(BaseModel):
         if not cleaned:
             raise ValueError("Reason is required and cannot be blank.")
         return cleaned
+
+
+class PartnerCancelIn(ReservationReasonIn):
+    partner_name: str = Field(default="", max_length=120)
 
 
 class ReservationNoShowIn(BaseModel):

@@ -152,5 +152,11 @@ jobs:
           "${compose[@]}" config --quiet
           "${compose[@]}" up -d --wait --wait-timeout 180
           curl --fail --silent --show-error http://127.0.0.1:18080/api/health
+          # The fresh smoke database was initialized from current ORM models. Restore
+          # the frozen pre-migration baseline before exercising the upgrade path.
+          "${compose[@]}" stop api
+          "${compose[@]}" run --rm --no-deps api python -c 'from app.database import engine; c = engine.connect(); c.exec_driver_sql("DROP TABLE cancellation_emails"); c.exec_driver_sql("ALTER TABLE reservations DROP COLUMN customer_email"); c.commit(); c.close()'
           "${compose[@]}" run --rm --no-deps api python -m app.migrate
           "${compose[@]}" run --rm --no-deps api python -m app.migrate
+          "${compose[@]}" up -d --wait --wait-timeout 180 api
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/health
