@@ -29,6 +29,12 @@ from .availability_service import (
     serialize_settings,
 )
 from .database import Base, SessionLocal, engine, get_db
+from .menu_service import (
+    create_partner_dish,
+    delete_partner_dish,
+    list_partner_menu,
+    update_partner_dish,
+)
 from .models import DishModel, VenueModel
 from .reservations_service import (
     admin_get_reservation,
@@ -52,10 +58,14 @@ from .schemas import (
     AvailabilitySettingsUpdateIn,
     BlockedSlotCreateIn,
     BlockedSlotOut,
+    DishCreateIn,
     DishOut,
+    DishUpdateIn,
     FilterOptionsOut,
     MenuCategoryOut,
     PartnerDashboardOut,
+    PartnerDishOut,
+    PartnerMenuOut,
     ReservationCreateIn,
     ReservationListResponse,
     ReservationNoShowIn,
@@ -139,7 +149,9 @@ app.add_middleware(
 
 def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
     venue_any: Any = venue
-    dishes_list: list[Any] = list(venue_any.dishes or [])
+    dishes_list: list[Any] = [
+        d for d in (venue_any.dishes or []) if getattr(d, "deleted_at", None) is None
+    ]
     signature_names = [
         str(d.name) for d in dishes_list if d.is_signature and d.is_available
     ]
@@ -402,11 +414,12 @@ def list_approved_venues(
         matching_dish_venue_ids = (
             select(DishModel.venue_id)
             .where(
+                DishModel.deleted_at.is_(None),
                 or_(
                     DishModel.name.ilike(like_pattern),
                     DishModel.description.ilike(like_pattern),
                     DishModel.category_name.ilike(like_pattern),
-                )
+                ),
             )
             .distinct()
         )
@@ -505,7 +518,9 @@ def get_approved_venue_detail(
         )
 
     summary = _build_venue_summary(venue)
-    dishes_out = [DishOut.model_validate(d) for d in venue.dishes]
+    dishes_out = [
+        DishOut.model_validate(d) for d in venue.dishes if d.deleted_at is None
+    ]
 
     category_map: dict[str, list[DishOut]] = {}
     for dish in dishes_out:
@@ -820,3 +835,61 @@ def partner_dashboard(
         page=page,
         page_size=page_size,
     )
+
+
+@app.get(
+    "/api/partner/venues/{venue_id}/dishes",
+    response_model=PartnerMenuOut,
+)
+def partner_list_dishes(
+    venue_id: str,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerMenuOut:
+    ensure_db_seeded()
+    return list_partner_menu(db, actor, venue_id)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/dishes",
+    response_model=PartnerDishOut,
+    status_code=201,
+)
+def partner_create_dish(
+    venue_id: str,
+    payload: DishCreateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return create_partner_dish(db, actor, venue_id, payload)
+
+
+@app.put(
+    "/api/partner/venues/{venue_id}/dishes/{dish_id}",
+    response_model=PartnerDishOut,
+)
+def partner_update_dish(
+    venue_id: str,
+    dish_id: str,
+    payload: DishUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return update_partner_dish(db, actor, venue_id, dish_id, payload)
+
+
+@app.delete(
+    "/api/partner/venues/{venue_id}/dishes/{dish_id}",
+    response_model=PartnerDishOut,
+)
+def partner_delete_dish(
+    venue_id: str,
+    dish_id: str,
+    expected_revision: int | None = Query(default=None, ge=1),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return delete_partner_dish(db, actor, venue_id, dish_id, expected_revision)
