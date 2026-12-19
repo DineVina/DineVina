@@ -11,6 +11,7 @@ import {
 import type { ApiVenueSummary, StaffVenueOption } from '@dinevina/shared'
 
 const AdminReservations = lazy(() => import('./AdminReservations'))
+const AdminVenues = lazy(() => import('./AdminVenues'))
 const AdminPromotions = lazy(() => import('./AdminPromotions'))
 
 type AdminSessionState = {
@@ -21,7 +22,7 @@ type AdminSessionState = {
 export default function App() {
   const [session, setSession] = useState<AdminSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'reservations' | 'promotions'>('reservations')
+  const [tab, setTab] = useState<'reservations' | 'venues' | 'promotions'>('reservations')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [adminIdInput, setAdminIdInput] = useState('admin-001')
@@ -138,6 +139,15 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={tab === 'venues'}
+                  className={tab === 'venues' ? 'active' : ''}
+                  onClick={() => setTab('venues')}
+                >
+                  Duyệt nhà hàng
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={tab === 'promotions'}
                   className={tab === 'promotions' ? 'active' : ''}
                   onClick={() => setTab('promotions')}
@@ -154,6 +164,11 @@ export default function App() {
                     adminName={session.displayName}
                     initialAdminId={session.userId}
                     venues={venues}
+                  />
+                ) : tab === 'venues' ? (
+                  <AdminVenues
+                    adminName={session.displayName}
+                    adminId={session.userId}
                   />
                 ) : (
                   <AdminPromotions
