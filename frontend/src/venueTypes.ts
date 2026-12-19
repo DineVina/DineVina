@@ -1,11 +1,19 @@
 export type DishItem = {
   id: string
+  venue_id?: string
   category_name: string
   name: string
   description: string
   price_vnd: number
+  image_url?: string
+  dietary_tags?: string[]
   is_available: boolean
   is_signature?: boolean
+}
+
+export type MenuCategory = {
+  category_name: string
+  dishes: DishItem[]
 }
 
 export type Venue = {
@@ -32,6 +40,7 @@ export type Venue = {
   sampleLabel?: string
   cancellationPolicy?: string
   dishes?: DishItem[]
+  menuCategories?: MenuCategory[]
 }
 
 export type ApiVenueSummary = {
@@ -63,6 +72,7 @@ export type ApiVenueDetail = ApiVenueSummary & {
   contact_phone: string
   cancellation_policy: string
   dishes: DishItem[]
+  menu_categories?: MenuCategory[]
 }
 
 export type UserRole = 'customer' | 'partner' | 'admin'
