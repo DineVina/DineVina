@@ -29,7 +29,7 @@ bash scripts/gcp/build-changed-apps.sh --prev-sha HEAD~1 --stage-dir gcp-dist
 bash scripts/gcp/build-changed-apps.sh --all --stage-dir gcp-dist
 ```
 
-In CI, `.github/workflows/deploy-gcp-frontend.yml` runs on pushes to `dev` touching `apps/**` or `packages/shared/**`, builds only the changed apps, and uploads them to `/var/www/dinevina-{web,partner,admin}` on the GCP VM when the `gcp-frontend` environment secrets (`GCP_HOST`, `GCP_USER`, `GCP_SSH_KEY`, `GCP_KNOWN_HOSTS`) are configured.
+In CI, `.github/workflows/deploy-gcp-frontend.yml` runs on pushes to `dev` touching `apps/**` or `packages/shared/**`, builds only the changed apps, and uploads them to `/var/www/dinevina-{web,partner,admin}` on the GCP VM via the restricted `/usr/local/sbin/dinevina-frontend-deploy` helper when the `gcp-frontend` environment secrets (`GCP_HOST`, `GCP_USER`, `GCP_SSH_KEY`, `GCP_KNOWN_HOSTS`) are configured.
 
 ## 3. Nginx Setup on GCP VM
 
