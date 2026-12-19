@@ -1,5 +1,5 @@
 import { buildBearerHeader } from './authApi'
-import { apiFetch } from './client'
+import { apiFetch, apiUrl } from './client'
 
 export type StaffRole = 'customer' | 'partner_staff' | 'administrator'
 

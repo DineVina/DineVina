@@ -1,16 +1,19 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('F7 Availability & Partner Dashboard', () => {
-  test('partner can open dashboard and availability workspace backed by API', async ({ page }) => {
-    await page.goto('/')
+const PARTNER_URL = 'http://127.0.0.1:5174'
 
-    await page.getByRole('button', { name: 'Đăng nhập' }).click()
-    await page.getByLabel('Trải nghiệm với vai trò').selectOption('partner')
-    await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
+test.describe('F7 Availability & Partner Portal', () => {
+  test('partner signs in on dedicated portal and navigates F5 queue & F7 dashboard', async ({ page }) => {
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
 
-    await page.getByRole('button', { name: 'Lịch của tôi' }).click()
-    await page.getByRole('button', { name: /Lịch mở cửa & Tổng quan/ }).click()
+    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng đối tác' })).toBeVisible()
+    await page.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
+    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Hàng chờ & xử lý đặt bàn' })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
     await expect(page.locator('.f7-summary-grid').getByText('Chờ xác nhận', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Yêu cầu đặt bàn' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Yêu cầu đặt tiệc' })).toBeVisible()
