@@ -82,6 +82,19 @@ class DishModel(Base):
     dietary_tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     is_signature: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_by: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="seed"
+    )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel", back_populates="dishes")
 
