@@ -284,7 +284,11 @@ export async function probeRbacAccess(options: {
   }
 
   try {
-    const response = await apiFetch(options.endpoint, { headers, cache: 'no-store' })
+    const response = await fetch(apiUrl(options.endpoint), {
+      headers,
+      cache: 'no-store',
+      credentials: 'omit',
+    })
     const body: { detail?: StaffApiErrorDetail } | null = await response.json().catch(() => null)
     const code = body?.detail?.code || (response.ok ? 'ALLOWED' : `HTTP_${response.status}`)
     const message =
