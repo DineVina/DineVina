@@ -75,7 +75,17 @@ npm ci
 npm run dev
 ```
 
-The Vite development server is at <http://localhost:5173> and proxies `/api` to the local backend. Run checks from the repository root:
+The Vite development server is at <http://localhost:5173> and proxies `/api` to the local backend.
+
+### Localhost fullstack with PostgreSQL (without full Compose)
+
+To run PostgreSQL 17 in a local container (`127.0.0.1:5432`) alongside hot-reloading FastAPI (`127.0.0.1:8000`) and Vite (`localhost:5173`) — for example across separate git worktrees — follow [the localhost fullstack setup skill](.devin/skills/localhost-fullstack-setup/SKILL.md):
+
+1. Start `postgres:17-alpine` via `podman` or `docker` exposing `127.0.0.1:5432:5432` with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env`.
+2. Start Uvicorn with `DATABASE_URL` pointing to `127.0.0.1:5432` (do not use `@db:5432` from Compose `.env` when running on the host), then hit `/api/health` and apply `backend/migrations/001_f5_reservations.sql` and `backend/migrations/002_f7_availability_dashboard.sql`.
+3. Start the frontend via `./scripts/frontend.sh dev -- --port 5173 --strictPort`.
+
+Run checks from the repository root:
 
 ```bash
 ruff check backend       # pip environment
