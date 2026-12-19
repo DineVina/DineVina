@@ -16,7 +16,7 @@ export const REASON_ACTION_CONFIG: Record<
   },
   cancel: {
     title: 'Hủy vận hành từ phía nhà hàng',
-    label: 'Lý do hủy vận hành (bắt buộc)',
+    label: 'Lời nhắn gửi khách và lý do hủy (bắt buộc)',
     required: true,
     placeholder: 'VD: Sự cố kỹ thuật/bảo trì khu vực bếp đột xuất...',
     submitLabel: 'Xác nhận hủy đơn',
@@ -68,6 +68,7 @@ export default function PartnerReasonCard({
           Đóng
         </button>
       </div>
+      {mode === 'cancel' && <p>Lời nhắn được lưu để gửi email khi đặt bàn có địa chỉ email và tính năng gửi được bật.</p>}
       <label>
         <span>{cfg.label}</span>
         <textarea
