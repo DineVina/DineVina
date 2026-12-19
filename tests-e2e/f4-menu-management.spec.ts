@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signInPartner } from './support/auth'
 
 const PARTNER_URL = 'http://127.0.0.1:5174'
 const WEB_URL = 'http://127.0.0.1:5173'
@@ -11,9 +12,7 @@ test.describe('F4 Menu Management & Customer Viewing', () => {
     const dishName = `Món E2E F4 ${Date.now()}`
 
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng đối tác' })).toBeVisible()
-    await page.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page, 'partner-demo')
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Quản lý menu' }).click()

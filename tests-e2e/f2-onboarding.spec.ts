@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { signInAdmin, signInPartner } from './support/auth'
 
 const WEB_URL = process.env.E2E_WEB_URL ?? 'http://127.0.0.1:5173'
 const PARTNER_URL = process.env.E2E_PARTNER_URL ?? 'http://127.0.0.1:5174'
@@ -15,8 +16,7 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
 
     // 1. Partner signs in and creates an incomplete draft first
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Mã nhân viên đối tác').fill(partnerId)
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page, partnerId)
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
@@ -62,8 +62,7 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
 
     // 3. Admin signs in, inspects detail, and returns with mandatory reason
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Mã quản trị viên').fill(`admin-f2-${suffix}`)
-    await page.getByRole('button', { name: 'Đăng nhập cổng quản trị' }).click()
+    await signInAdmin(page, `admin-f2-${suffix}`)
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
