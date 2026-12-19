@@ -78,6 +78,7 @@ from .schemas import (
     DishUpdateIn,
     FilterOptionsOut,
     MenuCategoryOut,
+    PartnerCancelIn,
     PartnerDashboardOut,
     PartnerDishOut,
     PartnerMenuOut,
@@ -695,13 +696,13 @@ def partner_decline_reservation(
 )
 def partner_cancel_reservation(
     reservation_id: str,
-    payload: ReservationReasonIn,
+    payload: PartnerCancelIn,
     actor: ActorContext = _PARTNER_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationOut:
     """UC-P11: Partner operationally cancels a Confirmed booking with reason."""
     ensure_db_seeded()
-    return partner_cancel(db, actor, reservation_id, payload.reason)
+    return partner_cancel(db, actor, reservation_id, payload.reason, partner_name=payload.partner_name)
 
 
 @app.post(
