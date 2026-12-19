@@ -1,3 +1,5 @@
+import type { PublicPromotion } from './promotion'
+
 export type DishItem = {
   id: string
   category_name: string
@@ -32,6 +34,7 @@ export type Venue = {
   sampleLabel?: string
   cancellationPolicy?: string
   dishes?: DishItem[]
+  activePromotions?: PublicPromotion[]
 }
 
 export type ApiVenueSummary = {
@@ -57,6 +60,7 @@ export type ApiVenueSummary = {
   is_sample: boolean
   sample_label: string
   signature_dishes_preview: string[]
+  active_promotions?: PublicPromotion[]
 }
 
 export type ApiVenueDetail = ApiVenueSummary & {
@@ -108,7 +112,7 @@ export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
     maxCapacity: item.max_capacity,
     rating: item.rating,
     reviews: item.review_count,
-    deal: '',
+    deal: item.active_promotions?.[0]?.discount_label || '',
     image: item.cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85',
     tags: [
       ...item.amenities.slice(0, 2),
@@ -120,6 +124,7 @@ export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
     phone: 'Xem chi tiết liên hệ',
     amenities: item.amenities,
     description: item.description,
+    activePromotions: item.active_promotions ?? [],
   }
 }
 
