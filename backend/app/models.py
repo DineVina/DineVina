@@ -223,6 +223,7 @@ class ReservationModel(Base):
     customer_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    customer_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     reserved_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     reserved_time: Mapped[str] = mapped_column(String(5), nullable=False, index=True)
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -312,6 +313,22 @@ class EventInquiryModel(Base):
     )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel")
+
+
+
+class CancellationEmailModel(Base):
+    __tablename__ = "cancellation_emails"
+
+    reservation_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
+    )
+    recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    partner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PromotionModel(Base):
@@ -456,4 +473,3 @@ class PromotionModerationAuditModel(Base):
     promotion: Mapped["PromotionModel"] = relationship(
         "PromotionModel", back_populates="audits"
     )
-

@@ -159,7 +159,7 @@ export default function PartnerReservations({
       if (actionTarget.mode === 'decline') {
         updated = await declinePartnerReservation(actor, actionTarget.reservation.id, cleaned)
       } else if (actionTarget.mode === 'cancel') {
-        updated = await cancelPartnerReservation(actor, actionTarget.reservation.id, cleaned)
+        updated = await cancelPartnerReservation(actor, actionTarget.reservation.id, cleaned, staffName)
       } else {
         updated = await markPartnerNoShow(actor, actionTarget.reservation.id, cleaned)
       }

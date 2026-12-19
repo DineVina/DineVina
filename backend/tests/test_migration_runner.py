@@ -137,6 +137,15 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
         assert "note" not in {column["name"] for column in inspect(conn).get_columns("venues")}
 
 
+def test_cancellation_email_migration_applies_to_frozen_baseline(db):
+    with db.connect() as conn:
+        assert apply_migrations(conn, VERSIONS) == 3
+        assert apply_migrations(conn, VERSIONS) == 0
+        inspector = inspect(conn)
+        assert "customer_email" in {col["name"] for col in inspector.get_columns("reservations")}
+        assert inspector.has_table("cancellation_emails")
+
+
 def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
     with db.begin() as conn:
         conn.execute(text(
@@ -169,3 +178,20 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tab
         assert row[4] == "seed"
         tables = set(inspect(conn).get_table_names(schema="public"))
         assert {"promotions", "promotion_revisions", "promotion_moderation_audits"} <= tables
+
+
+def test_cancellation_upgrade_after_existing_f4_f8_migrations(db, tmp_path):
+    import shutil
+
+    for filename in (
+        "0001_f4_menu_audit_soft_delete.sql",
+        "0002_f8_promotions_moderation.sql",
+    ):
+        shutil.copyfile(VERSIONS / filename, tmp_path / filename)
+    with db.connect() as conn:
+        assert apply_migrations(conn, tmp_path) == 2
+        assert apply_migrations(conn, VERSIONS) == 1
+        assert apply_migrations(conn, VERSIONS) == 0
+        assert inspect(conn).has_table("cancellation_emails")
+        columns = {col["name"] for col in inspect(conn).get_columns("reservations")}
+        assert "customer_email" in columns
