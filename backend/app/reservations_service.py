@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .models import (
+    CancellationEmailModel,
     ReservationModel,
     ReservationStatusHistoryModel,
     VenueAvailabilitySettingsModel,
@@ -451,6 +452,7 @@ def create_reservation(
         customer_id=actor.user_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
+        customer_email=payload.customer_email,
         reserved_date=payload.reserved_date,
         reserved_time=payload.reserved_time,
         party_size=payload.party_size,
@@ -794,9 +796,12 @@ def partner_cancel(
     reservation_id: str,
     reason: str,
     now: datetime | None = None,
+    partner_name: str = "",
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = _load_reservation_or_404(db, reservation_id)
+    row: Any = (db.query(ReservationModel).filter(ReservationModel.id == reservation_id).with_for_update().first())
+    if row is None:
+        raise _raise_api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
     _enforce_partner_ownership(actor, row.venue_id)
 
     if row.status != STATE_CONFIRMED:
@@ -819,6 +824,12 @@ def partner_cancel(
         reason=reason.strip(),
         timestamp=ref_now,
     )
+    if row.customer_email:
+        db.add(CancellationEmailModel(
+            reservation_id=row.id, recipient=row.customer_email,
+            partner_name=partner_name.strip() or actor.user_id, message=reason.strip(),
+            status="pending", attempts=0, next_attempt_at=_to_utc(ref_now),
+        ))
     db.commit()
     db.refresh(row)
     return _to_reservation_out(row)
