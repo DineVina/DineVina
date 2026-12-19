@@ -6,6 +6,11 @@ services:
       - "${WEB_PORT:-8080}:8000"
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://dinevina-demo.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-}
+      AUTH_ALLOW_DEMO_HEADERS: ${AUTH_ALLOW_DEMO_HEADERS:-true}
+      AUTH_ALLOW_DEMO_LOGIN: ${AUTH_ALLOW_DEMO_LOGIN:-true}
+      ENFORCE_PORTAL_ORIGIN_BOUNDARY: ${ENFORCE_PORTAL_ORIGIN_BOUNDARY:-true}
       AUTO_CREATE_SCHEMA: "false"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]

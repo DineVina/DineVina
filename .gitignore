@@ -14,9 +14,11 @@ htmlcov/
 node_modules/
 bun.lock
 bun.lockb
-frontend/dist/
-frontend/coverage/
-frontend/.vite/
+dist/
+apps/*/dist/
+apps/*/coverage/
+apps/*/.vite/
+.gcp-dist/
 .vercel/
 *.tsbuildinfo
 
@@ -54,5 +56,5 @@ Thumbs.db
 #media
 .mp4
 # Playwright artifacts
-frontend/test-results/
-frontend/playwright-report/
+test-results/
+playwright-report/

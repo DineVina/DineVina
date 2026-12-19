@@ -1,0 +1,36 @@
+{
+  "name": "dinevina-monorepo",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=@dinevina/web run dev",
+    "dev:partner": "npm --workspace=@dinevina/partner run dev",
+    "dev:admin": "npm --workspace=@dinevina/admin run dev",
+    "build": "npm run build:web && npm run build:partner && npm run build:admin",
+    "build:web": "npm --workspace=@dinevina/web run build",
+    "build:partner": "npm --workspace=@dinevina/partner run build",
+    "build:admin": "npm --workspace=@dinevina/admin run build",
+    "typecheck": "tsc --noEmit -p packages/shared/tsconfig.json && npm --workspace=@dinevina/web run typecheck && npm --workspace=@dinevina/partner run typecheck && npm --workspace=@dinevina/admin run typecheck",
+    "check:files": "sh -c 'if command -v bun >/dev/null 2>&1; then bun scripts/hooks/check-frontend-file.mjs apps packages/shared/src; else node scripts/hooks/check-frontend-file.mjs apps packages/shared/src; fi'",
+    "sync:lock": "npm install --package-lock-only --ignore-scripts",
+    "test:f5": "playwright test tests-e2e/f5-reservations.spec.ts --reporter=line",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0"
+  }
+}
