@@ -104,6 +104,14 @@ stateDiagram-v2
 * **No Silent Fallback (`REL-03`):** When PostgreSQL/database persistence fails, mutations abort cleanly via transaction rollback and return `503 Service Unavailable`—never writing silently to a secondary in-memory store. *(Note: no dedicated `503` fault-injection test exists yet.)*
 * **Standard Error Envelope (`STD-01`):** Error responses return structured fields (`code`, `message`, `request_id`, plus optional context such as `suggested_slots` or `venue_hotline`).
 
+### Proposed: Partner cancellation email (issue #99)
+
+When an authorized partner cancels a confirmed reservation, DineVina sends an email from one shared DineVina sender through Google SMTP. The email identifies the partner, includes the partner's entered message, and uses a shared system template with a customer action. The current implementation captures an optional contact email at booking; verification and trustworthy identity are separate work and must be completed before external delivery is enabled. The cancellation and durable delivery request must commit together. SMTP acceptance is not proof of delivery to the inbox; retries after an ambiguous SMTP response can result in duplicate messages.
+
+Reservations without an email are cancelled without a queued message. The action opens the DineVina homepage; customers may then open their bookings. Before enabling delivery, complete authenticated partner identity, venue authorization, and verified customer email. SMTP credentials are provided by the operator and must not be committed.
+
+Acceptance tests must cover authorized cancellation, the entered partner message and action in the email, recipient ownership, unauthorized partner and foreign venue, absent or unverified email, transaction failure, retry and concurrent requests, and the partner UI end to end. SMTP must be mocked in automated tests.
+
 ---
 
 ## 5. Verification Evidence & Known Limits (Reconciled 2026-12-18, #98)
@@ -119,6 +127,6 @@ Verified on 2026-12-18 against both SQLite fallback and disposable `postgres:17-
 | `FR-5.5` / `UC-C11` Customer 2h cutoff cancel | `cancel_by_customer`; `test_customer_cancel_2h_cutoff_and_hotline_fallback` (`119m`/`121m`); `CustomerReservations.tsx` + E2E | **Verified (SQLite, PostgreSQL 17, Customer E2E):** Rejects `< 2h` with `409 CANCELLATION_CUTOFF_PASSED` + `venue_hotline`. |
 | `FR-5.6` / `UC-P06` 30-min response expiry | `_expire_if_stale`, `_expire_slot_pending`; `test_partner_30m_expiry_and_operational_cancel` | **Verified (SQLite & PostgreSQL 17):** Lazy expiry transitions overdue pending holds to `Expired` and appends system history. |
 | `FR-5.7` / `UC-A04` Admin support lookup | `admin_search_reservations`, `admin_get_reservation`; `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** `403` for non-admin; `AdminReservations.tsx` built, Playwright E2E missing. |
-| `FR-5.8` / `UC-P11` Partner cancel + notify | `partner_cancel` transitions to `Cancelled by restaurant` + history (`test_partner_30m_expiry_and_operational_cancel`) | **Incomplete (`#99`):** State transition works, but **customer email notification (Google SMTP) and delivery tracking are not implemented** (UI only has demo local notifications). |
+| `FR-5.8` / `UC-P11` Partner cancel + notify | `partner_cancel` transitions to `Cancelled by restaurant` + history (`test_partner_30m_expiry_and_operational_cancel`) | **Partial (`#99`):** Cancellation queues Google SMTP email for bookings with a contact address; delivery remains disabled until trusted identity and verified email are integrated. |
 | `FR-5.9`–`5.10` / `UC-P12` Check-in & No-show | `partner_check_in` (`±30m`), `partner_no_show` (`> 30m` grace); `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** Partner UI exists (`PartnerReservations.tsx`), Playwright E2E missing. |
 | `FR-7.3` / `REL-01` / `PERF-02` Atomicity & Load | `SELECT ... FOR UPDATE` on `venues` in F5 (`_get_approved_venue`) | **Unverified (`#94`):** `test_overlapping_capacity_and_release_on_decline` is sequential; no 20-request concurrent PostgreSQL test, no F5/F7 shared lock (`#94`), and no `PERF-02` (`p95 <= 500 ms`) load test. |

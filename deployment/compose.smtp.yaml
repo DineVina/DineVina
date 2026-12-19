@@ -1,0 +1,20 @@
+# Optional worker, run as a separate Compose project after identity verification.
+services:
+  cancellation-email:
+    image: ghcr.io/${IMAGE_REPOSITORY:?IMAGE_REPOSITORY is required}-api:${IMAGE_TAG:?IMAGE_TAG is required}
+    command: ["python", "-m", "app.cancellation_email"]
+    restart: unless-stopped
+    networks:
+      - backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      CANCELLATION_EMAIL_ENABLED: ${CANCELLATION_EMAIL_ENABLED:-false}
+      SMTP_USERNAME: ${SMTP_USERNAME:?SMTP_USERNAME is required}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
+      SMTP_FROM: ${SMTP_FROM:?SMTP_FROM is required}
+      DINEVINA_PUBLIC_URL: ${DINEVINA_PUBLIC_URL:?DINEVINA_PUBLIC_URL is required}
+
+networks:
+  backend:
+    external: true
+    name: ${DINEVINA_BACKEND_NETWORK:-dinevina-dev_default}

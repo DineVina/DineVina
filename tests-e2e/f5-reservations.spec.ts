@@ -64,11 +64,13 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await openGuestBooking(page)
   const email = `f5-${randomUUID()}@example.test`
   const dialog = await selectSlotAndSignIn(page, email)
+  await dialog.getByLabel('Email nhận thông báo (không bắt buộc)').fill(email)
   const [created] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/api/reservations') && response.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Gửi yêu cầu đặt bàn' }).press('Enter'),
   ])
   expect(created.status()).toBe(201)
+  expect(created.request().postDataJSON().customer_email).toBe(email)
   const booking = await created.json()
   expect(booking.status).toBe('Pending confirmation')
   await expect(dialog.getByRole('status')).toContainText('Chờ xác nhận')
@@ -336,4 +338,44 @@ test('the default demo account cancels a confirmed sample in the browser', async
   await expect(workspace.getByText('Khách đã hủy', { exact: true })).toBeVisible()
   await expect(workspace.getByRole('button', { name: 'Hủy đặt bàn DV-MAU01' })).toHaveCount(0)
   expect(detailRequests).toEqual([])
+})
+
+test('partner enters a cancellation message for the customer email', async ({ page, request }) => {
+  const customerHeaders = { 'X-User-Id': `f5-mail-${randomUUID()}`, 'X-User-Role': 'customer' }
+  const partnerHeaders = { 'X-User-Id': 'partner-001', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': 'v-hcmc-001' }
+  let mailDate = ''
+  let time = ''
+  for (let offset = 10; offset < 25 && !time; offset += 1) {
+    mailDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' }).format(new Date(Date.now() + offset * 86_400_000))
+    const availability = await request.get(`/api/venues/v-hcmc-001/availability?date=${mailDate}&party_size=2`)
+    const slots = (await availability.json()).slots as { time: string; status: string; is_blocked: boolean }[]
+    time = slots.find((item) => item.status.toLowerCase() === 'available' && !item.is_blocked)?.time ?? ''
+  }
+  expect(time).not.toBe('')
+  const created = await request.post('/api/reservations', {
+    headers: customerHeaders,
+    data: {
+      venue_id: 'v-hcmc-001', reserved_date: mailDate, reserved_time: time,
+      party_size: 2, customer_name: 'Khách mail', customer_phone: '0900000000',
+      customer_email: 'guest@example.test',
+    },
+  })
+  expect(created.status()).toBe(201)
+  const booking = await created.json()
+  expect((await request.post(`/api/partner/reservations/${booking.id}/confirm`, { headers: partnerHeaders })).ok()).toBeTruthy()
+  await page.goto('http://127.0.0.1:5174/')
+  await page.getByLabel('Tên hiển thị').fill('Chủ quán An')
+  await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+  await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
+  const card = page.locator('article').filter({ hasText: booking.reservation_code })
+  await card.getByRole('button', { name: 'Hủy vận hành' }).click()
+  const message = 'Rất tiếc, nhà hàng cần bảo trì đột xuất.'
+  await page.getByLabel('Lời nhắn gửi khách và lý do hủy (bắt buộc)').fill(message)
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith(`/api/partner/reservations/${booking.id}/cancel`)),
+    page.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(),
+  ])
+  expect(response.status()).toBe(200)
+  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'Chủ quán An' })
+  await expect(card).toContainText('Nhà hàng hủy')
 })

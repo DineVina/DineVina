@@ -123,6 +123,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - name: Validate SMTP worker Compose configuration
+        env:
+          IMAGE_REPOSITORY: local/dinevina
+          IMAGE_TAG: ci
+          DATABASE_URL: postgresql://test:test@localhost/test
+          SMTP_USERNAME: sender@example.test
+          SMTP_PASSWORD: test-only
+          SMTP_FROM: sender@example.test
+          DINEVINA_PUBLIC_URL: https://example.test
+        run: docker compose -f deployment/compose.smtp.yaml config --quiet
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
       - name: Test deployment and rollback logic
         run: python3 -m unittest discover -s deployment/tests -v
