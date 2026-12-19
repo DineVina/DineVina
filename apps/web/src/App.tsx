@@ -13,8 +13,8 @@ import {
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, EventRequest, NotificationItem, RecommendationF3Fallback,
-  RecommendationItem, Venue,
+  ApiVenueSummary, EventRequest, NotificationItem, PublicPromotion,
+  RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
@@ -24,7 +24,9 @@ import { DealsPromoSection, EventCtaSection, PartnerCtaSection } from './PromoAn
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
-import { initialEventRequests, initialNotifications } from './demoInitialData'
+import {
+  initialEventRequests, initialNotifications, promoToVenue, useRevealOnScroll,
+} from './demoInitialData'
 import { buildF3FallbackState } from './recommenderFallback'
 
 const AccountModal = lazy(() => import('./AccountModal'))
@@ -140,7 +142,10 @@ function App() {
 
   const filteredVenues = useMemo(() => venuesData.filter((venue) => {
     const matchesPurpose = purpose === 'Phù hợp' || `${venue.description} ${venue.reason} ${venue.tags.join(' ')} ${venue.amenities.join(' ')}`.toLowerCase().includes(purpose.toLowerCase())
-    const matchesOffer = offer === 'Ưu đãi' || (venue.deal ? venue.deal.length > 0 : true)
+    const promos = venue.activePromotions ?? []
+    const matchesOffer = offer === 'Ưu đãi'
+      || (offer === 'Có ưu đãi' && promos.length > 0)
+      || (offer === 'Ưu đãi từ 15%' && promos.some((p) => p.discount_type === 'percent' && p.discount_value >= 15))
     const matchesPrivateRoom = privateRoom === 'Phòng riêng' || venue.amenities.some((a) => a.toLowerCase().includes('phòng riêng') || a.toLowerCase().includes('vip'))
     const matchesMeal = meal === 'Bữa ăn hàng ngày' || meal === 'Bữa tối' || (meal === 'Bữa trưa' && !venue.hours.startsWith('17')) || (meal === 'Ăn khuya' && venue.hours.includes('23'))
     const matchesBusinessType = businessType === 'Loại hình kinh doanh' || `${venue.tags.join(' ')} ${venue.amenities.join(' ')} ${venue.cuisine} ${venue.description}`.toLowerCase().includes(businessType.toLowerCase().replace('sân vườn', 'ngoài trời'))
@@ -148,27 +153,7 @@ function App() {
     return matchesPurpose && matchesOffer && matchesPrivateRoom && matchesMeal && matchesBusinessType && matchesService
   }), [businessType, meal, offer, privateRoom, purpose, serviceType, venuesData])
 
-  useEffect(() => {
-    const targets = document.querySelectorAll<HTMLElement>('[data-reveal]')
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (reducedMotion || !('IntersectionObserver' in window)) {
-      targets.forEach((target) => target.classList.add('is-visible'))
-      return
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible')
-          observer.unobserve(entry.target)
-        }
-      })
-    }, { threshold: 0.08, rootMargin: '0px 0px -24px' })
-
-    targets.forEach((target) => observer.observe(target))
-    return () => observer.disconnect()
-  }, [filteredVenues])
+  useRevealOnScroll(filteredVenues)
 
   const activeFilters = [
     area !== 'Tất cả khu vực' ? area : '', category !== 'Tất cả' ? category : '', priceRange !== 'Giá trung bình' ? priceRange : '', purpose !== 'Phù hợp' ? purpose : '', offer !== 'Ưu đãi' ? offer : '', privateRoom !== 'Phòng riêng' ? privateRoom : '', meal !== 'Bữa ăn hàng ngày' ? meal : '', businessType !== 'Loại hình kinh doanh' ? businessType : '', serviceType !== 'Kiểu phục vụ' ? serviceType : '', amenity !== 'Tất cả tiện ích' ? amenity : '',
@@ -223,6 +208,10 @@ function App() {
     setAmenity(next.amenity)
     setBookingDiscovery({ criteria: { date: todayInVietnam(), partySize: next.partySize, preferredTime: '' } })
     showRestaurants()
+  }
+  const openPromoVenue = (promo: PublicPromotion) => {
+    const matched = venuesData.find((v) => v.id === promo.venue_id)
+    setDetailVenue(matched ?? promoToVenue(promo))
   }
   const openWorkspace = (reservationId: string | null = null) => {
     setWorkspaceReservationId(reservationId)
@@ -284,7 +273,11 @@ function App() {
           onToggleAdvanced={() => setAdvancedFiltersOpen((value) => !value)} onClearFilters={clearFilters}
         />
 
-        <DealsPromoSection onSelectParty={() => setCategory('Đặt tiệc')} onOpenAssistant={() => setAssistantOpen(true)} />
+        <DealsPromoSection
+          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
+          onOpenAssistant={() => setAssistantOpen(true)}
+          onSelectPromotion={openPromoVenue}
+        />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
           <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${filteredVenues.length} kết quả`}</span></div>

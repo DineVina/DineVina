@@ -11,7 +11,7 @@ export default function VenueDetailModal({
   onClose: () => void
   onBook: (venue: Venue) => void
 }) {
-  const [tab, setTab] = useState<'info' | 'menu' | 'reviews'>('info')
+  const [tab, setTab] = useState<'info' | 'menu' | 'offers' | 'reviews'>('info')
   const [detail, setDetail] = useState<Venue>(venue)
   const [loadingDetail, setLoadingDetail] = useState(typeof venue.id === 'string')
 
@@ -35,6 +35,7 @@ export default function VenueDetailModal({
           cancellationPolicy: data.cancellation_policy,
           dishes: data.dishes,
           menuCategories: data.menu_categories,
+          activePromotions: data.active_promotions ?? [],
         })
       })
       .catch(() => {
@@ -53,6 +54,8 @@ export default function VenueDetailModal({
       ? detail.menuCategories
       : groupDishesByCategory(dishes)
 
+  const activePromotions = detail.activePromotions ?? []
+
   return (
     <ReservationDialog label={`Chi tiết ${detail.name}`} className="feature-modal venue-detail-modal" onClose={onClose}>
       <div className="detail-cover">
@@ -67,6 +70,9 @@ export default function VenueDetailModal({
         <button type="button" role="tab" aria-selected={tab === 'info'} className={tab === 'info' ? 'active' : ''} onClick={() => setTab('info')}>
           Tổng quan
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'offers'} className={tab === 'offers' ? 'active' : ''} onClick={() => setTab('offers')}>
+          Ưu đãi ({activePromotions.length})
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'menu'} className={tab === 'menu' ? 'active' : ''} onClick={() => setTab('menu')}>
           Thực đơn ({dishes.length})
         </button>
@@ -78,6 +84,14 @@ export default function VenueDetailModal({
         {tab === 'info' && (
           <div className="detail-info">
             <p>{detail.description}</p>
+            {activePromotions.length > 0 && (
+              <div className="promo-live-note">
+                <b>Đang có {activePromotions.length} ưu đãi hợp lệ:</b> {activePromotions[0].title}{' '}
+                <button type="button" className="text-button" onClick={() => setTab('offers')}>
+                  Xem điều kiện →
+                </button>
+              </div>
+            )}
             <div className="detail-facts">
               <span><b>Địa chỉ</b>{detail.address}</span>
               <span><b>Giờ mở cửa</b>{detail.hours}</span>
@@ -92,6 +106,38 @@ export default function VenueDetailModal({
               <h3>Tiện ích nổi bật</h3>
               <div className="tag-row">{detail.amenities.map((item) => <span key={item}>✓ {item}</span>)}</div>
             </div>
+          </div>
+        )}
+        {tab === 'offers' && (
+          <div>
+            <div className="detail-section-heading">
+              <div>
+                <h3>Ưu đãi đang có hiệu lực</h3>
+                <p>Đã kiểm duyệt và còn trong thời gian áp dụng (giờ Việt Nam)</p>
+              </div>
+              <span>{activePromotions.length} ưu đãi</span>
+            </div>
+            {loadingDetail && activePromotions.length === 0 ? (
+              <div className="empty-inline" role="status">Đang tải ưu đãi…</div>
+            ) : activePromotions.length === 0 ? (
+              <div className="empty-inline" role="status">Nhà hàng hiện chưa có chương trình ưu đãi nào đang áp dụng.</div>
+            ) : (
+              <div className="promo-detail-list">
+                {activePromotions.map((promo) => (
+                  <article className="promo-detail-card" key={promo.id}>
+                    <div className="promo-detail-head">
+                      <h4>{promo.title}</h4>
+                      {promo.discount_label && <span className="promo-discount-pill">{promo.discount_label}</span>}
+                    </div>
+                    {promo.description && <p className="live-promo-desc">{promo.description}</p>}
+                    {promo.conditions && (
+                      <p className="live-promo-conditions"><b>Điều kiện áp dụng:</b> {promo.conditions}</p>
+                    )}
+                    <small>Hiệu lực: {promo.starts_at_vn} → {promo.ends_at_vn} (Asia/Ho_Chi_Minh)</small>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {tab === 'menu' && (

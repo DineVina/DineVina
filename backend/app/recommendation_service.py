@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from .availability_service import calculate_public_availability
 from .models import VenueModel
+from .promotions_service import get_active_public_promotions_by_venue
 from .schemas import (
+    PublicPromotionOut,
     RecommendationAvailabilitySnapshotOut,
     RecommendationF3FallbackOut,
     RecommendationItemOut,
@@ -755,14 +757,21 @@ def _call_llm_provider(
     return {str(k): str(v) for k, v in explanations.items()}
 
 
-def _build_venue_summary_out(venue: VenueModel) -> VenueSummaryOut:
+def _build_venue_summary_out(
+    venue: VenueModel,
+    active_promotions: list[PublicPromotionOut] | None = None,
+) -> VenueSummaryOut:
     dishes_list = [d for d in (venue.dishes or []) if getattr(d, "deleted_at", None) is None]
     sig = [str(d.name) for d in dishes_list if d.is_signature and d.is_available]
     if not sig:
         sig = [str(d.name) for d in dishes_list if d.is_available][:3]
     base = VenueSummaryOut.model_validate(venue)
     return base.model_copy(
-        update={"amenities": list(base.amenities or []), "signature_dishes_preview": sig[:4]}
+        update={
+            "amenities": list(base.amenities or []),
+            "signature_dishes_preview": sig[:4],
+            "active_promotions": list(active_promotions or []),
+        }
     )
 
 
@@ -914,13 +923,16 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
             fallback_used = True
             fallback_reason = "llm_provider_unavailable"
 
+    promos_by_venue = get_active_public_promotions_by_venue(
+        db, [c.venue.id for c in top_candidates]
+    )
     items: list[RecommendationItemOut] = []
     for idx, c in enumerate(top_candidates, start=1):
         explanation = llm_map.get(c.venue.id) or _deterministic_explanation(c, intent.party_size)
         items.append(
             RecommendationItemOut(
                 rank=idx,
-                venue=_build_venue_summary_out(c.venue),
+                venue=_build_venue_summary_out(c.venue, promos_by_venue.get(c.venue.id, [])),
                 score=c.total_score,
                 score_breakdown=RecommendationScoreBreakdownOut(
                     district_score=c.district_score,
