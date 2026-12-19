@@ -1,8 +1,8 @@
 # F8 — Implementation Plan
 
-1. **Persistence & Migrations (`backend/app/models.py`, `backend/migrations/versions/0001_f8_promotions_moderation.sql`, `backend/app/migrate.py`):**
+1. **Persistence & Migrations (`backend/app/models.py`, `backend/migrations/versions/0002_f8_promotions_moderation.sql`, `backend/app/migrate.py`):**
    - Add `PromotionModel`, `PromotionRevisionModel`, and `PromotionModerationAuditModel` with indexed lookup keys and non-cyclic foreign keys.
-   - Add idempotent forward-only PostgreSQL migration `0001_f8_promotions_moderation.sql` and baseline bootstrap helper `create_baseline_schema()` so migration tests and CI Compose smoke checks run cleanly against the frozen `migration_baseline.json`.
+   - Add idempotent forward-only PostgreSQL migration `0002_f8_promotions_moderation.sql` and baseline bootstrap helper `create_baseline_schema()` so migration tests and CI Compose smoke checks run cleanly against the frozen `migration_baseline.json`.
    - Seed deterministic, clearly labeled sample promotions (`backend/app/fixtures/f8_promotions_fixture.json`, idempotent `seed_f8_promotions()`) covering approved active, upcoming, expired, pending, rejected, and unapproved-venue scenarios for immediate demo and verification.
 
 2. **Moderation State Machine & Public Eligibility (`backend/app/promotions_service.py`, `backend/app/schemas.py`):**

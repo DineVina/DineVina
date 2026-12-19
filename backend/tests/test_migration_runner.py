@@ -137,10 +137,35 @@ def test_existing_history_with_missing_baseline_is_rejected(db, tmp_path):
         assert "note" not in {column["name"] for column in inspect(conn).get_columns("venues")}
 
 
-def test_real_versions_apply_from_baseline_and_create_f8_tables(db):
+def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
+    with db.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO public.venues (id, name, slug, tagline, description, address, district, city, "
+            "cuisine, price_range, min_budget_vnd, max_budget_vnd, max_capacity, rating, review_count, "
+            "cover_image, gallery_images, amenities, opening_hours, contact_phone, cancellation_policy, "
+            "available_slots, status, is_sample, sample_label) VALUES "
+            "('v-mig-1', 'Mig Venue', 'v-mig-1', '', '', 'Addr', 'Q1', 'HCM', 'Viet', '100K', "
+            "100000, 200000, 20, 4.5, 1, '', '[]', '[]', '10:00 - 22:00', '', '', '[]', 'approved', true, 'test')"
+        ))
+        conn.execute(text(
+            "INSERT INTO public.dishes (id, venue_id, category_name, name, description, price_vnd, "
+            "image_url, dietary_tags, is_signature, is_available) VALUES "
+            "('d-mig-1', 'v-mig-1', 'Món chính', 'Phở', '', 85000, '', '[]', true, true)"
+        ))
+
     with db.connect() as conn:
         applied = apply_migrations(conn, VERSIONS)
-        assert applied >= 1
+        assert applied >= 2
         assert apply_migrations(conn, VERSIONS) == 0
+        dish_cols = {col["name"] for col in inspect(conn).get_columns("dishes")}
+        assert {"revision", "deleted_at", "created_at", "updated_at", "updated_by"} <= dish_cols
+        row = conn.execute(text(
+            "SELECT name, price_vnd, revision, deleted_at, updated_by FROM public.dishes WHERE id = 'd-mig-1'"
+        )).one()
+        assert row[0] == "Phở"
+        assert row[1] == 85000
+        assert row[2] == 1
+        assert row[3] is None
+        assert row[4] == "seed"
         tables = set(inspect(conn).get_table_names(schema="public"))
         assert {"promotions", "promotion_revisions", "promotion_moderation_audits"} <= tables

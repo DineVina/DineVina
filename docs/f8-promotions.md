@@ -46,7 +46,7 @@ Khuyến mãi chỉ xuất hiện trên `GET /api/promotions`, `GET /api/venues`
 
 ## 4. Migration & Dữ liệu mẫu
 
-- Migration forward-only: `backend/migrations/versions/0001_f8_promotions_moderation.sql` (tạo 3 bảng và các index với `IF NOT EXISTS`).
+- Migration forward-only: `backend/migrations/versions/0002_f8_promotions_moderation.sql` (tạo 3 bảng và các index với `IF NOT EXISTS`).
 - `backend/app/migrate.py` bổ sung `create_baseline_schema()` từ `backend/app/migration_baseline.json` để `test_migration_runner.py` và CI Compose smoke test khởi tạo đúng baseline trước khi chạy `python -m app.migrate`.
 - Fixture mẫu có nhãn minh bạch (`Sample Data — PA5 F8 Fixture`): `backend/app/fixtures/f8_promotions_fixture.json`, được seed idempotent qua `seed_f8_promotions()`.
 
