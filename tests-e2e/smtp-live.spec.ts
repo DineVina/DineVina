@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { signInPartner } from './support/auth'
 
 // Explicit opt-in: sends a real email and targets only the dedicated localhost database.
 test.skip(process.env.SMTP_LIVE_E2E !== '1', 'Requires explicit local SMTP live-test opt-in')
@@ -35,8 +36,7 @@ test('partner cancellation reaches Gmail SMTP for the selected customer', async 
   expect(confirmed.status()).toBe(200)
 
   await page.goto('http://127.0.0.1:5174/')
-  await page.getByLabel('Tên hiển thị').fill('Chủ quán kiểm thử')
-  await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+  await signInPartner(page, 'partner-demo')
   const card = page.locator('article.staff-reservation-card', { hasText: booking.reservation_code })
   await card.getByRole('button', { name: 'Hủy vận hành' }).click()
   await page.getByLabel('Lời nhắn gửi khách và lý do hủy (bắt buộc)')

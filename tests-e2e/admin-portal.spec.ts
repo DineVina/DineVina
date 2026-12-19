@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectAdminSignIn, signInAdmin } from './support/auth'
 
 const ADMIN_URL = 'http://127.0.0.1:5175'
 
@@ -6,9 +7,7 @@ test.describe('Admin Portal', () => {
   test('admin signs in, searches reservations, inspects immutable audit log, verifies RBAC probes, and logs out', async ({ page }) => {
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
 
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng quản trị' })).toBeVisible()
-    await page.getByLabel('Mã quản trị viên').fill('admin-001')
-    await page.getByRole('button', { name: 'Đăng nhập cổng quản trị' }).click()
+    await signInAdmin(page, 'admin-001')
 
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Tra cứu & lịch sử đặt bàn toàn hệ thống' })).toBeVisible()
@@ -33,7 +32,7 @@ test.describe('Admin Portal', () => {
 
     // Sign out clears session token and returns to admin login screen
     await page.getByRole('button', { name: 'Đăng xuất' }).click()
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng quản trị' })).toBeVisible()
+    await expectAdminSignIn(page)
     const tokenAfterLogout = await page.evaluate(() => window.sessionStorage.getItem('dinevina:access-token'))
     expect(tokenAfterLogout).toBeNull()
   })

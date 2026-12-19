@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { signInPartner } from './support/auth'
 
 const PARTNER_URL = 'http://127.0.0.1:5174'
 
@@ -6,9 +7,7 @@ test.describe('F7 Availability & Partner Portal', () => {
   test('partner signs in on dedicated portal and navigates F5 queue & F7 dashboard', async ({ page }) => {
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
 
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng đối tác' })).toBeVisible()
-    await page.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page, 'partner-demo')
 
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Hàng chờ & xử lý đặt bàn' })).toBeVisible()
