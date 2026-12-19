@@ -1,16 +1,16 @@
-# ADR 0003: Email for partner cancellations
+# ADR 0004: Email for partner cancellations
 
 Status: Accepted (delivery disabled pending identity integration)
 
 ## Context
 
-FR-5.8 requires notifying the customer when a partner cancels a confirmed reservation. The current reservation stores a customer ID, name and phone, but no email address. The current demo authentication accepts actor identity and venue membership from client-supplied headers. SMTP credentials will be supplied separately by the operator.
+FR-5.8 requires notifying the customer when a partner cancels a confirmed reservation. The current reservation stores a customer ID, name and phone, but no email address. The role portals issue signed sessions, but the current demo login accepts client-selected identities and venue memberships. SMTP credentials will be supplied separately by the operator.
 
 ## Decision
 
 Use a single DineVina sender through Google SMTP. The message follows a shared system template, identifies the partner and reservation, and includes the message entered by the partner. Persist the cancellation and an email delivery request together; process delivery separately with retries and a record of attempts. Define an honest delivery contract: SMTP acceptance is not proof of inbox delivery, and an ambiguous SMTP failure can cause a duplicate on retry.
 
-Before enabling external delivery, establish a verified customer email and authenticate partner identity and venue access on the server. Do not use client-provided actor headers as proof of identity. Define how existing reservations without an email are handled rather than guessing an address.
+Before enabling external delivery, establish a verified customer email and authenticate partner identity and venue access on the server. Signed demo sessions alone do not establish these facts. Do not use client-provided actor headers as proof of identity. Define how existing reservations without an email are handled rather than guessing an address.
 
 ## Alternatives
 
