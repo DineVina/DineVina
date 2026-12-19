@@ -299,7 +299,10 @@ def test_confirmed_reservation_prevents_blocking() -> None:
 
 def test_public_availability_capacity_and_closed_day() -> None:
     _reset_settings()
-    open_date = _future_iso(15)
+    open_day = date.today() + timedelta(days=15)
+    if open_day.weekday() == 0:
+        open_day += timedelta(days=1)
+    open_date = open_day.isoformat()
     response = client.get(
         f"/api/venues/{VENUE_ID}/availability?date={open_date}&party_size=4"
     )
