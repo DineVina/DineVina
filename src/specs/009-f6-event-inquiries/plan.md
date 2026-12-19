@@ -1,0 +1,7 @@
+# F6 — Implementation Plan
+
+1. Reconcile F6 interval allocation with F5 plan §3 and F7 capacity/blocked-slot contract: define a shared capacity ledger/service and lock order for all venue/slot mutations, including setting reductions and blocks. Update existing F5/F7 artifacts as a proposed integration amendment; do not change existing records.
+2. Extend current event inquiry projection without data loss with ownership, immutable status/message history, versioned proposals, acceptance and per-slot confirmed allocations. Add idempotent PostgreSQL migrations and explicit handling for legacy fixture rows.
+3. Define typed customer/partner/admin APIs, optimistic version and idempotency semantics, notification/outbox boundaries and dashboard projection. Implement state guards and atomic multi-slot allocation in one transaction.
+4. Build customer submit/history/respond and partner review/proposal/confirmation flows, including interval/seats before acceptance and clear unconfirmed status. Admin can inspect history.
+5. Implement cancellation request and partner/admin decision with audit; release allocations atomically only after approval. Test lifecycle, cancellation races, version conflicts, authorization, expiration, multi-slot rollback and F5/F6/F7 parallel race on PostgreSQL. Add E2E, persistence, fixture, migration and F7 dashboard regression. Determine notification delivery policy before implementing that extension.
