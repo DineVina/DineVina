@@ -20,7 +20,7 @@ F5 extends the existing FastAPI + SQLAlchemy 2.0 + PostgreSQL 17 backend establi
 * **Availability & Capacity Coordination with F7 (Align with Lương Thiện Nhân):**
   * F7 (`UC-P04`, `UC-P05`) owns venue operating hours, default slot capacity, blocked dates/time slots, and partner operational queues.
   * F5 (`UC-C08`, `UC-C09`, `UC-P06`, `UC-P11`, `UC-P12`) reads F7 availability configuration and executes atomic slot capacity accounting inside shared SQLAlchemy database transactions so booked + pending held seats never exceed `slot_capacity`.
-  * Event inquiries (`F6`) remain in a separate table/queue and never deduct regular 30-minute F5 table slot inventory unless explicitly finalized under F6/F7 rules.
+  * Event inquiries (`F6`) remain in a separate table/queue and do not consume capacity before confirmation. The 2026-12-18 product decision defines confirmed events as consuming shared F7 capacity for each 30-minute slot in the agreed interval; see [F6 specification](../009-f6-event-inquiries/spec.md). Implementation and migration remain future work.
 
 ---
 
