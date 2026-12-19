@@ -12,7 +12,7 @@ import {
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
-import type { ApiVenueSummary, EventRequest, NotificationItem, Venue } from '@dinevina/shared'
+import type { ApiVenueSummary, EventRequest, NotificationItem, PublicPromotion, Venue } from '@dinevina/shared'
 import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
@@ -139,7 +139,10 @@ function App() {
 
   const filteredVenues = useMemo(() => venuesData.filter((venue) => {
     const matchesPurpose = purpose === 'Phù hợp' || `${venue.description} ${venue.reason} ${venue.tags.join(' ')} ${venue.amenities.join(' ')}`.toLowerCase().includes(purpose.toLowerCase())
-    const matchesOffer = offer === 'Ưu đãi' || (venue.deal ? venue.deal.length > 0 : true)
+    const promos = venue.activePromotions ?? []
+    const matchesOffer = offer === 'Ưu đãi'
+      || (offer === 'Có ưu đãi' && promos.length > 0)
+      || (offer === 'Ưu đãi từ 15%' && promos.some((p) => p.discount_type === 'percent' && p.discount_value >= 15))
     const matchesPrivateRoom = privateRoom === 'Phòng riêng' || venue.amenities.some((a) => a.toLowerCase().includes('phòng riêng') || a.toLowerCase().includes('vip'))
     const matchesMeal = meal === 'Bữa ăn hàng ngày' || meal === 'Bữa tối' || (meal === 'Bữa trưa' && !venue.hours.startsWith('17')) || (meal === 'Ăn khuya' && venue.hours.includes('23'))
     const matchesBusinessType = businessType === 'Loại hình kinh doanh' || `${venue.tags.join(' ')} ${venue.amenities.join(' ')} ${venue.cuisine} ${venue.description}`.toLowerCase().includes(businessType.toLowerCase().replace('sân vườn', 'ngoài trời'))
@@ -206,6 +209,16 @@ function App() {
   const openBooking = (venue: Venue) => {
     if (typeof venue.id === 'string') setSelectedVenue({ ...venue, id: venue.id })
   }
+  const openPromoVenue = (promo: PublicPromotion) => {
+    const matched = venuesData.find((v) => v.id === promo.venue_id)
+    if (matched) { setDetailVenue(matched); return }
+    setDetailVenue({
+      id: promo.venue_id, slug: promo.venue_slug, name: promo.venue_name, area: promo.venue_district,
+      cuisine: promo.venue_cuisine, price: '', rating: 4.8, reviews: 0, deal: promo.discount_label,
+      image: promo.venue_cover_image, tags: [], reason: '', address: promo.venue_district, hours: '',
+      phone: '', amenities: [], description: promo.description, activePromotions: [promo],
+    })
+  }
   const openWorkspace = (reservationId: string | null = null) => {
     setWorkspaceReservationId(reservationId)
     setWorkspaceOpen(true)
@@ -266,7 +279,11 @@ function App() {
           onToggleAdvanced={() => setAdvancedFiltersOpen((value) => !value)} onClearFilters={clearFilters}
         />
 
-        <DealsPromoSection onSelectParty={() => setCategory('Đặt tiệc')} onOpenAssistant={() => setAssistantOpen(true)} />
+        <DealsPromoSection
+          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
+          onOpenAssistant={() => setAssistantOpen(true)}
+          onSelectPromotion={openPromoVenue}
+        />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
           <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${filteredVenues.length} kết quả`}</span></div>
