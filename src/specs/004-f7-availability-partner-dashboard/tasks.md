@@ -38,20 +38,20 @@
   * **Description:** Implement `GET /api/venues/{venue_id}/availability` using weekly hours, blocked ranges, active reservation holds, closed weekdays, past slots, and non-negative capacity calculation.
   * **Evidence & Gap:** Future-date slot generation, closed-day handling, and block overlays pass on SQLite and `postgres:17-alpine`, **but** `_now()` uses UTC instead of `Asia/Ho_Chi_Minh`, today's past slots are not marked unavailable (`#95`), and statuses are lowercase (`"available"`/`"unavailable"`/`"blocked"`) rather than `"Available"`/`"Sold out"`/`"Blocked"`/`"Past"`.
 
-- [ ] **TASK-F7-06: Implement Partner Dashboard Aggregation API (`#97`, `PERF-04`)**
+- [ ] **TASK-F7-06: Implement Partner Dashboard Aggregation API (`PERF-04`)**
   * **Files:** `backend/app/availability_service.py`, `backend/app/main.py`
   * **Description:** Implement dashboard summary, paginated reservation/event queues, filters, sorting, nearest deadline, and owned-venue isolation.
-  * **Evidence & Gap:** Aggregation works on fresh `postgres:17-alpine`, **but** `page_size` allows up to `100` instead of `50` (`main.py:714`), and dashboard pending counts fail time-dependently on aged DBs (`#97`).
+  * **Evidence & Gap:** Aggregation works on fresh & aged SQLite and `postgres:17-alpine` (`#97` resolved via test clock/data isolation), **but** `page_size` still allows up to `100` instead of `50` (`main.py:716`).
 
-- [ ] **TASK-F7-07: Seed Idempotent F7 Demo Data (`#97`)**
+- [x] **TASK-F7-07: Seed Idempotent F7 Demo Data**
   * **Files:** `backend/app/seed.py`, `backend/app/fixtures/f7_availability_dashboard_fixture.json`
   * **Description:** Seed availability settings/hours for approved venues plus demo blocked slots, reservations in meaningful states, and event inquiries using future relative dates.
-  * **Evidence & Gap:** Idempotent seeding works on SQLite and `postgres:17-alpine`, **but** seeded pending reservations expire after `10`/`25` minutes, causing `test_dashboard_summary_filters_and_admin_access` to fail on DBs >30m old (`#97`).
+  * **Verification:** Idempotent seeding works on SQLite and `postgres:17-alpine`; dashboard tests no longer depend on seeded `10`/`25`-minute TTLs (`#97` resolved).
 
-- [ ] **TASK-F7-08: Generate and Retain Backend Test Suite (`#94`–`#97`)**
+- [ ] **TASK-F7-08: Generate and Retain Backend Test Suite (`#94`–`#96`)**
   * **Files:** `backend/tests/test_f7_availability_dashboard.py`
   * **Description:** Implement pytest coverage derived from all Spec Kit acceptance scenarios while preserving existing health/F3 tests.
-  * **Evidence & Gap:** `9/9` pass on a fresh `postgres:17-alpine` DB and `ruff check` passes, **but** `test_dashboard_summary_filters_and_admin_access` fails on aged SQLite (`8 passed, 1 failed` — `#97`), and regression tests for `#94` (PostgreSQL concurrency), `#95` (past slots), and `#96` (spec error codes) are missing.
+  * **Evidence & Gap:** `10/10` F7 tests pass on clean, re-run, and aged SQLite as well as `postgres:17-alpine`, and `ruff check` passes (`#97` resolved with isolated pending/expired fixtures and clock patching), **but** regression tests for `#94` (PostgreSQL concurrency), `#95` (past slots), and `#96` (spec error codes) remain open.
 
 - [ ] **TASK-F7-09: Implement React Availability Management UI**
   * **Files:** `frontend/src/PartnerF7.tsx`, `frontend/src/staffReservations.css`, `frontend/src/WorkspaceModal.tsx`, `frontend/src/App.tsx`
@@ -63,7 +63,7 @@
   * **Description:** Build summary cards, reservation/event queues, filters, empty/error/retry states, and responsive tables/cards.
   * **Evidence & Gap:** Implemented in `PartnerF7.tsx`; `bun run build` and `f7-partner-dashboard.spec.ts` read check (`DVF70001` visible) pass against `postgres:17-alpine`, **but** `date` filter control is absent from UI and filter/pagination/retry flows lack E2E coverage.
 
-- [ ] **TASK-F7-11: Final Integration Verification and Evidence (`#93`–`#97`)**
+- [ ] **TASK-F7-11: Final Integration Verification and Evidence (`#93`–`#96`)**
   * **Files:** `frontend/tests-e2e/f7-partner-dashboard.spec.ts`, `backend/tests/test_f7_availability_dashboard.py`, archived PA4 artifacts in [DineVina-artifacts Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts)
   * **Description:** Run backend tests, lint, frontend build, E2E suite, inspect git diff, capture demo evidence, and verify `PERF-02` / F5+F7 integration on PostgreSQL.
-  * **Evidence & Gap:** Blocked on `#93`–`#97`, `PERF-02` load testing, and F5+F7 mutation E2E tests.
+  * **Evidence & Gap:** Blocked on `#93`–`#96`, `PERF-02` load testing, and F5+F7 mutation E2E tests.

@@ -18,6 +18,7 @@ dist/
 apps/*/dist/
 apps/*/coverage/
 apps/*/.vite/
+gcp-dist/
 .gcp-dist/
 .vercel/
 *.tsbuildinfo
