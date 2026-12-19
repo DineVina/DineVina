@@ -1,8 +1,15 @@
 # Feature Specification: Table Reservation & Restaurant Discovery Backend
 
+> **Historical / Superseded (2026-12-18, #98):** This specification documents the early PA2 tutorial prototype and **no longer reflects the current system**. Its in-memory store constraint and simplified cancellation rules conflict with [`src/constitution.md`](../../constitution.md) (Principle III: PostgreSQL + SQLAlchemy 2.0) and have been superseded by:
+> - [`002-f3-venue-discovery`](../002-f3-venue-discovery/spec.md) (F3 Discovery & Venue Details)
+> - [`003-f5-table-reservation`](../003-f5-table-reservation/spec.md) (F5 Table Reservation Requests & Lifecycle)
+> - [`004-f7-availability-partner-dashboard`](../004-f7-availability-partner-dashboard/spec.md) (F7 Availability & Partner Dashboard)
+>
+> Do not use this document as an active implementation or acceptance requirement.
+
 **Feature Branch**: `001-reservation-api`  
 **Created**: 2026-10-26  
-**Status**: Completed & Verified  
+**Status**: Historical / Superseded (PA2 Tutorial Baseline)  
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
 **Input**: Spec Kit Tutorial Walkthrough on DineVina FastAPI Backend
 
@@ -48,8 +55,8 @@ As a customer, I want to cancel my reservation before arrival so that the table 
 
 ---
 
-## Technical Constraints & Requirements
+## Technical Constraints & Requirements *(Historical — Superseded)*
 * **Framework:** FastAPI with Python 3.13
 * **Validation:** Pydantic models for request bodies and response schemas
 * **Test Client:** Pytest with FastAPI `TestClient`
-* **Concurrency:** In-memory store with dictionary locks to prevent double-booking
+* **Concurrency *(Superseded)*:** In-memory store with dictionary locks to prevent double-booking *(replaced by SQLAlchemy 2.0 + PostgreSQL relational persistence in `002`, `003`, `004`; `backend/app/store.py` has been removed).*

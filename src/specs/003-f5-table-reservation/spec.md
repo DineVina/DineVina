@@ -3,9 +3,11 @@
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên
 
 **Feature Branch:** `003-f5-table-reservation` (`research/PA4_Kien`)  
-**PA4 Target:** Section E (`F5 - Table Reservation Requests`) & PA3 F5/Use-Case Alignment  
+**PA4 Target:** Section E (`F5 - Table Reservation Requests`) & [PA3 Vision §5.5](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md)  
+**Status:** Partially Implemented & Tested (SQLite + PostgreSQL 17 + Customer E2E); F5/F7 Sync (#93), Concurrency (#94), `FR-5.8` Email (#99), & Load/Partner E2E Open  
 **Functional Requirements Realized:** `FR-5.1` – `FR-5.10`, `FR-7.3`  
-**Use Cases Covered:** `UC-C08`, `UC-C09`, `UC-C10`, `UC-C11`, `UC-P06`, `UC-P11`, `UC-P12`, `UC-A04`
+**Use Cases Covered:** `UC-C08`, `UC-C09`, `UC-C10`, `UC-C11`, `UC-P06`, `UC-P11`, `UC-P12`, `UC-A04`  
+**Related Issues:** `#65`, `#67`, `#79`, `#85`, `#87`, `#93`, `#94`, `#98`, `#99`
 
 ---
 
@@ -98,6 +100,25 @@ stateDiagram-v2
 
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên
 
-* **Latency (`PERF-02`):** Slot booking submission and partner decision endpoints target `p95 <= 500 ms` under relational locking.
-* **No Silent Fallback (`REL-03`):** When PostgreSQL/database persistence fails, mutations abort cleanly via transaction rollback and return `503 Service Unavailable`—never writing silently to a secondary in-memory store.
+* **Latency (`PERF-02`):** Slot booking submission and partner decision endpoints target `p95 <= 500 ms` under relational locking (**unverified**: no load test recorded yet).
+* **No Silent Fallback (`REL-03`):** When PostgreSQL/database persistence fails, mutations abort cleanly via transaction rollback and return `503 Service Unavailable`—never writing silently to a secondary in-memory store. *(Note: no dedicated `503` fault-injection test exists yet.)*
 * **Standard Error Envelope (`STD-01`):** Error responses return structured fields (`code`, `message`, `request_id`, plus optional context such as `suggested_slots` or `venue_hotline`).
+
+---
+
+## 5. Verification Evidence & Known Limits (Reconciled 2026-12-18, #98)
+
+Verified on 2026-12-18 against both SQLite fallback and disposable `postgres:17-alpine`:
+
+| Criterion / Requirement | Code & Test Evidence | Status & Known Limits |
+| :--- | :--- | :--- |
+| `FR-5.1` / `UC-C08` Public slot availability | Router `GET /api/venues/{id}/availability` in `backend/app/main.py` calls `availability_service.calculate_public_availability`; `test_f5_reservations.py` (2 tests) & `test_f7_availability_dashboard.py` | **Partial (`#93`, `#95`):** Router uses F7 availability, whereas `reservations_service.get_venue_availability` retains separate F5 logic. Past slots today are not filtered in F7 (`#95`). |
+| `FR-5.2` / `UC-C09` Create request & idempotency | `create_reservation` in `backend/app/reservations_service.py`; `test_f5_reservations.py`; `frontend/tests/f5-reservations.spec.ts` (9/9 Playwright E2E pass on PostgreSQL 17) | **Partial (`#93`):** Enforces `VENUE_CLOSED` for inactive F7 `closed_days`, idempotency, and `409 SLOT_FULL` suggestions, but still checks `venue.max_capacity` and `venue.opening_hours` instead of F7 `default_slot_capacity`, per-day hours, and `venue_blocked_slots`. |
+| `FR-5.3` / `UC-P06` Partner confirm / decline | `partner_confirm`, `partner_decline` in `reservations_service.py`; `test_partner_confirm_and_decline_with_mandatory_reason_and_ownership` | **Partial (`#93`, `#94`):** Capacity recheck uses `venue.max_capacity` and ignores `venue_blocked_slots`; `PartnerReservations.tsx` lacks Playwright E2E. |
+| `FR-5.4` / `UC-C10` Customer list & history | `list_customer_reservations`, `get_customer_reservation`; `test_customer_track_ownership_isolation`; `CustomerReservations.tsx` + E2E | **Verified (SQLite, PostgreSQL 17, Customer E2E):** `GET /api/reservations` and `/{id}` enforce owner scoping and chronological history. |
+| `FR-5.5` / `UC-C11` Customer 2h cutoff cancel | `cancel_by_customer`; `test_customer_cancel_2h_cutoff_and_hotline_fallback` (`119m`/`121m`); `CustomerReservations.tsx` + E2E | **Verified (SQLite, PostgreSQL 17, Customer E2E):** Rejects `< 2h` with `409 CANCELLATION_CUTOFF_PASSED` + `venue_hotline`. |
+| `FR-5.6` / `UC-P06` 30-min response expiry | `_expire_if_stale`, `_expire_slot_pending`; `test_partner_30m_expiry_and_operational_cancel` | **Verified (SQLite & PostgreSQL 17):** Lazy expiry transitions overdue pending holds to `Expired` and appends system history. |
+| `FR-5.7` / `UC-A04` Admin support lookup | `admin_search_reservations`, `admin_get_reservation`; `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** `403` for non-admin; `AdminReservations.tsx` built, Playwright E2E missing. |
+| `FR-5.8` / `UC-P11` Partner cancel + notify | `partner_cancel` transitions to `Cancelled by restaurant` + history (`test_partner_30m_expiry_and_operational_cancel`) | **Incomplete (`#99`):** State transition works, but **customer email notification (Google SMTP) and delivery tracking are not implemented** (UI only has demo local notifications). |
+| `FR-5.9`–`5.10` / `UC-P12` Check-in & No-show | `partner_check_in` (`±30m`), `partner_no_show` (`> 30m` grace); `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** Partner UI exists (`PartnerReservations.tsx`), Playwright E2E missing. |
+| `FR-7.3` / `REL-01` / `PERF-02` Atomicity & Load | `SELECT ... FOR UPDATE` on `venues` in F5 (`_get_approved_venue`) | **Unverified (`#94`):** `test_overlapping_capacity_and_release_on_decline` is sequential; no 20-request concurrent PostgreSQL test, no F5/F7 shared lock (`#94`), and no `PERF-02` (`p95 <= 500 ms`) load test. |

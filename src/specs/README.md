@@ -1,6 +1,6 @@
 # DineVina Spec Kit — functional coverage
 
-These are product/implementation planning artifacts, not evidence that features are implemented. The canonical acceptance source remains the [PA3 Vision](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md) and associated UC documents; later explicit product decisions are identified below. Each new group is a draft containing `spec.md`, `plan.md`, and unchecked `tasks.md` pending review. Existing F3/F5/F7 task checkboxes require evidence-based reconciliation (#98).
+These are product/implementation planning artifacts, not evidence that features are implemented. The canonical acceptance source remains the [PA3 Vision](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md) and associated UC documents; later explicit product decisions are identified below. Each new group is a draft containing `spec.md`, `plan.md`, and unchecked `tasks.md` pending review. Existing F3/F5/F7 task checkboxes were reconciled against code, PostgreSQL 17, SQLite, and Playwright E2E evidence on 2026-12-18 (#98): `60 passed, 3 skipped` on fresh `postgres:17-alpine` (8/9 F7 tests on aged SQLite due to #97) and `11 passed` Playwright E2E on `postgres:17-alpine`, while `#59`, `#93`–`#97`, `#99`, load benchmarks (`PERF-01`/`02`), and Partner/Admin/F3/F7-mutation E2E remain open.
 
 The new F1/F2/F4/F6/F8/F9 artifacts were authored manually in a Spec Kit-like structure; the official Specify workflow and its clarify, checklist and analyze gates have not been run. Do not treat them as validated by Spec Kit until those steps have been completed and reviewed.
 
@@ -16,7 +16,7 @@ The new F1/F2/F4/F6/F8/F9 artifacts were authored manually in a Spec Kit-like st
 | F8 | Promotions/content | [010](010-f8-promotions-content/spec.md) | FR-8.1–8.4; UC-P10, UC-A03, UC-C07 | #78 |
 | F9 | Intelligent assistance | [011](011-f9-intelligent-assistance/spec.md) | FR-9.1–9.5; UC-AI01–AI03 | #90–#92 |
 
-[001](001-reservation-api/spec.md) is an early tutorial baseline, not the current F5/F7 persistence contract; its historical in-memory-store constraint conflicts with the later PostgreSQL specs and must not be used as a new implementation requirement. [005](005-dev-vps-deployment/spec.md) is infrastructure rather than a product functional group.
+[001](001-reservation-api/spec.md) is marked **Historical / Superseded** (early PA2 tutorial baseline), not the current F5/F7 persistence contract; its in-memory-store constraint conflicts with the active PostgreSQL specs (`002`–`004`) and `constitution.md` and must not be used as an implementation requirement. [005](005-dev-vps-deployment/spec.md) is infrastructure rather than a product functional group.
 
 ## Decisions recorded on 2026-12-18
 
