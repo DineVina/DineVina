@@ -12,6 +12,7 @@ import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/
 
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
 const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
+const PartnerPromotions = lazy(() => import('./PartnerPromotions'))
 
 type PartnerSessionState = {
   userId: string
@@ -22,7 +23,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'f7'>('queue')
+  const [tab, setTab] = useState<'queue' | 'f7' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [staffIdInput, setStaffIdInput] = useState('partner-demo')
@@ -190,6 +191,15 @@ export default function App() {
                 >
                   Lịch mở cửa & Tổng quan
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'promotions'}
+                  className={tab === 'promotions' ? 'active' : ''}
+                  onClick={() => setTab('promotions')}
+                >
+                  Khuyến mãi
+                </button>
               </div>
             </section>
 
@@ -204,11 +214,17 @@ export default function App() {
                     venues={venues}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
-                ) : (
+                ) : tab === 'f7' ? (
                   <PartnerF7Panel
                     actor={actor}
                     venues={venues}
                     onBackToQueue={() => setTab('queue')}
+                  />
+                ) : (
+                  <PartnerPromotions
+                    actor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 )}
               </Suspense>
