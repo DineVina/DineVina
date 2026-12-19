@@ -1,0 +1,119 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+
+const WEB_URL = process.env.E2E_WEB_URL ?? 'http://127.0.0.1:5173'
+const PARTNER_URL = process.env.E2E_PARTNER_URL ?? 'http://127.0.0.1:5174'
+const ADMIN_URL = process.env.E2E_ADMIN_URL ?? 'http://127.0.0.1:5175'
+
+test.describe('F2 Venue Onboarding & Moderation Flow', () => {
+  test('partner creates draft, fails submit if incomplete, submits full profile, admin returns with reason, partner fixes & resubmits, admin approves, customer sees in F3', async ({ page }) => {
+    const suffix = randomUUID().slice(0, 6)
+    const partnerId = `partner-f2-${suffix}`
+    const venueV1 = `Nhà Hàng Cốm Xanh ${suffix}`
+    const venueV2 = `Nhà Hàng Cốm Xanh Mới ${suffix}`
+    const returnReason = `Cần bổ sung mô tả phòng VIP và cập nhật số hotline ${suffix}`
+
+    // 1. Partner signs in and creates an incomplete draft first
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Mã nhân viên đối tác').fill(partnerId)
+    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
+    await expect(page.getByRole('heading', { name: 'Hồ sơ nhà hàng & Đăng ký đối tác' })).toBeVisible()
+
+    await page.getByRole('button', { name: '+ Tạo hồ sơ nhà hàng' }).click()
+    await page.getByLabel('Tên nhà hàng *').fill(venueV1)
+    await page.getByRole('button', { name: 'Lưu bản nháp' }).click()
+
+    const incompleteCard = page.locator('article.onboard-card', { hasText: venueV1 })
+    await expect(incompleteCard).toBeVisible()
+    await expect(incompleteCard).toContainText('Bản nháp')
+    await expect(incompleteCard).toContainText('Chưa đủ điều kiện gửi duyệt')
+
+    // Trying to submit incomplete draft must fail and stay draft
+    await incompleteCard.getByRole('button', { name: 'Gửi duyệt' }).click()
+    await expect(page.getByRole('alert')).toContainText('Vui lòng điền đầy đủ')
+    await expect(incompleteCard).toContainText('Bản nháp')
+
+    // 2. Partner fills all 10 required fields and submits
+    await incompleteCard.getByRole('button', { name: 'Sửa hồ sơ' }).click()
+    await page.getByLabel('Quận / khu vực *').fill('Quận 1')
+    await page.getByLabel('Loại ẩm thực *').fill('Món Việt')
+    await page.getByLabel('Địa chỉ chi tiết *').fill('68 Hai Bà Trưng, Bến Nghé')
+    await page.getByLabel('Giá tối thiểu / khách (VNĐ) *').fill('200000')
+    await page.getByLabel('Giá tối đa / khách (VNĐ) *').fill('450000')
+    await page.getByLabel('Sức chứa tối đa (khách) *').fill('90')
+    await page.getByLabel('Giờ mở cửa *').fill('10:00 - 22:30')
+    await page.getByLabel('Số điện thoại liên hệ *').fill('028 3822 7766')
+    await page.getByLabel('Mô tả nhà hàng *').fill('Không gian ẩm thực Việt đương đại phục vụ gia đình và tiếp khách.')
+    await page.getByLabel('Đường dẫn ảnh bìa (http(s):// hoặc /...) *').fill(
+      'https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=900&q=85',
+    )
+    await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
+
+    const pendingCard = page.locator('article.onboard-card', { hasText: venueV1 })
+    await expect(pendingCard).toContainText('Chờ duyệt')
+
+    // Pending venue must NOT appear on Customer Portal F3
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByPlaceholder('Tên nhà hàng, món ăn (VD: Phở bò Wagyu, Dimsum)...').fill(venueV1)
+    await expect(page.locator('.venue-card', { hasText: venueV1 })).toHaveCount(0)
+
+    // 3. Admin signs in, inspects detail, and returns with mandatory reason
+    await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Mã quản trị viên').fill(`admin-f2-${suffix}`)
+    await page.getByRole('button', { name: 'Đăng nhập cổng quản trị' }).click()
+    await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
+    await expect(page.getByRole('heading', { name: 'Duyệt hồ sơ nhà hàng (Onboarding F2)' })).toBeVisible()
+
+    const adminCardV1 = page.locator('article.onboard-card', { hasText: venueV1 })
+    await expect(adminCardV1).toBeVisible()
+    await adminCardV1.getByRole('button', { name: 'Xem chi tiết' }).click()
+    await expect(adminCardV1).toContainText('028 3822 7766')
+
+    await adminCardV1.getByRole('button', { name: 'Trả sửa' }).click()
+    await adminCardV1.getByLabel('Lý do trả sửa').fill(returnReason)
+    await adminCardV1.getByRole('button', { name: 'Xác nhận trả sửa' }).click()
+    await expect(adminCardV1).toContainText('Cần sửa')
+
+    // 4. Partner sees return reason, edits to V2, and resubmits
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
+    const returnedCard = page.locator('article.onboard-card', { hasText: venueV1 })
+    await expect(returnedCard).toContainText('Cần sửa')
+    await expect(returnedCard).toContainText(returnReason)
+
+    await returnedCard.getByRole('button', { name: 'Sửa hồ sơ' }).click()
+    await page.getByLabel('Tên nhà hàng *').fill(venueV2)
+    await page.getByLabel('Mô tả nhà hàng *').fill('Không gian Việt đương đại có phòng VIP 20 khách và âm thanh chuẩn.')
+    await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
+
+    const resubmittedCard = page.locator('article.onboard-card', { hasText: venueV2 })
+    await expect(resubmittedCard).toContainText('Chờ duyệt')
+    await expect(resubmittedCard).toContainText('Phiên bản #2')
+
+    // 5. Admin approves V2
+    await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
+    const adminCardV2 = page.locator('article.onboard-card', { hasText: venueV2 })
+    await expect(adminCardV2).toBeVisible()
+    await adminCardV2.getByRole('button', { name: 'Duyệt' }).click()
+    await expect(adminCardV2).toContainText('Đã duyệt')
+    await expect(adminCardV2).toContainText('Đang công khai trên F3')
+
+    // 6. Customer discovers approved V2 in F3 search and detail modal
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByPlaceholder('Tên nhà hàng, món ăn (VD: Phở bò Wagyu, Dimsum)...').fill(venueV2)
+    const customerCard = page.locator('.venue-card', { hasText: venueV2 })
+    await expect(customerCard).toBeVisible()
+
+    await customerCard.getByRole('button', { name: /Xem chi tiết/ }).click()
+    const detailDialog = page.getByRole('dialog', { name: new RegExp(venueV2) })
+    await expect(detailDialog).toBeVisible()
+    await expect(detailDialog).toContainText('68 Hai Bà Trưng')
+    await expect(detailDialog).toContainText('028 3822 7766')
+  })
+})

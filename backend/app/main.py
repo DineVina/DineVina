@@ -36,6 +36,18 @@ from .menu_service import (
     update_partner_dish,
 )
 from .models import DishModel, VenueModel
+from .onboarding_service import (
+    admin_approve_venue,
+    admin_get_venue,
+    admin_list_venues,
+    admin_return_venue,
+    admin_suspend_venue,
+    create_partner_venue_draft,
+    get_partner_venue_detail,
+    list_partner_venues,
+    submit_partner_venue,
+    update_partner_venue_draft,
+)
 from .promotions_service import (
     admin_approve_promotion,
     admin_get_promotion,
@@ -66,6 +78,7 @@ from .reservations_service import (
 )
 from .schemas import (
     AdminPromotionListResponse,
+    AdminVenueListResponse,
     AppliedFiltersOut,
     AuthSessionCreateIn,
     AuthSessionOut,
@@ -83,6 +96,7 @@ from .schemas import (
     PartnerDishOut,
     PartnerMenuOut,
     PartnerPromotionListResponse,
+    PartnerVenueListResponse,
     PromotionApproveIn,
     PromotionRejectIn,
     PromotionSubmitIn,
@@ -98,11 +112,18 @@ from .schemas import (
     ReservationOut,
     ReservationReasonIn,
     StaffPromotionOut,
+    StaffVenueOut,
     TimeSlotInfo,
+    VenueApproveIn,
     VenueAvailabilityOut,
     VenueDetailOut,
     VenueListResponse,
+    VenueReturnIn,
+    VenueSubmitIn,
     VenueSummaryOut,
+    VenueSuspendIn,
+    VenueUpdateIn,
+    VenueWriteIn,
 )
 from .security import (
     classify_portal_origin,
@@ -113,6 +134,7 @@ from .security import (
     portal_origin_middleware,
 )
 from .seed import (
+    seed_f2_onboarding,
     seed_f3_database,
     seed_f5_database,
     seed_f7_availability_dashboard,
@@ -136,6 +158,7 @@ def ensure_db_seeded() -> None:
         Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         seed_f3_database(session, force_refresh=False)
+        seed_f2_onboarding(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
         seed_f7_availability_dashboard(session, force_refresh=False)
         seed_f8_promotions(session, force_refresh=False)
@@ -1107,3 +1130,129 @@ def admin_suspend_promotion_endpoint(
     """UC-A03: Administrator suspends a promotion immediately with reason."""
     ensure_db_seeded()
     return admin_suspend_promotion(db, actor, promotion_id, payload)
+
+
+@app.get("/api/partner/venues", response_model=PartnerVenueListResponse)
+def partner_list_venues_endpoint(
+    status: str | None = Query(default=None),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerVenueListResponse:
+    """UC-P02: List partner-owned venue onboarding profiles."""
+    ensure_db_seeded()
+    return list_partner_venues(db, actor, status_filter=status)
+
+
+@app.post("/api/partner/venues", response_model=StaffVenueOut, status_code=201)
+def partner_create_venue_endpoint(
+    payload: VenueWriteIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner creates a venue onboarding draft."""
+    ensure_db_seeded()
+    return create_partner_venue_draft(db, actor, payload)
+
+
+@app.get("/api/partner/venues/{venue_id}", response_model=StaffVenueOut)
+def partner_get_venue_endpoint(
+    venue_id: str,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner inspects an owned venue profile, revisions, and audit history."""
+    ensure_db_seeded()
+    return get_partner_venue_detail(db, actor, venue_id)
+
+
+@app.put("/api/partner/venues/{venue_id}", response_model=StaffVenueOut)
+def partner_update_venue_endpoint(
+    venue_id: str,
+    payload: VenueUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner edits draft or creates new draft revision for an owned venue."""
+    ensure_db_seeded()
+    return update_partner_venue_draft(db, actor, venue_id, payload)
+
+
+@app.post("/api/partner/venues/{venue_id}/submit", response_model=StaffVenueOut)
+def partner_submit_venue_endpoint(
+    venue_id: str,
+    payload: VenueSubmitIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner submits a complete venue profile for administrator review."""
+    ensure_db_seeded()
+    return submit_partner_venue(db, actor, venue_id, payload)
+
+
+@app.get("/api/admin/venues", response_model=AdminVenueListResponse)
+def admin_list_venues_endpoint(
+    status: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> AdminVenueListResponse:
+    """UC-A01: Administrator lists venue onboarding queue and moderation history."""
+    ensure_db_seeded()
+    return admin_list_venues(
+        db,
+        status_filter=status,
+        district=district,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@app.get("/api/admin/venues/{venue_id}", response_model=StaffVenueOut)
+def admin_get_venue_endpoint(
+    venue_id: str,
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A01: Administrator views full venue onboarding details and audit history."""
+    ensure_db_seeded()
+    return admin_get_venue(db, venue_id)
+
+
+@app.post("/api/admin/venues/{venue_id}/approve", response_model=StaffVenueOut)
+def admin_approve_venue_endpoint(
+    venue_id: str,
+    payload: VenueApproveIn | None = None,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A01: Administrator approves a pending venue revision and publishes it to F3."""
+    ensure_db_seeded()
+    return admin_approve_venue(db, actor, venue_id, payload)
+
+
+@app.post("/api/admin/venues/{venue_id}/return", response_model=StaffVenueOut)
+def admin_return_venue_endpoint(
+    venue_id: str,
+    payload: VenueReturnIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A02: Administrator returns a pending venue revision with mandatory correction reason."""
+    ensure_db_seeded()
+    return admin_return_venue(db, actor, venue_id, payload)
+
+
+@app.post("/api/admin/venues/{venue_id}/suspend", response_model=StaffVenueOut)
+def admin_suspend_venue_endpoint(
+    venue_id: str,
+    payload: VenueSuspendIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A02: Administrator suspends a venue immediately with mandatory reason."""
+    ensure_db_seeded()
+    return admin_suspend_venue(db, actor, venue_id, payload)
