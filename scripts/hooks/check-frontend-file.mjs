@@ -391,5 +391,5 @@ if (args.includes('--devin-hook') || args.includes('--agent-hook')) {
 } else if (args.includes('--staged')) {
   runStaged()
 } else {
-  runCheck(args.length > 0 ? args : ['frontend/src', 'frontend/index.html'])
+  runCheck(args.length > 0 ? args : ['apps', 'packages/shared/src'])
 }
