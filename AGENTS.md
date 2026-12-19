@@ -2,6 +2,12 @@
 
 Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. Mục tiêu là giữ thay đổi nhỏ, kiểm thử được và không làm vỡ tích hợp F3/F5/F7.
 
+## Nghiên cứu giải pháp kỹ thuật
+
+- Khi gặp vấn đề hoặc use case kỹ thuật lạ, trước khi quyết định tự xây dựng giải pháp từ đầu, hãy tìm trên GitHub các issue, discussion, repository hoặc implementation liên quan; ưu tiên nguồn chính thức của công nghệ đang dùng.
+- Đánh giá mức độ phù hợp với phiên bản và kiến trúc của repo, tính bảo trì, bảo mật và license trước khi áp dụng hoặc thêm dependency. Kiểm chứng giải pháp trong ngữ cảnh dự án, không sao chép máy móc.
+- Nếu không tìm được giải pháp phù hợp hoặc không truy cập được GitHub, tiếp tục với phương án phù hợp nhất và ghi ngắn gọn lý do khi bàn giao hoặc trong PR.
+
 ## Branch và commit
 
 - Base branch chính cho PA4 là `dev`.
