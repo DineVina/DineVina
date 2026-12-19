@@ -12,19 +12,25 @@ import {
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
-import type { ApiVenueSummary, EventRequest, NotificationItem, Venue } from '@dinevina/shared'
+import type {
+  ApiVenueSummary, EventRequest, NotificationItem, RecommendationF3Fallback,
+  RecommendationItem, Venue,
+} from '@dinevina/shared'
 import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
 import { DealsPromoSection, EventCtaSection, PartnerCtaSection } from './PromoAndCtaSections'
-import { AssistantPanel, NotificationPanel } from './QuickPanels'
+import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
+import { initialEventRequests, initialNotifications } from './demoInitialData'
+import { buildF3FallbackState } from './recommenderFallback'
 
 const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
 const EventBookingModal = lazy(() => import('./EventBookingModal'))
+const RecommenderModal = lazy(() => import('./RecommenderModal'))
 const VenueDetailModal = lazy(() => import('./VenueDetailModal'))
 const WorkspaceModal = lazy(() => import('./WorkspaceModal'))
 
@@ -66,13 +72,8 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userName, setUserName] = useState('')
   const [customerId, setCustomerId] = useState('')
-  const [eventRequests, setEventRequests] = useState<EventRequest[]>([
-    { id: 1, venueName: 'Hoàng Gia Lẩu & Nướng Than Hoa', occasion: 'Sinh nhật', date: '2026-11-26', guests: '24', budget: '10–20 triệu', needs: 'Phòng VIP & máy chiếu', status: 'Đã gửi đề xuất', messages: ['Bạn: Cần không gian riêng cho 24 khách.', 'Nhà hàng: Đã gửi gói 14,8 triệu gồm menu và phòng VIP.'] },
-  ])
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    { id: 1, title: 'Bàn đã được xác nhận', message: 'Sora Sushi Dining xác nhận bàn lúc 19:00 ngày 20/10.', read: false },
-    { id: 2, title: 'Đề xuất tiệc mới', message: 'Hoàng Gia Lẩu & Nướng đã gửi gói tiệc cho 24 khách.', read: false },
-  ])
+  const [eventRequests, setEventRequests] = useState<EventRequest[]>(initialEventRequests)
+  const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
 
   useEffect(() => {
@@ -206,6 +207,23 @@ function App() {
   const openBooking = (venue: Venue) => {
     if (typeof venue.id === 'string') setSelectedVenue({ ...venue, id: venue.id })
   }
+  const bookFromRecommendation = (item: RecommendationItem, date: string, partySize: number) => {
+    setAssistantOpen(false)
+    setBookingDiscovery({ criteria: { date, partySize, preferredTime: item.recommended_slot } })
+    openBooking(mapSummaryToVenue(item.venue))
+  }
+  const applyF3Fallback = (filters: RecommendationF3Fallback) => {
+    const next = buildF3FallbackState(filters)
+    setAssistantOpen(false)
+    clearFilters()
+    setQuery(next.q)
+    setArea(next.area)
+    setCategory(next.category)
+    setPriceRange(next.priceRange)
+    setAmenity(next.amenity)
+    setBookingDiscovery({ criteria: { date: todayInVietnam(), partySize: next.partySize, preferredTime: '' } })
+    showRestaurants()
+  }
   const openWorkspace = (reservationId: string | null = null) => {
     setWorkspaceReservationId(reservationId)
     setWorkspaceOpen(true)
@@ -308,7 +326,16 @@ function App() {
           onReadAll={() => setNotifications((items) => items.map((item) => ({ ...item, read: true })))}
         />
       )}
-      {assistantOpen && <AssistantPanel onClose={() => setAssistantOpen(false)} onSelectCategory={setCategory} onSelectQuery={setQuery} />}
+      {assistantOpen && (
+        <Suspense fallback={null}>
+          <RecommenderModal
+            onClose={() => setAssistantOpen(false)}
+            onBookItem={bookFromRecommendation}
+            onInspectVenue={(venue) => { setAssistantOpen(false); setDetailVenue(venue) }}
+            onApplyF3Fallback={applyF3Fallback}
+          />
+        </Suspense>
+      )}
       {bookingVenue && (
         <Suspense fallback={null}>
           <BookingFlow
