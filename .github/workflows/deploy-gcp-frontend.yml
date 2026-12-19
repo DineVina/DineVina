@@ -45,7 +45,7 @@ jobs:
       - name: Selectively build changed portal apps
         id: selective
         run: |
-          args=(--stage-dir .gcp-dist)
+          args=(--stage-dir gcp-dist)
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.build_all }}" == "true" ]]; then
             args+=(--all)
           else
@@ -56,7 +56,7 @@ jobs:
         if: steps.selective.outputs.built_apps != ''
         with:
           name: gcp-frontend-dist
-          path: .gcp-dist
+          path: gcp-dist
           retention-days: 3
 
   deploy:
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: gcp-frontend-dist
-          path: .gcp-dist
+          path: gcp-dist
       - name: Check GCP SSH configuration
         id: sshcfg
         env:
@@ -99,7 +99,7 @@ jobs:
           printf '%s\n' "$GCP_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
           for app in $BUILT_APPS; do
-            tar -C ".gcp-dist/dinevina-$app" -cf - . | \
+            tar -C "gcp-dist/dinevina-$app" -cf - . | \
               ssh -p "$GCP_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$GCP_USER@$GCP_HOST" \
-              "sudo mkdir -p /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.new/* && sudo tar -xf - -C /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.prev && { [ ! -d /var/www/dinevina-$app ] || sudo mv /var/www/dinevina-$app /var/www/dinevina-$app.prev; } && sudo mv /var/www/dinevina-$app.new /var/www/dinevina-$app"
+              "sudo mkdir -p /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.new/* && sudo tar -xf - -C /var/www/dinevina-$app.new && sudo chmod -R a+rX /var/www/dinevina-$app.new && sudo rm -rf /var/www/dinevina-$app.prev && { [ ! -d /var/www/dinevina-$app ] || sudo mv /var/www/dinevina-$app /var/www/dinevina-$app.prev; } && sudo mv /var/www/dinevina-$app.new /var/www/dinevina-$app"
           done
