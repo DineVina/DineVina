@@ -93,9 +93,16 @@ Khi thay schema:
 3. cập nhật fixture/seed nếu cần;
 4. bổ sung regression test trước khi merge.
 
-## Frontend
+## Frontend (Monorepo Workspaces)
 
-Frontend nằm trong `frontend`, dùng React + TypeScript + Vite.
+Frontend được tách theo role thành monorepo workspaces dưới `apps/` và `packages/shared`, dùng React + TypeScript + Vite:
+
+- `apps/web`: Customer SPA (port `5173`, domain `dinevina-demo.duckdns.org`)
+- `apps/partner`: Partner Portal F5 + F7 (port `5174`, domain `dinevina-partner.duckdns.org`)
+- `apps/admin`: Admin Portal kiểm toán & hỗ trợ (port `5175`, domain `dinevina-admin.duckdns.org`)
+- `packages/shared`: types, API clients (`@dinevina/shared`), components và CSS dùng chung
+
+Mỗi app giữ `vercel.json` với `ignoreCommand` kiểm tra `. ../../packages/shared`; script `scripts/gcp/build-changed-apps.sh` dùng chính `ignoreCommand` này để chỉ build app có thay đổi khi deploy lên GCP Nginx (`deployment/gcp-frontend/nginx-sites.conf`).
 
 ### Package manager cho agent & contributor (ưu tiên `bun`, fallback `npm`)
 
@@ -104,35 +111,33 @@ Frontend nằm trong `frontend`, dùng React + TypeScript + Vite.
 
 ```bash
 ./scripts/frontend.sh install
-./scripts/frontend.sh dev
-./scripts/frontend.sh build
+./scripts/frontend.sh dev:web       # hoặc dev:partner, dev:admin
+./scripts/frontend.sh build         # build cả 3 apps
 ./scripts/frontend.sh test:e2e
 ```
 
-- **Giữ đồng bộ `package-lock.json` cho CI và member dùng `npm`:**
-  - Repo dùng `frontend/package-lock.json` làm lockfile chung; `bun.lock` được gitignore ở local.
+- **Giữ đồng bộ `package-lock.json` ở root cho CI và member dùng `npm`:**
+  - Repo dùng `package-lock.json` ở root làm lockfile chung; `bun.lock` được gitignore ở local.
   - Nếu bạn thêm/xóa/cập nhật package bằng `bun add` hoặc `bun remove`, **bắt buộc** đồng bộ lại `package-lock.json` trước khi commit (nếu dùng `./scripts/frontend.sh add <pkg>` thì script tự chạy bước này):
 
 ```bash
-cd frontend
-bun run sync:lock
-# tương đương: npm install --package-lock-only --ignore-scripts
+./scripts/frontend.sh sync:lock
 ```
 
 ### Lệnh Frontend thường dùng
 
-Build kiểm tra production:
+Build kiểm tra production (tất cả portals):
 
 ```bash
-cd frontend
 bun run build   # fallback: npm run build
 ```
 
-Chạy dev server:
+Chạy dev server từng portal:
 
 ```bash
-cd frontend
-bun run dev     # fallback: npm run dev
+bun run dev:web      # http://127.0.0.1:5173
+bun run dev:partner  # http://127.0.0.1:5174
+bun run dev:admin    # http://127.0.0.1:5175
 ```
 
 Vite proxy `/api` tới `http://127.0.0.1:8000`.
@@ -173,31 +178,29 @@ Vite proxy `/api` tới `http://127.0.0.1:8000`.
 
 ## Playwright E2E
 
-Playwright đã được cấu hình:
+Playwright đã được cấu hình ở root:
 
-- Config: `frontend/playwright.config.ts` (tự ưu tiên `bun run dev`, fallback `npm run dev`)
-- Tests: `frontend/tests-e2e/`
+- Config: `playwright.config.ts` (boot FastAPI `:8000` + `apps/web` `:5173` + `apps/partner` `:5174` + `apps/admin` `:5175`)
+- Tests: `tests-e2e/`
 - Script: `bun run test:e2e` (fallback: `npm run test:e2e`)
 
-Config tự boot cả backend FastAPI và frontend Vite. Chạy:
+Chạy:
 
 ```bash
-cd frontend
 bun run test:e2e   # fallback: npm run test:e2e
 ```
 
 Nếu máy chưa có browser:
 
 ```bash
-cd frontend
 bunx playwright install chromium   # fallback: npx playwright install chromium
 ```
 
 Không commit:
 
 ```text
-frontend/test-results/
-frontend/playwright-report/
+test-results/
+playwright-report/
 ```
 
 Khi sửa UI F7 hoặc API contract, cập nhật E2E tương ứng. Ưu tiên assert theo role/heading/text ổn định; tránh selector strict dễ trùng text.
@@ -219,10 +222,10 @@ Trước khi mở/merge PR implementation:
 
 - [ ] `PYTHONPATH=backend .venv/bin/ruff check backend/app backend/tests`
 - [ ] `PYTHONPATH=backend .venv/bin/pytest backend/tests -q`
-- [ ] `cd frontend && bun run build` (hoặc `npm run build`)
-- [ ] `cd frontend && bun run test:e2e` (hoặc `npm run test:e2e`)
+- [ ] `bun run build` (hoặc `npm run build`)
+- [ ] `bun run test:e2e` (hoặc `npm run test:e2e`)
 - [ ] `./scripts/frontend.sh check:files`
-- [ ] Nếu thay đổi `frontend/package.json`, đã sync `frontend/package-lock.json`
+- [ ] Nếu thay đổi `package.json` hoặc `apps/*/package.json` / `packages/*/package.json`, đã sync `package-lock.json` (`./scripts/frontend.sh sync:lock`)
 - [ ] migration SQL và SQLAlchemy model khớp nhau
 - [ ] tài liệu cho thay đổi nhỏ hoặc ADR cho feature lớn đã được thêm/cập nhật và liên kết trong PR body
 - [ ] không commit artifact/cache/database/secret

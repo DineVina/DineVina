@@ -21,8 +21,8 @@
 
 - [x] **TASK-F3-03: Author & Seed Validated F3 Venue/Menu Fixture**
   * **Files**: `backend/app/fixtures/f3_venues_fixture.json`, `backend/app/seed.py`
-  * **Description**: Create idempotent seeder loading 8 approved Ho Chi Minh City venues (spanning District 1, District 3, Binh Thanh, Thu Duc, District 7, Phu Nhuan; multiple cuisines, budgets, capacities, and amenities; 32+ dishes) plus 3 unapproved venues (`pending`, `returned`, `rejected`) to test moderation filtering. Include explicit `is_sample` and `sample_label` fields.
-  * **Verification**: Startup seed populates exactly 11 total venues (8 approved, 3 unapproved) and is idempotent across restarts.
+  * **Description**: Create idempotent seeder loading approved Ho Chi Minh City venues plus unapproved moderation fixtures (`pending`, `returned`, `rejected`), with explicit `is_sample` and `sample_label` fields. *(Expanded from initial 8+3 to 20 approved + 6 unapproved = 26 total venues.)*
+  * **Verification**: Startup seed populates 26 total venues (20 approved, 6 unapproved) idempotently on both SQLite and PostgreSQL 17.
 
 - [x] **TASK-F3-04: Implement `GET /api/venues` Search, Multi-Filter & Sort Endpoint**
   * **Files**: `backend/app/main.py`
@@ -36,10 +36,22 @@
 
 - [x] **TASK-F3-06: Author & Execute Automated Integration Test Suite**
   * **Files**: `backend/tests/test_f3_discovery.py`, `backend/tests/test_health.py`
-  * **Description**: Write 16 automated `pytest` scenarios covering health status, approved-only isolation, keyword search across venues and dishes, each filter dimension, combined filters, sorting, empty result states, invalid parameter `422` errors, and `404` on unapproved venue detail access.
-  * **Verification**: `python -m pytest -v` passes 100% of test cases.
+  * **Description**: Write automated `pytest` scenarios covering health status, approved-only isolation, keyword search across venues and dishes, each filter dimension, combined filters, sorting, empty result states, invalid parameter `422` errors, `404` on unapproved venue detail access, and `/api/v1/restaurants/*` aliases.
+  * **Verification**: Verified on 2026-12-18: `24 passed, 2 skipped` (Supabase rollout tests skipped without `.env`) on both SQLite and `postgres:17-alpine`.
 
 - [x] **TASK-F3-07: Prepare End-to-End Verification Log & Demo Video Narration Script**
-  * **Files**: `docs/weekly-reports/PA3_Week4-5/Kien/PA3-Tasks.md`, `docs/weekly-reports/PA3_Week4-5/Kien/F3-Backend-and-Database-Report.md`, `docs/weekly-reports/PA3_Week4-5/Kien/F3-Video-Narration-Script.md`
+  * **Files**: Archived in [DineVina-artifacts Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts) (originally `docs/weekly-reports/PA3_Week4-5/Kien/`, moved out of local git `docs/`)
   * **Description**: Document API contract, PostgreSQL schema, Spec Kit traceability, test outputs, and scene-by-scene narration script for the PA3 YouTube demo video.
-  * **Verification**: All documentation files formatted in Markdown with required attribution headers.
+  * **Verification**: Historical PA3 documentation archived in the public artifacts dataset.
+
+---
+
+## Remaining Open & Unverified Items (Reconciled 2026-12-18, #98)
+
+- [ ] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
+  * **Files**: `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `backend/app/schemas.py`
+  * **Gap**: Frontend hardcodes filter options instead of reading `available_filters`, and `offer` / `serviceType` dropdowns are no-ops against `VenueSummaryOut`.
+- [ ] **TASK-F3-09: Verify `PERF-01` Load Target & Add F3 Playwright E2E (`#82`)**
+  * **Gap**: `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) is unverified, and no dedicated Playwright E2E test exists for F3 discovery/filter/detail flows.
+- [ ] **TASK-F3-10: Verify Optional Supabase Rollout Sync Tests**
+  * **Gap**: `test_supabase_rollout_venues_and_approval_status_guardrail` and `test_supabase_rollout_menu_categories_and_dishes_integrity` remain `SKIPPED` in offline/CI environments without Supabase credentials.
