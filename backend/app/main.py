@@ -152,6 +152,7 @@ _CUSTOMER_ACTOR = Depends(require_roles("customer"))
 _PARTNER_ACTOR = Depends(require_roles("partner_staff"))
 _ADMIN_ACTOR = Depends(require_roles("administrator"))
 _PARTNER_DEPENDENCY = Depends(require_roles("partner_staff", "administrator"))
+_PARTNER_WRITE_DEPENDENCY = Depends(require_roles("partner_staff"))
 
 
 def ensure_db_seeded() -> None:
@@ -835,7 +836,7 @@ def partner_get_availability_settings(
 def partner_put_availability_settings(
     venue_id: str,
     payload: AvailabilitySettingsUpdateIn,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> AvailabilitySettingsOut:
     ensure_db_seeded()
@@ -864,7 +865,7 @@ def partner_list_blocked_slots(
 def partner_create_blocked_slot(
     venue_id: str,
     payload: BlockedSlotCreateIn,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> BlockedSlotOut:
     ensure_db_seeded()
@@ -878,7 +879,7 @@ def partner_create_blocked_slot(
 def partner_cancel_blocked_slot(
     venue_id: str,
     blocked_slot_id: str,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> BlockedSlotOut:
     ensure_db_seeded()
@@ -906,7 +907,7 @@ def partner_dashboard(
     date: str | None = Query(default=None),
     query: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=20, ge=1, le=50),
     actor: ActorContext = _PARTNER_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> PartnerDashboardOut:
