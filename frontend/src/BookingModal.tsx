@@ -61,6 +61,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const [time, setTime] = useState('')
   const [contactName, setContactName] = useState<string | null>(null)
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<Reservation | null>(null)
@@ -157,6 +158,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
       party_size: query.partySize,
       customer_name: name,
       customer_phone: normalizedPhone,
+      customer_email: email.trim() || undefined,
       special_requests: note.trim(),
     }
     const payload = JSON.stringify(request)
@@ -321,6 +323,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                             {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).</span>}
                           </label>
                         </div>
+                        <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
                         <label>Ghi chú cho quán (không bắt buộc)
                           <textarea placeholder="Ví dụ: cần ghế trẻ em hoặc muốn ngồi ngoài trời" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
                         </label>
