@@ -11,7 +11,12 @@ function hasBun(): boolean {
   }
 }
 
-const pkgRunner = hasBun() ? 'bun' : 'npm'
+function appDevCommand(app: 'web' | 'partner' | 'admin', port: number): string {
+  if (hasBun()) {
+    return `bun run --cwd apps/${app} dev -- --host 127.0.0.1 --port ${port} --strictPort`
+  }
+  return `npm --workspace=@dinevina/${app} run dev -- --host 127.0.0.1 --port ${port} --strictPort`
+}
 
 const python =
   process.env.E2E_PYTHON ??
@@ -41,19 +46,19 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `${pkgRunner} run dev:web -- --host 127.0.0.1 --port 5173 --strictPort`,
+      command: appDevCommand('web', 5173),
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
     {
-      command: `${pkgRunner} run dev:partner -- --host 127.0.0.1 --port 5174 --strictPort`,
+      command: appDevCommand('partner', 5174),
       url: 'http://127.0.0.1:5174',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
     {
-      command: `${pkgRunner} run dev:admin -- --host 127.0.0.1 --port 5175 --strictPort`,
+      command: appDevCommand('admin', 5175),
       url: 'http://127.0.0.1:5175',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
