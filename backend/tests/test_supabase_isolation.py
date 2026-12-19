@@ -10,7 +10,13 @@ def test_startup_and_status_do_not_contact_supabase(monkeypatch):
     monkeypatch.setattr(main, "_DB_INITIALIZED", False)
     monkeypatch.setattr(main.Base.metadata, "create_all", Mock())
     monkeypatch.setattr(main, "SessionLocal", lambda: nullcontext(Mock()))
-    for name in ("seed_f3_database", "seed_f5_database", "seed_f7_availability_dashboard"):
+    for name in (
+        "seed_f3_database",
+        "seed_f2_onboarding",
+        "seed_f5_database",
+        "seed_f7_availability_dashboard",
+        "seed_f8_promotions",
+    ):
         monkeypatch.setattr(main, name, Mock())
     client = Mock(side_effect=AssertionError("Supabase must remain isolated"))
     monkeypatch.setattr(supabase_sync, "_create_supabase_client", client)
