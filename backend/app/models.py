@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
 from sqlalchemy import (
     JSON,
@@ -299,4 +299,148 @@ class EventInquiryModel(Base):
     )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel")
+
+
+class PromotionModel(Base):
+    __tablename__ = "promotions"
+    __table_args__ = (
+        Index("ix_promotions_venue_status", "venue_id", "lifecycle_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="promotion", index=True
+    )
+    lifecycle_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="draft", index=True
+    )
+    published_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    latest_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sample_label: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+
+    venue: Mapped["VenueModel"] = relationship("VenueModel")
+    revisions: Mapped[list["PromotionRevisionModel"]] = relationship(
+        "PromotionRevisionModel",
+        back_populates="promotion",
+        cascade="all, delete-orphan",
+        order_by="PromotionRevisionModel.revision_number",
+    )
+    audits: Mapped[list["PromotionModerationAuditModel"]] = relationship(
+        "PromotionModerationAuditModel",
+        back_populates="promotion",
+        cascade="all, delete-orphan",
+        order_by="PromotionModerationAuditModel.created_at",
+    )
+
+
+class PromotionRevisionModel(Base):
+    __tablename__ = "promotion_revisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "promotion_id", "revision_number", name="uq_promotion_revision_number"
+        ),
+        Index("ix_promo_rev_lookup", "promotion_id", "status"),
+        Index("ix_promo_rev_window", "status", "starts_at", "ends_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    promotion_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="promotion")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    discount_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none"
+    )
+    discount_value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    conditions: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    image_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    starts_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    ends_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="draft", index=True
+    )
+    submitted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    decision_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    promotion: Mapped["PromotionModel"] = relationship(
+        "PromotionModel", back_populates="revisions"
+    )
+
+
+class PromotionModerationAuditModel(Base):
+    __tablename__ = "promotion_moderation_audits"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    promotion_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotion_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(UTC),
+    )
+
+    promotion: Mapped["PromotionModel"] = relationship(
+        "PromotionModel", back_populates="audits"
+    )
 
