@@ -265,13 +265,16 @@ def test_keyword_search_excludes_unapproved_venues() -> None:
 
 
 def test_filter_by_district_exact_and_case_insensitive() -> None:
-    """District filter handles exact and case-insensitive substrings cleanly."""
+    """District filter handles Vietnamese and English aliases cleanly."""
     res_q1 = client.get("/api/venues", params={"district": "Quận 1"})
     assert res_q1.status_code == 200
-    assert res_q1.json()["total"] == 2
+    assert res_q1.json()["total"] == 5
     assert {v["id"] for v in res_q1.json()["items"]} == {
         "v-hcmc-001",
         "v-hcmc-007",
+        "rest_01_bep_vina_d1",
+        "rest_08_sakura_izakaya_d1",
+        "rest_12_saigon_street_d1",
     }
 
     res_q3_lower = client.get("/api/venues", params={"district": "quận 3"})
@@ -279,25 +282,41 @@ def test_filter_by_district_exact_and_case_insensitive() -> None:
     assert {v["id"] for v in res_q3_lower.json()["items"]} == {
         "v-hcmc-002",
         "v-hcmc-005",
+        "rest_02_lau_nam_gia_dinh",
+        "rest_10_com_que_d3",
     }
 
 
 def test_filter_by_cuisine_and_vietnamese_synonyms() -> None:
-    """Cuisine filter supports canonical labels and frontend UI synonyms."""
+    """Cuisine filter supports canonical labels and bilingual UI synonyms."""
     res_jp = client.get("/api/venues", params={"cuisine": "Nhật Bản"})
     assert res_jp.status_code == 200
-    assert [v["id"] for v in res_jp.json()["items"]] == ["v-hcmc-004"]
+    assert {v["id"] for v in res_jp.json()["items"]} == {
+        "v-hcmc-004",
+        "rest_03_sumo_yakiniku_bt",
+        "rest_08_sakura_izakaya_d1",
+    }
 
     res_vn_syn = client.get("/api/venues", params={"cuisine": "Món Việt"})
     assert res_vn_syn.status_code == 200
     assert {v["id"] for v in res_vn_syn.json()["items"]} == {
         "v-hcmc-001",
         "v-hcmc-008",
+        "rest_01_bep_vina_d1",
+        "rest_04_thao_dien_garden",
+        "rest_06_chay_an_lac_pn",
+        "rest_09_nuong_san_vuon_tb",
+        "rest_10_com_que_d3",
+        "rest_12_saigon_street_d1",
     }
 
     res_chay_syn = client.get("/api/venues", params={"cuisine": "Món Chay"})
     assert res_chay_syn.status_code == 200
-    assert [v["id"] for v in res_chay_syn.json()["items"]] == ["v-hcmc-005"]
+    assert {v["id"] for v in res_chay_syn.json()["items"]} == {
+        "v-hcmc-005",
+        "rest_02_lau_nam_gia_dinh",
+        "rest_06_chay_an_lac_pn",
+    }
 
 
 def test_filter_by_min_and_max_budget_overlap() -> None:
@@ -346,11 +365,14 @@ def test_filter_by_amenity_and_ui_synonyms() -> None:
         "v-hcmc-003",
         "v-hcmc-005",
         "v-hcmc-006",
+        "rest_04_thao_dien_garden",
+        "rest_09_nuong_san_vuon_tb",
+        "rest_11_fusion_river_bt",
     }
 
     res_vip = client.get("/api/venues", params={"amenity": "Phòng VIP"})
     assert res_vip.status_code == 200
-    assert res_vip.json()["total"] == 7
+    assert res_vip.json()["total"] == 14
 
 
 def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() -> None:
@@ -366,9 +388,9 @@ def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() 
     )
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 2
+    assert data["total"] == 5
     for item in data["items"]:
-        assert item["district"] == "Quận 1"
+        assert item["district"] in {"Quận 1", "District 1"}
         assert item["max_capacity"] >= 40
         assert item["max_budget_vnd"] >= 200000
         assert item["min_budget_vnd"] <= 600000
@@ -379,8 +401,10 @@ def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() 
     )
     assert res_amenity.status_code == 200
     amenity_items = res_amenity.json()["items"]
-    assert len(amenity_items) == 1
-    assert amenity_items[0]["id"] == "v-hcmc-004"
+    assert {v["id"] for v in amenity_items} == {
+        "v-hcmc-004",
+        "rest_08_sakura_izakaya_d1",
+    }
 
 
 def test_empty_result_when_no_venue_matches_combined_filters() -> None:
