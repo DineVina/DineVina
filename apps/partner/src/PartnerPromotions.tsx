@@ -25,10 +25,8 @@ export default function PartnerPromotions({
   onNotify?: (title: string, msg: string) => void
 }) {
   const ownedVenues = useMemo(() => {
-    const allowed = new Set(actor.venueIds)
-    const matched = venues.filter((v) => allowed.has(v.id))
-    if (matched.length > 0) return matched
-    return actor.venueIds.map((id) => ({ id, name: id }))
+    const names = new Map(venues.map((venue) => [venue.id, venue.name]))
+    return actor.venueIds.map((id) => ({ id, name: names.get(id) ?? id }))
   }, [actor.venueIds, venues])
 
   const [venueId, setVenueId] = useState(ownedVenues[0]?.id || '')
