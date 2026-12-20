@@ -9,19 +9,20 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
+from .availability_service import calculate_public_availability, get_or_create_settings
 from .models import (
     CancellationEmailModel,
     ReservationModel,
     ReservationStatusHistoryModel,
     VenueAvailabilitySettingsModel,
     VenueModel,
+    VenueOperatingHoursModel,
 )
 from .schemas import (
     ReservationCreateIn,
     ReservationListResponse,
     ReservationOut,
     ReservationStatusHistoryOut,
-    SlotAvailabilityItemOut,
     VenueAvailabilityOut,
 )
 
@@ -81,38 +82,89 @@ def _parse_hhmm(raw: str) -> time | None:
         return None
 
 
-def _generate_venue_slots(venue_obj: VenueModel) -> list[tuple[str, int]]:
-    """Build ordered 30-minute time slots from venue opening hours and promos."""
+def _generate_slots_from_settings(
+    venue_obj: VenueModel,
+    settings: VenueAvailabilitySettingsModel,
+    target_date: date,
+) -> tuple[list[tuple[str, int]], VenueOperatingHoursModel | None]:
+    """Build ordered 30-minute time slots from F7 operating hours and F3 promos."""
+    hour_row = next(
+        (
+            row
+            for row in settings.operating_hours
+            if row.day_of_week == target_date.weekday() and row.is_active
+        ),
+        None,
+    )
+    if hour_row is None:
+        return [], None
+
     venue: Any = venue_obj
+    target_iso = target_date.isoformat()
     discount_map: dict[str, int] = {}
     for slot in venue.available_slots or []:
-        t_str = str(slot.get("time", "")).strip()
-        if t_str:
-            discount_map[t_str] = int(slot.get("discount_percent", 0))
+        if slot.get("date") in (None, "", target_iso):
+            t_str = str(slot.get("time", "")).strip()
+            if t_str:
+                discount_map[t_str] = int(slot.get("discount_percent", 0))
 
-    open_str, close_str = "10:00", "22:00"
-    if venue.opening_hours and "-" in venue.opening_hours:
-        raw_parts = [p.strip() for p in venue.opening_hours.split("-", maxsplit=1)]
-        if len(raw_parts) == 2 and _parse_hhmm(raw_parts[0]) and _parse_hhmm(
-            raw_parts[1]
-        ):
-            open_str, close_str = raw_parts[0], raw_parts[1]
-
-    open_t = _parse_hhmm(open_str) or time(10, 0)
-    close_t = _parse_hhmm(close_str) or time(22, 0)
-
-    base_date = date(2026, 1, 1)
-    cursor = datetime.combine(base_date, open_t)
-    end_dt = datetime.combine(base_date, close_t)
-    if end_dt <= cursor:
-        end_dt = cursor + timedelta(hours=12)
-
+    cursor = datetime.combine(target_date, hour_row.open_time)
+    end_dt = datetime.combine(target_date, hour_row.close_time)
     slots: list[tuple[str, int]] = []
     while cursor < end_dt:
         hhmm = cursor.strftime("%H:%M")
         slots.append((hhmm, discount_map.get(hhmm, 0)))
         cursor += timedelta(minutes=30)
-    return slots
+    return slots, hour_row
+
+
+def _is_slot_blocked(
+    settings: VenueAvailabilitySettingsModel,
+    target_date: date,
+    slot_time: time,
+) -> bool:
+    slot_start_m = slot_time.hour * 60 + slot_time.minute
+    slot_end_m = slot_start_m + 30
+    for row in settings.blocked_slots:
+        if row.status != "Active" or row.blocked_date != target_date:
+            continue
+        block_start_m = row.start_time.hour * 60 + row.start_time.minute
+        block_end_m = row.end_time.hour * 60 + row.end_time.minute
+        if slot_start_m < block_end_m and slot_end_m > block_start_m:
+            return True
+    return False
+
+
+def _suggest_adjacent_slots(
+    db: Session,
+    venue: VenueModel,
+    settings: VenueAvailabilitySettingsModel,
+    target_date: date,
+    slot_index: int,
+    valid_slots: list[str],
+    party_size: int,
+    ref_now: datetime,
+    effective_capacity: int,
+) -> list[str]:
+    adjacent: list[str] = []
+    date_iso = target_date.isoformat()
+    for offset in (-1, 1):
+        adj_idx = slot_index + offset
+        if not (0 <= adj_idx < len(valid_slots)):
+            continue
+        adj_time = valid_slots[adj_idx]
+        adj_t = _parse_hhmm(adj_time)
+        if adj_t is None:
+            continue
+        if _reserved_datetime(date_iso, adj_time) <= ref_now:
+            continue
+        if _is_slot_blocked(settings, target_date, adj_t):
+            continue
+        _expire_slot_pending(db, venue.id, date_iso, adj_time, ref_now)
+        adj_rem = effective_capacity - _occupied_seats(db, venue.id, date_iso, adj_time)
+        if adj_rem >= party_size:
+            adjacent.append(adj_time)
+    return adjacent
 
 
 def _reserved_datetime(reserved_date: str, reserved_time: str) -> datetime:
@@ -286,58 +338,8 @@ def get_venue_availability(
     party_size: int,
     now: datetime | None = None,
 ) -> VenueAvailabilityOut:
-    ref_now = now or current_vn_time()
-    venue: Any = _get_approved_venue(db, venue_id, lock_row=False)
-
-    try:
-        target_date = date.fromisoformat(reserved_date)
-    except ValueError as exc:
-        raise _raise_api_error(
-            422,
-            "INVALID_DATE",
-            "Date must use YYYY-MM-DD format.",
-        ) from exc
-
-    if target_date < ref_now.date():
-        raise _raise_api_error(
-            422,
-            "PAST_DATE",
-            "Reservation date cannot be in the past.",
-        )
-
-    if party_size < 1 or party_size > 50 or party_size > venue.max_capacity:
-        raise _raise_api_error(
-            422,
-            "PARTY_SIZE_OUT_OF_RANGE",
-            f"Party size must be between 1 and {min(50, venue.max_capacity)}.",
-        )
-
-    slots_cfg = _generate_venue_slots(venue)
-    slot_items: list[SlotAvailabilityItemOut] = []
-    for slot_time, discount in slots_cfg:
-        _expire_slot_pending(db, venue.id, reserved_date, slot_time, ref_now)
-        used = _occupied_seats(db, venue.id, reserved_date, slot_time)
-        remaining = max(0, venue.max_capacity - used)
-        slot_dt = _reserved_datetime(reserved_date, slot_time)
-        is_past_slot = target_date == ref_now.date() and slot_dt <= ref_now
-        is_available = (not is_past_slot) and remaining >= party_size
-        slot_items.append(
-            SlotAvailabilityItemOut(
-                time=slot_time,
-                status="Available" if is_available else "Sold out",
-                remaining_capacity=remaining,
-                total_capacity=venue.max_capacity,
-                is_blocked=False,
-                discount_percent=discount,
-            )
-        )
-    db.commit()
-
-    return VenueAvailabilityOut(
-        venue_id=venue.id,
-        date=reserved_date,
-        party_size=party_size,
-        slots=slot_items,
+    return calculate_public_availability(
+        db, venue_id, reserved_date, party_size, now=now
     )
 
 
@@ -347,7 +349,7 @@ def create_reservation(
     payload: ReservationCreateIn,
     now: datetime | None = None,
 ) -> tuple[ReservationOut, bool]:
-    ref_now = now or current_vn_time()
+    ref_now = _ensure_aware(now) if now else _ensure_aware(current_vn_time())
 
     if payload.idempotency_key:
         existing = (
@@ -385,11 +387,13 @@ def create_reservation(
             "Reservation date and time must be in the future.",
         )
 
-    settings = db.get(VenueAvailabilitySettingsModel, venue.id)
-    if settings is not None and not any(
-        row.day_of_week == reserved_dt.weekday() and row.is_active
-        for row in settings.operating_hours
-    ):
+    settings = get_or_create_settings(
+        db, venue, commit_if_created=False, lock_row=True
+    )
+    slots_cfg, hour_row = _generate_slots_from_settings(
+        venue, settings, reserved_dt.date()
+    )
+    if hour_row is None:
         raise _raise_api_error(
             409,
             "VENUE_CLOSED",
@@ -403,12 +407,36 @@ def create_reservation(
             f"Party size exceeds venue maximum capacity ({venue.max_capacity}).",
         )
 
-    valid_slots = [t for t, _disc in _generate_venue_slots(venue)]
+    valid_slots = [t for t, _disc in slots_cfg]
     if payload.reserved_time not in valid_slots:
         raise _raise_api_error(
             422,
             "INVALID_SLOT",
-            "Requested time must align with venue 30-minute service slots.",
+            "Requested time must align with venue operating hours and 30-minute service slots.",
+        )
+
+    effective_capacity = min(
+        int(venue.max_capacity), int(settings.default_slot_capacity)
+    )
+    slot_idx = valid_slots.index(payload.reserved_time)
+
+    if _is_slot_blocked(settings, reserved_dt.date(), reserved_dt.time()):
+        adjacent = _suggest_adjacent_slots(
+            db,
+            venue,
+            settings,
+            reserved_dt.date(),
+            slot_idx,
+            valid_slots,
+            payload.party_size,
+            ref_now,
+            effective_capacity,
+        )
+        raise _raise_api_error(
+            409,
+            "SLOT_BLOCKED",
+            "Selected time slot is blocked by the restaurant.",
+            suggested_slots=adjacent,
         )
 
     _expire_slot_pending(
@@ -417,22 +445,19 @@ def create_reservation(
     used = _occupied_seats(
         db, venue.id, payload.reserved_date, payload.reserved_time
     )
-    remaining = venue.max_capacity - used
+    remaining = effective_capacity - used
     if remaining < payload.party_size:
-        idx = valid_slots.index(payload.reserved_time)
-        adjacent: list[str] = []
-        for offset in (-1, 1):
-            adj_idx = idx + offset
-            if 0 <= adj_idx < len(valid_slots):
-                adj_time = valid_slots[adj_idx]
-                _expire_slot_pending(
-                    db, venue.id, payload.reserved_date, adj_time, ref_now
-                )
-                adj_rem = venue.max_capacity - _occupied_seats(
-                    db, venue.id, payload.reserved_date, adj_time
-                )
-                if adj_rem >= payload.party_size:
-                    adjacent.append(adj_time)
+        adjacent = _suggest_adjacent_slots(
+            db,
+            venue,
+            settings,
+            reserved_dt.date(),
+            slot_idx,
+            valid_slots,
+            payload.party_size,
+            ref_now,
+            effective_capacity,
+        )
         raise _raise_api_error(
             409,
             "SLOT_FULL",
@@ -711,6 +736,48 @@ def partner_confirm(
         )
 
     venue: Any = _get_approved_venue(db, str(row.venue_id), lock_row=True)
+    db.refresh(row)
+    if _expire_if_stale(db, row, ref_now):
+        db.commit()
+        raise _raise_api_error(
+            409,
+            "RESERVATION_EXPIRED",
+            "30-minute partner response window has expired.",
+        )
+    if row.status != STATE_PENDING:
+        raise _raise_api_error(
+            409,
+            "INVALID_STATE_TRANSITION",
+            f"Cannot confirm reservation in state '{row.status}'.",
+        )
+
+    settings = get_or_create_settings(
+        db, venue, commit_if_created=False, lock_row=True
+    )
+    reserved_dt = _reserved_datetime(row.reserved_date, row.reserved_time)
+    slots_cfg, hour_row = _generate_slots_from_settings(
+        venue, settings, reserved_dt.date()
+    )
+    if hour_row is None:
+        raise _raise_api_error(
+            409,
+            "VENUE_CLOSED",
+            "Venue is closed on the reservation date.",
+        )
+    valid_slots = [t for t, _disc in slots_cfg]
+    if row.reserved_time not in valid_slots:
+        raise _raise_api_error(
+            409,
+            "INVALID_SLOT",
+            "Reservation time is outside current venue operating hours.",
+        )
+    if _is_slot_blocked(settings, reserved_dt.date(), reserved_dt.time()):
+        raise _raise_api_error(
+            409,
+            "SLOT_BLOCKED",
+            "Cannot confirm reservation while the time slot is blocked.",
+        )
+
     _expire_slot_pending(
         db, venue.id, row.reserved_date, row.reserved_time, ref_now
     )
@@ -721,7 +788,10 @@ def partner_confirm(
         row.reserved_time,
         exclude_reservation_id=row.id,
     )
-    if venue.max_capacity - used_other < row.party_size:
+    effective_capacity = min(
+        int(venue.max_capacity), int(settings.default_slot_capacity)
+    )
+    if effective_capacity - used_other < row.party_size:
         raise _raise_api_error(
             409,
             "INSUFFICIENT_CAPACITY",
