@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('customer verifies email before signing in', async ({ page, request }) => {
   const email = `verify-${randomUUID().slice(0, 8)}@example.test`
-  const phone = `0${String(Math.floor(100000000 + Math.random() * 899999999))}`
+  const phone = `09${String(Math.floor(Math.random() * 100000000)).padStart(8, '0')}`
   await page.goto('/login/user')
   await page.getByRole('button', { name: 'Đăng ký', exact: true }).click()
   await page.getByLabel('Họ và tên', { exact: true }).fill('Khách kiểm thử')
