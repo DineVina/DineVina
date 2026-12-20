@@ -14,6 +14,7 @@ import AdminSignInPage from './auth/AdminSignInPage'
 const AdminReservations = lazy(() => import('./AdminReservations'))
 const AdminVenues = lazy(() => import('./AdminVenues'))
 const AdminPromotions = lazy(() => import('./AdminPromotions'))
+const AdminEvents = lazy(() => import('./AdminEvents'))
 
 type AdminSessionState = {
   userId: string
@@ -23,7 +24,7 @@ type AdminSessionState = {
 export default function App() {
   const [session, setSession] = useState<AdminSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'reservations' | 'venues' | 'promotions'>('reservations')
+  const [tab, setTab] = useState<'reservations' | 'events' | 'venues' | 'promotions'>('reservations')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
 
@@ -112,6 +113,15 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={tab === 'events'}
+                  className={tab === 'events' ? 'active' : ''}
+                  onClick={() => setTab('events')}
+                >
+                  Yêu cầu tiệc
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={tab === 'venues'}
                   className={tab === 'venues' ? 'active' : ''}
                   onClick={() => setTab('venues')}
@@ -138,6 +148,8 @@ export default function App() {
                     initialAdminId={session.userId}
                     venues={venues}
                   />
+                ) : tab === 'events' ? (
+                  <AdminEvents venues={venues} />
                 ) : tab === 'venues' ? (
                   <AdminVenues
                     adminName={session.displayName}
