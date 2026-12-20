@@ -167,6 +167,9 @@ export default function PartnerOnboarding({
       const saved = editingVenue
         ? await updatePartnerVenueDraft(actor, editingVenue.id, payload)
         : await createPartnerVenueDraft(actor, payload)
+      setEditingVenue(saved)
+      refresh()
+      onVenuesChanged?.()
 
       if (alsoSubmit) {
         const submitted = await submitPartnerVenue(
@@ -184,8 +187,6 @@ export default function PartnerOnboarding({
       }
       setFormOpen(false)
       setEditingVenue(null)
-      refresh()
-      onVenuesChanged?.()
     } catch (err) {
       setError(formatStaffApiError(err, 'Không lưu được hồ sơ nhà hàng.'))
     } finally {

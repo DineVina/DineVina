@@ -30,10 +30,11 @@ export default function App() {
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [notice, setNotice] = useState('')
+  const [venueReloadTick, setVenueReloadTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    apiFetch('/api/venues?page_size=20', { signal: controller.signal })
+    apiFetch('/api/venues?page_size=50', { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {
@@ -53,14 +54,18 @@ export default function App() {
         }
       })
       .catch(() => {})
+    return () => controller.abort()
+  }, [venueReloadTick])
 
+  useEffect(() => {
+    const controller = new AbortController()
     getAuthSession(controller.signal)
       .then((active) => {
         if (!controller.signal.aborted && active && active.role === 'partner_staff') {
           setSession({
             userId: active.user_id,
             displayName: active.user_id,
-            venueIds: active.owned_venue_ids.length > 0 ? active.owned_venue_ids : ['v-hcmc-001', 'v-hcmc-002'],
+            venueIds: active.owned_venue_ids,
           })
         }
       })
@@ -182,6 +187,7 @@ export default function App() {
                 ) : tab === 'onboarding' ? (
                   <PartnerOnboarding
                     actor={actor}
+                    onVenuesChanged={() => setVenueReloadTick((v) => v + 1)}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'menu' ? (

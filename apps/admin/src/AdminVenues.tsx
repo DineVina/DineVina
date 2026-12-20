@@ -24,6 +24,7 @@ export default function AdminVenues({
   const [districtFilter, setDistrictFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [items, setItems] = useState<StaffVenueItem[]>([])
   const [total, setTotal] = useState(0)
   const [counts, setCounts] = useState({ pending: 0, returned: 0, approved: 0, draft: 0 })
@@ -35,6 +36,7 @@ export default function AdminVenues({
   const [actionMode, setActionMode] = useState<{ id: string; type: 'return' | 'suspend' } | null>(null)
   const [reasonInput, setReasonInput] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  const pageSize = 20
 
   const refresh = useCallback(() => setReloadTick((v) => v + 1), [])
 
@@ -48,7 +50,8 @@ export default function AdminVenues({
         status: statusFilter,
         district: districtFilter || undefined,
         q: appliedQuery || undefined,
-        pageSize: 50,
+        page,
+        pageSize,
       },
       controller.signal,
     )
@@ -72,10 +75,12 @@ export default function AdminVenues({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [actor, statusFilter, districtFilter, appliedQuery, reloadTick])
+  }, [actor, statusFilter, districtFilter, appliedQuery, page, reloadTick])
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setPage(1)
+    setActionMode(null)
     setAppliedQuery(searchInput.trim())
   }
 
@@ -175,7 +180,7 @@ export default function AdminVenues({
         </label>
         <label>
           <span>Trạng thái</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); setActionMode(null) }}>
             <option value="all">Tất cả</option>
             <option value="pending">Chờ duyệt ({counts.pending})</option>
             <option value="returned">Cần sửa ({counts.returned})</option>
@@ -187,7 +192,7 @@ export default function AdminVenues({
         </label>
         <label>
           <span>Quận</span>
-          <select value={districtFilter} onChange={(e) => setDistrictFilter(e.target.value)}>
+          <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); setActionMode(null) }}>
             <option value="">Tất cả quận</option>
             {HCMC_DISTRICT_OPTIONS.map((d) => (
               <option key={d} value={d}>{d}</option>
@@ -235,6 +240,14 @@ export default function AdminVenues({
             />
           ))}
         </div>
+      )}
+
+      {total > pageSize && (
+        <nav className="staff-pagination" aria-label="Phân trang duyệt nhà hàng">
+          <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
+          <span>Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}</span>
+          <button type="button" className="outline-button" disabled={page * pageSize >= total} onClick={() => setPage((p) => p + 1)}>Trang sau</button>
+        </nav>
       )}
     </section>
   )

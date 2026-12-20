@@ -327,6 +327,7 @@ export default function PartnerAvailabilityTab({
                     <button
                       type="button"
                       className="outline-button"
+                      disabled={saving}
                       onClick={() => onCancelBlock(item.id)}
                     >
                       Hủy khóa

@@ -81,7 +81,7 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
     return () => controller.abort()
   }, [customerId, page, revision])
 
-  const savedItems = data?.items.filter((item) => !sample || item.reservation_code !== 'DV-FB5CC7') ?? []
+  const savedItems = data?.items ?? []
   const items = sample && page === 1 ? [sample, ...savedItems] : savedItems
 
   return (
@@ -156,8 +156,9 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
   const cutoff = reservation ? cancellationCutoff(reservation) : null
 
   function reload() {
-    setReservation(null)
     setLoadError('')
+    setActionError('')
+    setCutoffHotline(null)
     setRevision((value) => value + 1)
   }
 

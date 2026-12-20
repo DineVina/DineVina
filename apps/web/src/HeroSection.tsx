@@ -64,9 +64,11 @@ export default function HeroSection({
               <option>Tất cả khu vực</option>
               <option>Quận 1</option>
               <option>Quận 3</option>
+              <option>Quận 5</option>
               <option>Quận 7</option>
               <option>Bình Thạnh</option>
               <option>Phú Nhuận</option>
+              <option>Tân Bình</option>
               <option>Thủ Đức</option>
             </select>
           </div>

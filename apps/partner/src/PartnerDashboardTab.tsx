@@ -3,6 +3,7 @@ import type { PartnerDashboard } from '@dinevina/shared'
 
 export default function PartnerDashboardTab({
   dashboard,
+  loading = false,
   statusFilter,
   dateFilter,
   query,
@@ -14,6 +15,7 @@ export default function PartnerDashboardTab({
   onRefresh,
 }: {
   dashboard: PartnerDashboard | null
+  loading?: boolean
   statusFilter: string
   dateFilter: string
   query: string
@@ -25,6 +27,7 @@ export default function PartnerDashboardTab({
   onRefresh: () => void
 }) {
   const reservationItems = dashboard?.reservation_queue.items || []
+  const reservationTotal = dashboard?.reservation_queue.total ?? 0
   const eventItems = dashboard?.event_queue.items || []
 
   return (
@@ -82,7 +85,7 @@ export default function PartnerDashboardTab({
           }}
           placeholder="Tìm mã, tên hoặc SĐT"
         />
-        <button type="button" className="outline-button" onClick={onRefresh}>
+        <button type="button" className="outline-button" onClick={onRefresh} disabled={loading}>
           Làm mới
         </button>
       </form>
@@ -92,10 +95,12 @@ export default function PartnerDashboardTab({
             <h3>Yêu cầu đặt bàn</h3>
             <p>Ưu tiên các yêu cầu chờ xác nhận sắp đến hạn phản hồi.</p>
           </div>
-          <span>{dashboard?.reservation_queue.total ?? 0} yêu cầu</span>
+          <span>{reservationTotal} yêu cầu</span>
         </div>
-        <div className="record-list compact f7-list">
-          {reservationItems.length === 0 ? (
+        <div className="record-list compact f7-list" aria-busy={loading}>
+          {loading ? (
+            <div className="empty-inline" role="status">Đang lọc danh sách đặt bàn…</div>
+          ) : reservationItems.length === 0 ? (
             <div className="empty-inline">Không có yêu cầu phù hợp.</div>
           ) : (
             reservationItems.map((item) => {
@@ -120,6 +125,7 @@ export default function PartnerDashboardTab({
                   <small>
                     {item.response_deadline
                       ? new Date(item.response_deadline).toLocaleTimeString('vi-VN', {
+                          timeZone: 'Asia/Ho_Chi_Minh',
                           hour: '2-digit',
                           minute: '2-digit',
                         })
@@ -133,7 +139,7 @@ export default function PartnerDashboardTab({
         <div className="f7-pagination">
           <button
             type="button"
-            disabled={page <= 1}
+            disabled={page <= 1 || loading}
             onClick={() => onPageChange(Math.max(1, page - 1))}
           >
             ← Trước
@@ -141,7 +147,7 @@ export default function PartnerDashboardTab({
           <span>Trang {dashboard?.reservation_queue.page ?? page}</span>
           <button
             type="button"
-            disabled={reservationItems.length < 8}
+            disabled={page * 8 >= reservationTotal || loading}
             onClick={() => onPageChange(page + 1)}
           >
             Sau →

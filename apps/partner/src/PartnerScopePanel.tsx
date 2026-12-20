@@ -19,7 +19,7 @@ export default function PartnerScopePanel({
   rbacProbe: RbacProbeResult | null
   onRunProbe: (kind: 'customer-role' | 'foreign-venue') => void
 }) {
-  const quickScopeVenues = venueOptions.slice(0, 4)
+  const quickScopeVenues = venueOptions.slice(0, 6)
 
   return (
     <div className="staff-scope-box">
