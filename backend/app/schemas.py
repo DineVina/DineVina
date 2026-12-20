@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Literal
 
@@ -843,6 +844,49 @@ def _validate_safe_url(value: str, field_label: str) -> str:
     return cleaned
 
 
+_PRICE_NUM_PATTERN = r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu|đ|d|vnd)?"
+_PRICE_RANGE_RE = re.compile(
+    rf"{_PRICE_NUM_PATTERN}\s*(?:-|–|—|đến|tới)\s*{_PRICE_NUM_PATTERN}",
+    re.IGNORECASE,
+)
+_PRICE_SINGLE_RE = re.compile(_PRICE_NUM_PATTERN, re.IGNORECASE)
+
+
+def _scale_price_token(num_raw: str, unit_raw: str | None) -> int:
+    unit = (unit_raw or "").casefold()
+    if unit in ("k", "nghìn", "ngàn"):
+        return round(float(num_raw.replace(",", ".")) * 1_000)
+    if unit in ("tr", "triệu"):
+        return round(float(num_raw.replace(",", ".")) * 1_000_000)
+    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", num_raw):
+        return int(num_raw.replace(".", "").replace(",", ""))
+    val = round(float(num_raw.replace(",", ".")))
+    return val if val >= 1_000 else 0
+
+
+def parse_price_range(price_range: str) -> tuple[int, int]:
+    """Derive (min_budget_vnd, max_budget_vnd) from a display price range string."""
+    text = price_range.strip()
+    if not text:
+        return 0, 0
+    range_match = _PRICE_RANGE_RE.search(text)
+    if range_match:
+        u1 = range_match.group(2) or range_match.group(4)
+        u2 = range_match.group(4) or range_match.group(2)
+        lo = _scale_price_token(range_match.group(1), u1)
+        hi = _scale_price_token(range_match.group(3), u2)
+        if lo > 0 and hi > 0:
+            return min(lo, hi), max(lo, hi)
+    single_match = _PRICE_SINGLE_RE.search(text)
+    if single_match:
+        val = _scale_price_token(single_match.group(1), single_match.group(2))
+        if val > 0:
+            if "dưới" in text.casefold() or "under" in text.casefold():
+                return 0, val
+            return val, val
+    return 0, 0
+
+
 class VenueWriteIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     tagline: str = Field(default="", max_length=300)
@@ -924,6 +968,11 @@ class VenueWriteIn(BaseModel):
             raise ValueError(
                 "Giá tối đa (max_budget_vnd) phải lớn hơn hoặc bằng giá tối thiểu (min_budget_vnd)."
             )
+        if self.min_budget_vnd == 0 and self.max_budget_vnd == 0 and self.price_range:
+            parsed_min, parsed_max = parse_price_range(self.price_range)
+            if parsed_min > 0 or parsed_max > 0:
+                self.min_budget_vnd = parsed_min
+                self.max_budget_vnd = parsed_max
         if not self.city:
             self.city = "TP. Hồ Chí Minh"
         if not self.cancellation_policy:

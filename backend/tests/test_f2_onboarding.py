@@ -136,6 +136,54 @@ def test_validation_rejects_unsafe_urls_and_invalid_price_bounds() -> None:
     assert bad_cap.status_code == 422
 
 
+def test_budget_bounds_are_derived_from_price_range_when_unset() -> None:
+    from app.schemas import parse_price_range
+
+    assert parse_price_range("350.000đ - 480.000đ") == (350000, 480000)
+    assert parse_price_range("299.000đ - 520.000đ/người") == (299000, 520000)
+    assert parse_price_range("150,000 - 350,000 VND") == (150000, 350000)
+    assert parse_price_range("200K – 400K") == (200000, 400000)
+    assert parse_price_range("1,5tr - 2tr") == (1500000, 2000000)
+    assert parse_price_range("Thực đơn theo yêu cầu") == (0, 0)
+    assert parse_price_range("") == (0, 0)
+
+    partner_headers = _bearer(f"partner-budget-{uuid4().hex[:6]}", "partner_staff")
+    create_res = client.post(
+        "/api/partner/venues",
+        json=_full_venue_payload(
+            "Quán Suy Giá Tạo Mới",
+            price_range="350.000đ - 480.000đ",
+            min_budget_vnd=0,
+            max_budget_vnd=0,
+        ),
+        headers=partner_headers,
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    venue_id = created["id"]
+    try:
+        assert created["latest_revision"]["min_budget_vnd"] == 350000
+        assert created["latest_revision"]["max_budget_vnd"] == 480000
+
+        update_res = client.put(
+            f"/api/partner/venues/{venue_id}",
+            json=_full_venue_payload(
+                "Quán Suy Giá Cập Nhật",
+                price_range="200K – 400K",
+                min_budget_vnd=0,
+                max_budget_vnd=0,
+                expected_revision=1,
+            ),
+            headers=partner_headers,
+        )
+        assert update_res.status_code == 200
+        updated = update_res.json()
+        assert updated["latest_revision"]["min_budget_vnd"] == 200000
+        assert updated["latest_revision"]["max_budget_vnd"] == 400000
+    finally:
+        _cleanup_venue(venue_id)
+
+
 def test_full_onboarding_return_resubmit_approve_and_f3_publication_lifecycle() -> None:
     suffix = uuid4().hex[:6]
     partner_id = f"partner-flow-{suffix}"
