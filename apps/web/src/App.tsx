@@ -12,7 +12,7 @@ import {
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, EventRequest, NotificationItem, PublicPromotion,
+  ApiVenueSummary, NotificationItem, PublicPromotion,
   RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
@@ -24,7 +24,7 @@ import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
 import {
-  initialEventRequests, initialNotifications, promoToVenue, useRevealOnScroll,
+  initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
 import { buildF3FallbackState } from './recommenderFallback'
 import { CUISINE_CATEGORIES, buildActiveFilterChips, filterDiscoveryVenues } from './venueFilters'
@@ -74,7 +74,6 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userName, setUserName] = useState('')
   const [customerId, setCustomerId] = useState('')
-  const [eventRequests, setEventRequests] = useState<EventRequest[]>(initialEventRequests)
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
 
@@ -245,12 +244,7 @@ function App() {
       <WorkspaceModal
         customerId={customerId}
         initialReservationId={workspaceReservationId}
-        events={eventRequests}
         onClose={() => setWorkspaceOpen(false)}
-        onEventAccept={(id) => {
-          setEventRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Đã chấp nhận', messages: [...item.messages, 'Bạn: Đã chấp nhận đề xuất.'] } : item))
-          addNotification('Đề xuất đã được chấp nhận', 'Điều khoản sự kiện đã được lưu trong lịch sử trao đổi.')
-        }}
       />
     </Suspense>
   )
@@ -357,7 +351,18 @@ function App() {
         </Suspense>
       )}
       {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
-      {eventOpen && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} onClose={() => setEventOpen(false)} onSubmit={(request) => { setEventRequests((items) => [{ ...request, id: Date.now(), status: 'Đã gửi', messages: ['Bạn: Đã gửi yêu cầu sự kiện đến nhà hàng.'] }, ...items]); addNotification('Đã gửi yêu cầu tiệc', `${request.venueName} sẽ phản hồi bằng đề xuất.`) }} /></Suspense>}
+      {eventOpen && (
+        <Suspense fallback={null}>
+          <EventBookingModal
+            venuesList={venuesData}
+            defaultName={userName}
+            onClose={() => setEventOpen(false)}
+            onCreated={(inquiry) => {
+              addNotification('Đã gửi yêu cầu tiệc', `Mã ${inquiry.inquiry_code} tại ${inquiry.venue_name}.`)
+            }}
+          />
+        </Suspense>
+      )}
       {modalAccount}
       {modalWorkspace}
     </div>
