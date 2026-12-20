@@ -10,14 +10,14 @@ test.describe('Admin Portal', () => {
     await signInAdmin(page, 'admin-001')
 
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Tra cứu & lịch sử đặt bàn toàn hệ thống' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
 
     // Search for seeded F5 reservation and inspect immutable audit timeline
     await page.getByLabel('Tìm theo mã đơn, mã khách hàng hoặc tên khách').fill('DV-F50003')
     await page.getByRole('button', { name: 'Tra cứu' }).click()
-    const targetCard = page.locator('article.staff-reservation-card', { hasText: 'DV-F50003' })
-    await expect(targetCard).toBeVisible()
-    await targetCard.getByRole('button', { name: 'Xem nhật ký' }).click()
+    const targetRow = page.getByRole('row', { name: /DV-F50003/ })
+    await expect(targetRow).toBeVisible()
+    await targetRow.getByRole('button', { name: 'Xem nhật ký DV-F50003' }).click()
 
     await expect(page.getByRole('heading', { name: 'Đơn DV-F50003' })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Lịch sử trạng thái bất biến/ })).toBeVisible()
