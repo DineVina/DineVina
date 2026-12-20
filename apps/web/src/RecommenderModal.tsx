@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   RecommendationApiError,
@@ -52,6 +52,7 @@ export default function RecommenderModal({
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [response, setResponse] = useState<RecommendationResponse | null>(null)
+  const requestController = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -62,7 +63,10 @@ export default function RecommenderModal({
       .catch(() => {
         // Fallback static defaults already usable in form
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      requestController.current?.abort()
+    }
   }, [])
 
   function toggleAmenity(label: string) {
@@ -72,6 +76,7 @@ export default function RecommenderModal({
   }
 
   async function runRecommendation(overrideTime?: string) {
+    if (loading) return
     const parsedParty = Number(partySize)
     if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > 50) {
       setErrorMessage('Số khách phải nằm trong khoảng từ 1 đến 50 người.')
@@ -91,6 +96,9 @@ export default function RecommenderModal({
     const chosenTime = overrideTime ?? reservedTime
     const budget = BUDGET_PRESETS.find((p) => p.id === budgetPreset) ?? BUDGET_PRESETS[0]
 
+    requestController.current?.abort()
+    const controller = new AbortController()
+    requestController.current = controller
     setLoading(true)
     setErrorMessage('')
     try {
@@ -108,9 +116,10 @@ export default function RecommenderModal({
         mandatory_amenities: amenitiesMandatory ? selectedAmenities : [],
         natural_query: naturalQuery.trim() || undefined,
         limit: 6,
-      })
-      setResponse(data)
+      }, controller.signal)
+      if (!controller.signal.aborted) setResponse(data)
     } catch (error) {
+      if (controller.signal.aborted) return
       if (error instanceof RecommendationApiError) {
         setErrorMessage(error.message)
       } else {
@@ -119,7 +128,7 @@ export default function RecommenderModal({
         )
       }
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) setLoading(false)
     }
   }
 
@@ -316,6 +325,7 @@ export default function RecommenderModal({
         {response && (
           <RecommenderResults
             response={response}
+            loading={loading}
             onBookItem={onBookItem}
             onInspectVenue={onInspectVenue}
             onSelectSuggestedTime={(slotTime) => {
