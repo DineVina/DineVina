@@ -143,7 +143,7 @@ export function SiteFooter() {
           <h2 id="business-info-title">THÔNG TIN DOANH NGHIỆP</h2>
           <address className="business-contact-list">
             <p><b>Địa chỉ:</b> 227 Nguyễn Văn Cừ, phường Chợ Quán, TP Hồ Chí Minh</p>
-            <p><b>Email:</b> <a href="mailto:hoangcaophong.works@gmail.com">hoangcaophong.works@gmail.com</a></p>
+            <p><b>Email:</b> <a href="mailto:hoangcaophong.work@gmail.com">hoangcaophong.work@gmail.com</a></p>
           </address>
         </div>
       </section>
