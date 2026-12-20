@@ -144,9 +144,9 @@ export const categories: Array<[string, string]> = [
 ]
 
 export const teamMembers = [
-  { initials: 'HP', name: 'Hoàng Cao Phong', role: 'Group Leader · AI & Integration', studentId: '24127486' },
-  { initials: 'MN', name: 'Võ Mỹ Ngọc', role: 'Product · UX & Frontend', studentId: '24127294' },
-  { initials: 'TN', name: 'Lương Thiện Nhân', role: 'Restaurant Data & Research', studentId: '24127475' },
-  { initials: 'TK', name: 'Nguyễn Trung Kiên', role: 'Backend · API & Database', studentId: '24127068' },
-  { initials: 'KD', name: 'Trương Khánh Duy', role: 'Recommendation & Evaluation', studentId: '24127160' },
+  { initials: 'HP', name: 'Hoàng Cao Phong', role: 'Scrum Master · MLOps Engineer', studentId: '24127486', leader: true },
+  { initials: 'MN', name: 'Võ Mỹ Ngọc', role: 'Product Owner · Frontend Engineer', studentId: '24127294', leader: false },
+  { initials: 'TN', name: 'Lương Thiện Nhân', role: 'Data Engineer', studentId: '24127475', leader: false },
+  { initials: 'TK', name: 'Nguyễn Trung Kiên', role: 'Backend Engineer', studentId: '24127068', leader: false },
+  { initials: 'KD', name: 'Trương Khánh Duy', role: 'AI Engineer', studentId: '24127160', leader: false },
 ]
