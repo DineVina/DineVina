@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
+import {
+  API_URL,
+  SEED_PARTNER2_EMAIL,
+  apiRegisterCustomer,
+  signInCustomer,
+  signInPartner,
+} from './support/auth'
+
+const PARTNER_URL = 'http://127.0.0.1:5174'
+const WEB_URL = 'http://127.0.0.1:5173'
+const VENUE_ID = 'v-hcmc-002'
+const LOCAL_DATE = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  dateStyle: 'short',
+})
+
+async function createPendingBooking(request: APIRequestContext, scenario: string, daysAhead: number) {
+  const email = `pa5-ucp06-${scenario}-${randomUUID().slice(0, 8)}@example.test`
+  const customer = await apiRegisterCustomer(request, email)
+  const date = LOCAL_DATE.format(new Date(Date.now() + daysAhead * 86_400_000))
+  const response = await request.post(`${API_URL}/api/reservations`, {
+    headers: { Authorization: `Bearer ${customer.access_token}` },
+    data: {
+      venue_id: VENUE_ID,
+      reserved_date: date,
+      reserved_time: '19:00',
+      party_size: 2,
+      customer_name: 'Khách kiểm thử PA5',
+      customer_phone: '0900000000',
+    },
+  })
+  expect(response.status(), await response.text()).toBe(201)
+  const booking = await response.json()
+  expect(booking.status).toBe('Pending confirmation')
+  return { email, code: booking.reservation_code as string }
+}
+
+test.describe('UC-P06 Partner reservation decisions', () => {
+  for (const scenario of [
+    { action: 'confirm', button: 'Xác nhận', status: 'Đã xác nhận', daysAhead: 10 },
+    { action: 'decline', button: 'Từ chối', status: 'Đã từ chối', daysAhead: 11 },
+  ]) {
+    test(`partner can ${scenario.action} and the customer sees the recorded decision`, async ({ page, request }, testInfo) => {
+      const booking = await createPendingBooking(request, scenario.action, scenario.daysAhead)
+      const reason = 'Nhà hàng hết bàn đúng khung giờ khách yêu cầu.'
+
+      await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+      await signInPartner(page, SEED_PARTNER2_EMAIL)
+      const card = page.locator('article.staff-reservation-card', { hasText: booking.code })
+      await expect(card).toBeVisible()
+      await card.getByRole('button', { name: scenario.button, exact: true }).click()
+
+      if (scenario.action === 'decline') {
+        const submit = page.getByRole('button', { name: 'Xác nhận từ chối', exact: true })
+        const input = page.getByLabel('Lý do từ chối (bắt buộc)')
+        await input.fill('   ')
+        await submit.click()
+        await expect(page.getByRole('alert')).toContainText('Vui lòng nhập lý do trước khi xác nhận.')
+        await expect(card.getByRole('button', { name: 'Xác nhận', exact: true })).toBeVisible()
+        await input.fill(reason)
+        await submit.click()
+      }
+
+      await expect(card.locator('.staff-badge')).toHaveText(scenario.status)
+      const history = card.locator('.staff-history-box')
+      await expect(history).toBeVisible()
+      await expect(history).toContainText(scenario.status)
+      if (scenario.action === 'decline') await expect(history).toContainText(reason)
+      const evidence = testInfo.outputPath(`uc-p06-${scenario.action}.png`)
+      await card.screenshot({ path: evidence })
+      await testInfo.attach(`uc-p06-${scenario.action}`, { path: evidence, contentType: 'image/png' })
+
+      await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+      await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+      await signInCustomer(page, booking.email)
+      await page.getByRole('button', { name: 'Lịch của tôi' }).click()
+      const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
+      await expect(workspace.locator('li', { hasText: booking.code })).toContainText(scenario.status)
+    })
+  }
+})
