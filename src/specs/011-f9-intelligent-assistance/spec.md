@@ -1,7 +1,7 @@
 # F9 — Intelligent Assistance: Feature Specification
 
 **Status:** Ratified for implementation (#108). **Trace:** FR-9.1–9.5, UC-AI01–AI03. **Related:** #108 (replaces #90), #91, #92.
-**Decisions (2026-12-19):**
+**Decisions (2026-12-19; product language updated 2026-12-20):**
 1. Core PA5 slice is **UC-AI01 (Explainable Restaurant Recommendation Engine)**; RAG (`FR-9.4` / `UC-AI02`) and OCR (`FR-9.5` / `UC-AI03`) remain optional candidate slices outside this sprint unless explicitly selected later.
 2. Core eligibility and ranking are **deterministic** over verified PostgreSQL venue (`status = 'approved'`), F4 menu (`DishModel`, `deleted_at IS NULL`, `is_available = true`), and live F7 slot/capacity (`calculate_public_availability`) snapshots.
 3. Both structured preference inputs and a free-text Vietnamese description (`natural_query`) are supported; the product interface and demo data use Vietnamese. An optional external LLM formatting/intent provider (configured via `.env`) may polish explanations strictly from verified facts, with automatic **< 500 ms rule-based deterministic fallback** when unconfigured, failing, or exceeding timeout.
@@ -14,7 +14,7 @@ A guest or customer provides dining preferences — structured criteria (`party_
 ### Eligibility & Hard Constraints (never relaxed silently)
 1. **Approved-only (`NON-NEGOTIABLE`):** `VenueModel.status == "approved"`. Unapproved (`pending`, `returned`, `rejected`, `suspended`) venues never appear.
 2. **Capacity & F7 Live Slot Snapshot:** `VenueModel.max_capacity >= party_size`, venue is open on `reserved_date` weekday in F7 operating hours, and has at least one non-blocked `"available"` slot with `remaining_capacity >= party_size` (matching `reserved_time` when specified, or any open bookable slot on `reserved_date` when omitted).
-3. **User-marked mandatory amenities:** Every item in `mandatory_amenities` must match the venue's verified `amenities` (using normalized VN/EN canonical matching).
+3. **User-marked mandatory amenities:** Every item in `mandatory_amenities` must match the venue's verified `amenities` (using normalized canonical matching, including legacy Vietnamese/English data aliases for compatibility).
 
 ### Deterministic Scoring & Provenance
 Eligible candidates are scored on a `0..100` scale with documented weights and broken deterministically on tie by `(-score, -matched_count, -rating, -review_count, venue_id)`:
