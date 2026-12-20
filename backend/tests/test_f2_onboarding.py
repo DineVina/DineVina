@@ -426,3 +426,67 @@ def test_new_owner_scope_is_refreshed_without_reissuing_session() -> None:
         assert response.status_code == 200, response.text
     finally:
         _cleanup_venue(venue_id)
+
+
+def test_suspended_venue_blocks_approve_and_return_on_pending_revision() -> None:
+    suffix = uuid4().hex[:8]
+    partner = _bearer(f"partner-susp-{suffix}", "partner_staff")
+    admin = _bearer(f"admin-susp-{suffix}", "administrator")
+
+    create_res = client.post(
+        "/api/partner/venues",
+        json=_full_venue_payload(f"Quán Suspended Guard {suffix}"),
+        headers=partner,
+    )
+    assert create_res.status_code == 201, create_res.text
+    venue_id = create_res.json()["id"]
+
+    try:
+        submit_res = client.post(f"/api/partner/venues/{venue_id}/submit", headers=partner)
+        assert submit_res.status_code == 200, submit_res.text
+        pending_rev = submit_res.json()["latest_revision"]
+        assert pending_rev["status"] == "pending"
+
+        suspend_res = client.post(
+            f"/api/admin/venues/{venue_id}/suspend",
+            json={"reason": "Tạm ngưng do vi phạm chính sách."},
+            headers=admin,
+        )
+        assert suspend_res.status_code == 200, suspend_res.text
+        suspended = suspend_res.json()
+        assert suspended["published_status"] == "suspended"
+        assert suspended["lifecycle_status"] == "suspended"
+        assert suspended["is_public"] is False
+        assert suspended["latest_revision"]["status"] == "superseded"
+
+        approve_res = client.post(
+            f"/api/admin/venues/{venue_id}/approve",
+            json={
+                "revision_id": pending_rev["id"],
+                "expected_revision": pending_rev["revision_number"],
+            },
+            headers=admin,
+        )
+        assert approve_res.status_code == 409, approve_res.text
+        assert approve_res.json()["detail"]["code"] == "REVISION_CONFLICT"
+
+        return_res = client.post(
+            f"/api/admin/venues/{venue_id}/return",
+            json={
+                "reason": "Không được phép trả lại sau khi đã tạm ngưng.",
+                "revision_id": pending_rev["id"],
+                "expected_revision": pending_rev["revision_number"],
+            },
+            headers=admin,
+        )
+        assert return_res.status_code == 409, return_res.text
+        assert return_res.json()["detail"]["code"] == "REVISION_CONFLICT"
+
+        detail_res = client.get(f"/api/admin/venues/{venue_id}", headers=admin)
+        assert detail_res.status_code == 200, detail_res.text
+        detail = detail_res.json()
+        assert detail["published_status"] == "suspended"
+        assert detail["lifecycle_status"] == "suspended"
+        assert detail["is_public"] is False
+    finally:
+        _cleanup_venue(venue_id)

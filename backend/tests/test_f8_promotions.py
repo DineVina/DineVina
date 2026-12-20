@@ -509,3 +509,56 @@ def test_f8_rbac_and_portal_origin_isolation() -> None:
     )
     assert partner_to_admin.status_code == 403
     assert partner_to_admin.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
+
+
+def test_partner_cannot_withdraw_admin_suspended_promotion() -> None:
+    p_headers = _partner_headers("partner-f8-susp", ["v-hcmc-001"])
+    a_headers = _admin_headers("admin-f8-susp")
+    starts_at, ends_at = _window_iso(-1, 72)
+
+    create_res = client.post(
+        "/api/partner/venues/v-hcmc-001/promotions",
+        headers=p_headers,
+        json={
+            "title": "Ưu đãi bị tạm ngưng không được rút",
+            "discount_type": "percent",
+            "discount_value": 15,
+            "conditions": "Áp dụng cho đặt bàn trực tuyến.",
+            "starts_at": starts_at,
+            "ends_at": ends_at,
+        },
+    )
+    assert create_res.status_code == 201, create_res.text
+    promo_id = create_res.json()["id"]
+
+    submit_res = client.post(
+        f"/api/partner/venues/v-hcmc-001/promotions/{promo_id}/submit",
+        headers=p_headers,
+    )
+    assert submit_res.status_code == 200, submit_res.text
+
+    approve_res = client.post(
+        f"/api/admin/promotions/{promo_id}/approve",
+        headers=a_headers,
+    )
+    assert approve_res.status_code == 200, approve_res.text
+
+    suspend_res = client.post(
+        f"/api/admin/promotions/{promo_id}/suspend",
+        headers=a_headers,
+        json={"reason": "Quản trị viên tạm ngưng để kiểm tra."},
+    )
+    assert suspend_res.status_code == 200, suspend_res.text
+    assert suspend_res.json()["lifecycle_status"] == "suspended"
+
+    withdraw_res = client.post(
+        f"/api/partner/venues/v-hcmc-001/promotions/{promo_id}/withdraw",
+        headers=p_headers,
+        json={"reason": "Đối tác cố gắng tự rút."},
+    )
+    assert withdraw_res.status_code == 409, withdraw_res.text
+    assert withdraw_res.json()["detail"]["code"] == "INVALID_STATE_TRANSITION"
+
+    detail_res = client.get(f"/api/admin/promotions/{promo_id}", headers=a_headers)
+    assert detail_res.status_code == 200, detail_res.text
+    assert detail_res.json()["lifecycle_status"] == "suspended"
