@@ -13,6 +13,7 @@ import {
   searchAdminReservations,
 } from '@dinevina/shared'
 import type { RbacProbeResult, StaffReservation, StaffVenueOption } from '@dinevina/shared'
+import './adminSupport.css'
 
 type AdminReservationsProps = {
   adminName: string
@@ -155,18 +156,13 @@ export default function AdminReservations({
     }
   }
 
-  const pendingCount = items.filter((r) => r.status === 'Pending confirmation').length
-  const confirmedCount = items.filter((r) => r.status === 'Confirmed').length
-  const terminalCount = items.filter(
-    (r) => r.status !== 'Pending confirmation' && r.status !== 'Confirmed',
-  ).length
   const totalPages = Math.max(1, Math.ceil(total / 15))
 
   return (
-    <section className="staff-panel" aria-labelledby="admin-f5-heading">
+    <section className="staff-panel admin-support" aria-labelledby="admin-f5-heading">
       <div className="staff-header-row">
         <div>
-          <h3 id="admin-f5-heading">Tra cứu & lịch sử đặt bàn toàn hệ thống</h3>
+          <h3 id="admin-f5-heading">Tra cứu hỗ trợ</h3>
           <p className="staff-subtitle">
             Quản trị viên: <b>{adminName || 'Quản trị viên'}</b> · Chế độ tra cứu và kiểm tra lịch sử
           </p>
@@ -174,13 +170,6 @@ export default function AdminReservations({
         <button type="button" className="outline-button" onClick={refreshList} disabled={loading}>
           {loading ? 'Đang tải…' : 'Làm mới dữ liệu'}
         </button>
-      </div>
-
-      <div className="dashboard-stats">
-        <span><b>{total}</b>Tổng đơn tìm thấy</span>
-        <span><b>{pendingCount}</b>Đang chờ duyệt</span>
-        <span><b>{confirmedCount}</b>Đã xác nhận</span>
-        <span><b>{terminalCount}</b>Đã kết thúc / Hủy</span>
       </div>
 
       <AdminScopePanel
@@ -194,13 +183,17 @@ export default function AdminReservations({
         onRunProbe={runAdminRbacProbe}
       />
 
-      <form className="staff-filter-bar" onSubmit={handleSearchSubmit}>
+      <form className="staff-filter-bar admin-support-filters" onSubmit={handleSearchSubmit}>
+        <div className="admin-support-filter-heading">
+          <h4>Tìm đặt bàn</h4>
+          <span>Chỉ đọc · không thay đổi trạng thái</span>
+        </div>
         <label className="staff-search-grow">
           <span>Tìm theo mã đơn, mã khách hàng hoặc tên khách</span>
           <input
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Nhập mã đặt bàn, tên khách hàng hoặc SĐT..."
+            placeholder="Nhập mã đặt bàn, mã khách hàng hoặc tên khách..."
           />
         </label>
 
@@ -272,6 +265,10 @@ export default function AdminReservations({
 
       <div className="admin-audit-layout">
         <div className="admin-list-column">
+          <div className="admin-support-results-heading">
+            <h4>Kết quả ({total})</h4>
+            <span>15 mục/trang</span>
+          </div>
           {loading ? (
             <p className="staff-empty" role="status">
               Đang tải danh sách đặt bàn toàn hệ thống…
@@ -279,40 +276,32 @@ export default function AdminReservations({
           ) : items.length === 0 ? (
             <div className="staff-empty">Không tìm thấy đơn đặt bàn nào phù hợp.</div>
           ) : (
-            <div className="staff-card-list">
-              {items.map((item) => {
+            <div className="admin-support-table-wrap">
+              <table className="admin-support-table">
+                <thead><tr><th scope="col">Mã</th><th scope="col">Nhà hàng</th><th scope="col">Khách</th><th scope="col">Phục vụ</th><th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr></thead>
+                <tbody>{items.map((item) => {
                 const meta = getStatusMeta(item.status)
                 const active = selectedId === item.id
                 return (
-                  <article
-                    key={item.id}
-                    className={`staff-reservation-card clickable ${active ? 'selected' : ''}`}
-                  >
-                    <div className="staff-card-top">
-                      <div>
-                        <div className="staff-card-title-row">
-                          <h4>
-                            {item.reservation_code} · {item.venue_name || item.venue_id}
-                          </h4>
-                          <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
-                        </div>
-                        <p className="staff-meta-line">
-                          Khách: <b>{item.customer_name}</b> (<code>{item.customer_id}</code>) ·{' '}
-                          {formatBookingDate(item.reserved_date)} {item.reserved_time} ·{' '}
-                          {item.party_size} khách
-                        </p>
-                      </div>
-                      <button
+                  <tr key={item.id} className={active ? 'selected' : ''}>
+                    <th scope="row">{item.reservation_code}</th>
+                    <td>{item.venue_name || item.venue_id}</td>
+                    <td>{item.customer_name}</td>
+                    <td>{formatBookingDate(item.reserved_date)}<br />{item.reserved_time} · {item.party_size} khách</td>
+                    <td><span className={`staff-badge ${meta.tone}`}>{meta.label}</span></td>
+                    <td><button
                         type="button"
                         className="outline-button"
                         onClick={() => setSelectedId(item.id)}
+                        aria-label={`Xem nhật ký ${item.reservation_code}`}
+                        aria-pressed={active}
                       >
                         {active ? 'Đang xem' : 'Xem nhật ký'}
-                      </button>
-                    </div>
-                  </article>
+                      </button></td>
+                  </tr>
                 )
-              })}
+              })}</tbody>
+              </table>
             </div>
           )}
 
