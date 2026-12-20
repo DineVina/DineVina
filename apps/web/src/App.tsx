@@ -28,6 +28,7 @@ import {
   initialEventRequests, initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
 import { buildF3FallbackState } from './recommenderFallback'
+import { CUISINE_CATEGORIES, buildActiveFilterChips, filterDiscoveryVenues } from './venueFilters'
 
 const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
@@ -84,27 +85,26 @@ function App() {
   }, [query])
 
   useEffect(() => {
-    if (!notificationsOpen && !assistantOpen) return
+    if (!notificationsOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setNotificationsOpen(false)
-        setAssistantOpen(false)
-      }
+      if (event.key === 'Escape') setNotificationsOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [notificationsOpen, assistantOpen])
+  }, [notificationsOpen])
 
   useEffect(() => {
+    if (isAboutPage) {
+      setLoadingVenues(false)
+      return
+    }
     const controller = new AbortController()
     const params = new URLSearchParams()
 
     const effectiveQ = debouncedQuery.trim() || (category === 'Đặt tiệc' ? 'tiệc' : category === 'Gia đình' ? 'gia đình' : '')
     if (effectiveQ) params.set('q', effectiveQ)
     if (area !== 'Tất cả khu vực') params.set('district', area)
-
-    const cuisineCategories = ['Món Việt', 'Món Nhật', 'Nướng', 'Lẩu', 'Hải sản', 'Món chay']
-    if (cuisineCategories.includes(category)) params.set('cuisine', category)
+    if (CUISINE_CATEGORIES.includes(category)) params.set('cuisine', category)
 
     if (priceRange === 'Dưới 200K') params.set('max_budget', '200000')
     else if (priceRange === '200K – 400K') {
@@ -139,26 +139,17 @@ function App() {
       })
 
     return () => controller.abort()
-  }, [amenity, area, category, debouncedQuery, priceRange, privateRoom, sort, venueReloadTick])
+  }, [amenity, area, category, debouncedQuery, isAboutPage, priceRange, privateRoom, sort, venueReloadTick])
 
-  const filteredVenues = useMemo(() => venuesData.filter((venue) => {
-    const matchesPurpose = purpose === 'Phù hợp' || `${venue.description} ${venue.reason} ${venue.tags.join(' ')} ${venue.amenities.join(' ')}`.toLowerCase().includes(purpose.toLowerCase())
-    const promos = venue.activePromotions ?? []
-    const matchesOffer = offer === 'Ưu đãi'
-      || (offer === 'Có ưu đãi' && promos.length > 0)
-      || (offer === 'Ưu đãi từ 15%' && promos.some((p) => p.discount_type === 'percent' && p.discount_value >= 15))
-    const matchesPrivateRoom = privateRoom === 'Phòng riêng' || venue.amenities.some((a) => a.toLowerCase().includes('phòng riêng') || a.toLowerCase().includes('vip'))
-    const matchesMeal = meal === 'Bữa ăn hàng ngày' || meal === 'Bữa tối' || (meal === 'Bữa trưa' && !venue.hours.startsWith('17')) || (meal === 'Ăn khuya' && venue.hours.includes('23'))
-    const matchesBusinessType = businessType === 'Loại hình kinh doanh' || `${venue.tags.join(' ')} ${venue.amenities.join(' ')} ${venue.cuisine} ${venue.description}`.toLowerCase().includes(businessType.toLowerCase().replace('sân vườn', 'ngoài trời'))
-    const matchesService = serviceType === 'Kiểu phục vụ' || `${venue.description} ${venue.reason} ${venue.cuisine}`.toLowerCase().includes(serviceType.toLowerCase()) || serviceType === 'Phục vụ tại bàn'
-    return matchesPurpose && matchesOffer && matchesPrivateRoom && matchesMeal && matchesBusinessType && matchesService
-  }), [businessType, meal, offer, privateRoom, purpose, serviceType, venuesData])
+  const filterState = useMemo(
+    () => ({ area, category, priceRange, purpose, offer, privateRoom, meal, businessType, serviceType, amenity }),
+    [amenity, area, businessType, category, meal, offer, priceRange, privateRoom, purpose, serviceType],
+  )
+  const filteredVenues = useMemo(() => filterDiscoveryVenues(venuesData, filterState), [filterState, venuesData])
 
   useRevealOnScroll(filteredVenues)
 
-  const activeFilters = [
-    area !== 'Tất cả khu vực' ? area : '', category !== 'Tất cả' ? category : '', priceRange !== 'Giá trung bình' ? priceRange : '', purpose !== 'Phù hợp' ? purpose : '', offer !== 'Ưu đãi' ? offer : '', privateRoom !== 'Phòng riêng' ? privateRoom : '', meal !== 'Bữa ăn hàng ngày' ? meal : '', businessType !== 'Loại hình kinh doanh' ? businessType : '', serviceType !== 'Kiểu phục vụ' ? serviceType : '', amenity !== 'Tất cả tiện ích' ? amenity : '',
-  ].filter(Boolean)
+  const activeFilters = useMemo(() => buildActiveFilterChips(filterState), [filterState])
   const clearFilters = () => { setArea('Tất cả khu vực'); setCategory('Tất cả'); setAmenity('Tất cả tiện ích'); setPriceRange('Giá trung bình'); setPurpose('Phù hợp'); setOffer('Ưu đãi'); setPrivateRoom('Phòng riêng'); setMeal('Bữa ăn hàng ngày'); setBusinessType('Loại hình kinh doanh'); setServiceType('Kiểu phục vụ') }
 
   const unreadCount = notifications.filter((item) => !item.read).length
@@ -235,7 +226,31 @@ function App() {
           setCustomerId('')
           setAccountOpen(false)
           setWorkspaceOpen(false)
+          setNotificationsOpen(false)
+          setEventOpen(false)
           setSelectedVenue(null)
+        }}
+      />
+    </Suspense>
+  )
+  const panelNotifications = notificationsOpen && userName && (
+    <NotificationPanel
+      notifications={notifications}
+      onClose={() => setNotificationsOpen(false)}
+      onReadOne={(id) => setNotifications((items) => items.map((entry) => entry.id === id ? { ...entry, read: true } : entry))}
+      onReadAll={() => setNotifications((items) => items.map((item) => ({ ...item, read: true })))}
+    />
+  )
+  const modalWorkspace = workspaceOpen && (
+    <Suspense fallback={null}>
+      <WorkspaceModal
+        customerId={customerId}
+        initialReservationId={workspaceReservationId}
+        events={eventRequests}
+        onClose={() => setWorkspaceOpen(false)}
+        onEventAccept={(id) => {
+          setEventRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Đã chấp nhận', messages: [...item.messages, 'Bạn: Đã chấp nhận đề xuất.'] } : item))
+          addNotification('Đề xuất đã được chấp nhận', 'Điều khoản sự kiện đã được lưu trong lịch sử trao đổi.')
         }}
       />
     </Suspense>
@@ -244,10 +259,19 @@ function App() {
   if (isAboutPage) {
     return (
       <div className="app-shell about-page">
-        <SiteHeader isAbout onAccount={() => setAccountOpen(true)} userName={userName} unreadCount={unreadCount} />
+        <SiteHeader
+          isAbout
+          onAccount={() => setAccountOpen(true)}
+          onWorkspace={() => requireAccount(() => openWorkspace())}
+          onNotifications={() => setNotificationsOpen((value) => !value)}
+          userName={userName}
+          unreadCount={unreadCount}
+        />
         <main><AboutContent /></main>
         <SiteFooter />
+        {panelNotifications}
         {modalAccount}
+        {modalWorkspace}
       </div>
     )
   }
@@ -281,7 +305,7 @@ function App() {
         />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
-          <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${filteredVenues.length} kết quả`}</span></div>
+          <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${bookingVenues.length} kết quả`}</span></div>
           {bookingDiscovery && (
             <div className="booking-discovery-context">
               <p><b>{bookingDateLabel(bookingDiscovery.criteria.date)} · {bookingDiscovery.criteria.partySize} khách{bookingDiscovery.criteria.preferredTime && ' · ' + bookingDiscovery.criteria.preferredTime}</b> <span>Chọn một quán để kiểm tra giờ còn chỗ.</span></p>
@@ -312,14 +336,7 @@ function App() {
 
       <SiteFooter />
       <button type="button" className="ai-fab" onClick={() => setAssistantOpen((value) => !value)} aria-label="Mở trợ lý AI">✦</button>
-      {notificationsOpen && userName && (
-        <NotificationPanel
-          notifications={notifications}
-          onClose={() => setNotificationsOpen(false)}
-          onReadOne={(id) => setNotifications((items) => items.map((entry) => entry.id === id ? { ...entry, read: true } : entry))}
-          onReadAll={() => setNotifications((items) => items.map((item) => ({ ...item, read: true })))}
-        />
-      )}
+      {panelNotifications}
       {assistantOpen && (
         <Suspense fallback={null}>
           <RecommenderModal
@@ -343,20 +360,7 @@ function App() {
       {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
       {eventOpen && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} onClose={() => setEventOpen(false)} onSubmit={(request) => { setEventRequests((items) => [{ ...request, id: Date.now(), status: 'Đã gửi', messages: ['Bạn: Đã gửi yêu cầu sự kiện đến nhà hàng.'] }, ...items]); addNotification('Đã gửi yêu cầu tiệc', `${request.venueName} sẽ phản hồi bằng đề xuất.`) }} /></Suspense>}
       {modalAccount}
-      {workspaceOpen && (
-        <Suspense fallback={null}>
-          <WorkspaceModal
-            customerId={customerId}
-            initialReservationId={workspaceReservationId}
-            events={eventRequests}
-            onClose={() => setWorkspaceOpen(false)}
-            onEventAccept={(id) => {
-              setEventRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Đã chấp nhận', messages: [...item.messages, 'Bạn: Đã chấp nhận đề xuất.'] } : item))
-              addNotification('Đề xuất đã được chấp nhận', 'Điều khoản sự kiện đã được lưu trong lịch sử trao đổi.')
-            }}
-          />
-        </Suspense>
-      )}
+      {modalWorkspace}
     </div>
   )
 }

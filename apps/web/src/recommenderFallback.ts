@@ -31,10 +31,17 @@ const CUISINE_TO_F3_CATEGORY: Record<string, string> = {
   'Ẩm thực Chay': 'Món chay',
   'Hải sản': 'Hải sản',
   'Lẩu & Nướng': 'Lẩu',
+  'Ẩm thực Âu': 'Ẩm thực Âu',
+  'Dimsum & Hoa': 'Dimsum & Hoa',
+}
+
+const AMENITY_TO_F3: Record<string, string> = {
+  'Chỗ đậu ô tô': 'Bãi đỗ xe',
+  'Bàn ngoài trời': 'Sân vườn',
 }
 
 const SUPPORTED_AREAS = new Set([
-  'Quận 1', 'Quận 3', 'Quận 7', 'Bình Thạnh', 'Phú Nhuận', 'Thủ Đức',
+  'Quận 1', 'Quận 3', 'Quận 5', 'Quận 7', 'Bình Thạnh', 'Phú Nhuận', 'Tân Bình', 'Thủ Đức',
 ])
 
 export function buildF3FallbackState(filters: RecommendationF3Fallback) {
@@ -48,6 +55,7 @@ export function buildF3FallbackState(filters: RecommendationF3Fallback) {
     : 'Tất cả khu vực'
   const category = filters.cuisine ? (CUISINE_TO_F3_CATEGORY[filters.cuisine] ?? 'Tất cả') : 'Tất cả'
   const q = filters.q || (filters.district && !SUPPORTED_AREAS.has(filters.district) ? filters.district : '')
+  const mappedAmenity = filters.amenity ? (AMENITY_TO_F3[filters.amenity] ?? filters.amenity) : 'Tất cả tiện ích'
 
-  return { q, area, category, priceRange, amenity: filters.amenity || 'Tất cả tiện ích', partySize: filters.party_size || 2 }
+  return { q, area, category, priceRange, amenity: mappedAmenity, partySize: filters.party_size || 2 }
 }
