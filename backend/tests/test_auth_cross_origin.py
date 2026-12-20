@@ -10,6 +10,7 @@ client = TestClient(app)
 
 def test_cors_allows_configured_portal_origins_and_rejects_unknown_origin() -> None:
     for origin in (
+        "https://dinevina.duckdns.org",
         "https://dinevina-demo.duckdns.org",
         "https://dinevina-partner.duckdns.org",
         "https://dinevina-admin.duckdns.org",
@@ -116,7 +117,7 @@ def test_raw_demo_headers_always_rejected_and_demo_session_post_removed() -> Non
 
 def test_portal_origin_isolation_enforced() -> None:
     ensure_db_seeded()
-    customer_origin = "https://dinevina-demo.duckdns.org"
+    customer_origin = "https://dinevina.duckdns.org"
     partner_origin = "https://dinevina-partner.duckdns.org"
     admin_origin = "https://dinevina-admin.duckdns.org"
 
