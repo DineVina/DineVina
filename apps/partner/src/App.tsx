@@ -34,10 +34,11 @@ export default function App() {
   const [authError, setAuthError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
+  const [venueReloadTick, setVenueReloadTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    apiFetch('/api/venues?page_size=20', { signal: controller.signal })
+    apiFetch('/api/venues?page_size=50', { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {
@@ -57,14 +58,18 @@ export default function App() {
         }
       })
       .catch(() => {})
+    return () => controller.abort()
+  }, [venueReloadTick])
 
+  useEffect(() => {
+    const controller = new AbortController()
     getAuthSession(controller.signal)
       .then((active) => {
         if (!controller.signal.aborted && active && active.role === 'partner_staff') {
           setSession({
             userId: active.user_id,
             displayName: active.user_id,
-            venueIds: active.owned_venue_ids.length > 0 ? active.owned_venue_ids : ['v-hcmc-001', 'v-hcmc-002'],
+            venueIds: active.owned_venue_ids,
           })
         }
       })
@@ -115,6 +120,25 @@ export default function App() {
     setNotice('')
   }
 
+  async function handleActorScopeUpdate(nextActor: PartnerActor) {
+    const cleanId = nextActor.userId.trim()
+    if (!cleanId) return
+    try {
+      const updated = await createAuthSession({
+        user_id: cleanId,
+        role: 'partner_staff',
+        venue_ids: nextActor.venueIds,
+      })
+      setSession((prev) => ({
+        userId: updated.user_id,
+        displayName: prev?.displayName || updated.user_id,
+        venueIds: updated.owned_venue_ids,
+      }))
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Không cập nhật được phạm vi phân quyền.')
+    }
+  }
+
   const actor: PartnerActor | null = session
     ? { userId: session.userId, venueIds: session.venueIds }
     : null
@@ -149,7 +173,7 @@ export default function App() {
             <div>
               <span className="field-label">Nhà hàng được phân quyền</span>
               <div className="portal-venue-checks">
-                {venues.slice(0, 4).map((venue) => (
+                {venues.map((venue) => (
                   <label key={venue.id}>
                     <input
                       type="checkbox"
@@ -232,11 +256,13 @@ export default function App() {
                     staffName={session.displayName}
                     initialActor={actor}
                     venues={venues}
+                    onActorChange={(next) => void handleActorScopeUpdate(next)}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'onboarding' ? (
                   <PartnerOnboarding
                     actor={actor}
+                    onVenuesChanged={() => setVenueReloadTick((v) => v + 1)}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'menu' ? (

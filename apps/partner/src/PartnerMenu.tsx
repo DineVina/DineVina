@@ -30,16 +30,13 @@ export default function PartnerMenu({
   venues: StaffVenueOption[]
   onNotify?: (title: string, message: string) => void
 }) {
-  const managedVenueIds = useMemo(
-    () => (actor.venueIds.length > 0 ? actor.venueIds : ['v-hcmc-001', 'v-hcmc-002']),
-    [actor.venueIds],
-  )
+  const managedVenueIds = useMemo(() => actor.venueIds, [actor.venueIds])
   const venueLabelMap = useMemo(() => {
     const source = venues.length > 0 ? venues : FALLBACK_DEMO_VENUES
     return new Map(source.map((v) => [v.id, v.name]))
   }, [venues])
 
-  const [venueId, setVenueId] = useState(managedVenueIds[0])
+  const [venueId, setVenueId] = useState(managedVenueIds[0] ?? '')
   const [menu, setMenu] = useState<PartnerMenuResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -56,12 +53,19 @@ export default function PartnerMenu({
   }, [])
 
   useEffect(() => {
+    if (managedVenueIds.length === 0) {
+      setVenueId('')
+      setMenu(null)
+      setLoading(false)
+      return
+    }
     if (!managedVenueIds.includes(venueId)) {
       setVenueId(managedVenueIds[0])
     }
   }, [managedVenueIds, venueId])
 
   useEffect(() => {
+    if (!venueId) return
     const controller = new AbortController()
     setLoading(true)
     setError('')
@@ -69,6 +73,15 @@ export default function PartnerMenu({
       .then((data) => {
         if (controller.signal.aborted) return
         setMenu(data)
+        setEditingDish((current) => {
+          if (!current) return null
+          const fresh = data.dishes.find((d) => d.id === current.id)
+          if (!fresh) {
+            setFormOpen(false)
+            return null
+          }
+          return fresh
+        })
       })
       .catch((err) => {
         if (controller.signal.aborted) return
@@ -235,7 +248,7 @@ export default function PartnerMenu({
           <button type="button" className="outline-button" onClick={refresh} disabled={loading || saving}>
             Làm mới
           </button>
-          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving}>
+          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving || !venueId}>
             + Thêm món mới
           </button>
         </div>
@@ -299,7 +312,9 @@ export default function PartnerMenu({
         />
       )}
 
-      {loading ? (
+      {managedVenueIds.length === 0 ? (
+        <div className="empty-inline" role="status">Tài khoản chưa được phân quyền quản lý nhà hàng nào.</div>
+      ) : loading ? (
         <div className="empty-inline" role="status">Đang tải thực đơn nhà hàng…</div>
       ) : !menu || menu.menu_categories.length === 0 ? (
         <div className="empty-inline" role="status">Nhà hàng chưa có món ăn nào. Nhấn “+ Thêm món mới” để bắt đầu.</div>
