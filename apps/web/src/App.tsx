@@ -7,7 +7,6 @@ import {
   apiFetch,
   bookingDateLabel,
   clearAuthSession,
-  demoCustomerId,
   getPortalUrl,
   mapSummaryToVenue,
   todayInVietnam,
@@ -224,9 +223,9 @@ function App() {
       <AccountModal
         user={userName}
         onClose={() => setAccountOpen(false)}
-        onLogin={(name, email, resolvedId) => {
+        onLogin={(name, _email, resolvedId) => {
           setUserName(name)
-          setCustomerId(resolvedId || demoCustomerId(email))
+          setCustomerId(resolvedId)
           addNotification('Chào mừng đến DineVina', 'Hồ sơ thực khách đã sẵn sàng để đặt bàn.')
         }}
         onLogout={() => {

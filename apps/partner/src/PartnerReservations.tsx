@@ -181,9 +181,8 @@ export default function PartnerReservations({
       if (kind === 'customer-role') {
         setRbacProbe(
           await probeRbacAccess({
-            endpoint: '/api/partner/reservations',
-            role: 'customer',
-            userId: 'cust-probe-01',
+            endpoint: '/api/admin/reservations/support',
+            role: 'partner_staff',
           }),
         )
       } else {
@@ -192,8 +191,6 @@ export default function PartnerReservations({
           await probeRbacAccess({
             endpoint: `/api/partner/reservations?venue_id=${encodeURIComponent(unownedVenue)}`,
             role: 'partner_staff',
-            userId: staffId,
-            partnerVenues: ownedVenues,
           }),
         )
       }

@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import {
+  SEED_ADMIN_EMAIL,
+  SEED_CUSTOMER_EMAIL,
+  apiLogin,
+  signInPartner,
+} from './support/auth'
 
 const PARTNER_URL = 'http://127.0.0.1:5174'
 const API_URL = 'http://127.0.0.1:8000'
@@ -27,9 +33,7 @@ test.describe('F7 Availability & Partner Portal', () => {
   test('partner signs in on dedicated portal and navigates F5 queue & F7 dashboard', async ({ page }) => {
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
 
-    await expect(page.getByRole('heading', { name: 'Đăng nhập Cổng đối tác' })).toBeVisible()
-    await page.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page, 'partner-demo')
 
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Hàng chờ & xử lý đặt bàn' })).toBeVisible()
@@ -56,8 +60,7 @@ test.describe('F7 Availability & Partner Portal', () => {
     const tomorrowDate = formatIsoVn(1)
 
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page)
 
     await page.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
     await page.getByRole('tab', { name: 'Giờ & sức chứa' }).click()
@@ -108,8 +111,9 @@ test.describe('F7 Availability & Partner Portal', () => {
     expect(slot1800.status).toBe('Blocked')
     expect(slot1800.is_blocked).toBe(true)
 
+    const custAuth = await apiLogin(request, SEED_CUSTOMER_EMAIL, undefined, 'web')
     const blockedBookRes = await request.post(`${API_URL}/api/reservations`, {
-      headers: { 'X-User-Id': 'e2e-cust-f7', 'X-User-Role': 'customer' },
+      headers: { Authorization: `Bearer ${custAuth.access_token}` },
       data: {
         venue_id: 'v-hcmc-001',
         reserved_date: testDate,
@@ -161,8 +165,7 @@ test.describe('F7 Availability & Partner Portal', () => {
 
     // Sign in on tab 1 (sets shared HttpOnly session cookie in context)
     await page1.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    await page1.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
-    await page1.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page1)
     await page1.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
     await page1.getByRole('tab', { name: 'Giờ & sức chứa' }).click()
     await expect(page1.getByText(/Phiên bản #\d+/)).toBeVisible()
@@ -209,7 +212,8 @@ test.describe('F7 Availability & Partner Portal', () => {
     await page2.setViewportSize({ width: 1280, height: 800 })
 
     // 5. Admin read-only enforcement (GET 200, PUT/POST 403 FORBIDDEN_ROLE)
-    const adminHeaders = { 'X-User-Id': 'admin-case3', 'X-User-Role': 'administrator' }
+    const adminAuth = await apiLogin(request, SEED_ADMIN_EMAIL, undefined, 'admin')
+    const adminHeaders = { Authorization: `Bearer ${adminAuth.access_token}` }
     const adminGet = await request.get(
       `${API_URL}/api/partner/venues/v-hcmc-001/availability-settings`,
       { headers: adminHeaders },

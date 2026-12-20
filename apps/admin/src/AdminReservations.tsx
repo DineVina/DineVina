@@ -130,10 +130,8 @@ export default function AdminReservations({ adminName, initialAdminId, venues }:
       if (kind === 'partner-role') {
         setRbacProbe(
           await probeRbacAccess({
-            endpoint: '/api/admin/reservations/support',
-            role: 'partner_staff',
-            userId: 'partner-001',
-            partnerVenues: ['v-hcmc-001'],
+            endpoint: '/api/partner/reservations',
+            role: 'administrator',
           }),
         )
       } else {

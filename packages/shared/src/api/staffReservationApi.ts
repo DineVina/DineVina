@@ -143,23 +143,15 @@ export async function staffRequest<T>(path: string, options?: RequestInit): Prom
   }
 }
 
-export function partnerHeaders(actor: PartnerActor): Record<string, string> {
-  const headers: Record<string, string> = {
-    ...buildBearerHeader(),
-    'X-User-Id': actor.userId.trim() || 'partner-001',
-    'X-User-Role': 'partner_staff',
-  }
-  if (actor.venueIds.length > 0) {
-    headers['X-Partner-Venues'] = actor.venueIds.join(',')
-  }
-  return headers
-}
-
-export function adminHeaders(actor: AdminActor): Record<string, string> {
+export function partnerHeaders(_actor?: PartnerActor): Record<string, string> {
   return {
     ...buildBearerHeader(),
-    'X-User-Id': actor.userId.trim() || 'admin-001',
-    'X-User-Role': 'administrator',
+  }
+}
+
+export function adminHeaders(_actor?: AdminActor): Record<string, string> {
+  return {
+    ...buildBearerHeader(),
   }
 }
 
@@ -285,20 +277,13 @@ export async function probeRbacAccess(options: {
   userId?: string
   partnerVenues?: string[]
 }): Promise<RbacProbeResult> {
-  const headers: Record<string, string> = {}
-  if (options.role && options.userId) {
-    headers['X-User-Id'] = options.userId
-    headers['X-User-Role'] = options.role
-    if (options.partnerVenues && options.partnerVenues.length > 0) {
-      headers['X-Partner-Venues'] = options.partnerVenues.join(',')
-    }
-  }
+  const headers: Record<string, string> = options.role ? buildBearerHeader() : {}
 
   try {
     const response = await fetch(apiUrl(options.endpoint), {
       headers,
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: options.role ? 'include' : 'omit',
     })
     const body: { detail?: StaffApiErrorDetail } | null = await response.json().catch(() => null)
     const code = body?.detail?.code || (response.ok ? 'ALLOWED' : `HTTP_${response.status}`)

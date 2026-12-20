@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { SEED_PARTNER_EMAIL, apiLogin, apiRegisterCustomer, signInPartner } from './support/auth'
 
 // Explicit opt-in: sends a real email and targets only the dedicated localhost database.
 test.skip(process.env.SMTP_LIVE_E2E !== '1', 'Requires explicit local SMTP live-test opt-in')
@@ -19,8 +20,9 @@ test('partner cancellation reaches Gmail SMTP for the selected customer', async 
     time = slots.find((slot) => slot.status.toLowerCase() === 'available' && !slot.is_blocked)?.time ?? ''
   }
   expect(time).not.toBe('')
+  const custAuth = await apiRegisterCustomer(request, `smtp-e2e-${randomUUID().slice(0, 8)}@example.test`)
   const created = await request.post(`${api}/api/reservations`, {
-    headers: { 'X-User-Id': `smtp-e2e-${randomUUID()}`, 'X-User-Role': 'customer' },
+    headers: { Authorization: `Bearer ${custAuth.access_token}` },
     data: {
       venue_id: 'v-hcmc-001', reserved_date: date, reserved_time: time, party_size: 2,
       customer_name: 'Khách kiểm thử SMTP', customer_phone: '0900000000', customer_email: recipient,
@@ -29,14 +31,14 @@ test('partner cancellation reaches Gmail SMTP for the selected customer', async 
   expect(created.status()).toBe(201)
   const booking = await created.json() as { id: string; reservation_code: string }
   expect(booking.id).toMatch(/^[a-zA-Z0-9-]+$/)
+  const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
   const confirmed = await request.post(`${api}/api/partner/reservations/${booking.id}/confirm`, {
-    headers: { 'X-User-Id': 'smtp-test-partner', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': 'v-hcmc-001' },
+    headers: { Authorization: `Bearer ${partnerAuth.access_token}` },
   })
   expect(confirmed.status()).toBe(200)
 
   await page.goto('http://127.0.0.1:5174/')
-  await page.getByLabel('Tên hiển thị').fill('Chủ quán kiểm thử')
-  await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+  await signInPartner(page, SEED_PARTNER_EMAIL)
   const card = page.locator('article.staff-reservation-card', { hasText: booking.reservation_code })
   await card.getByRole('button', { name: 'Hủy vận hành' }).click()
   await page.getByLabel('Lời nhắn gửi khách và lý do hủy (bắt buộc)')

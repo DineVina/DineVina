@@ -1,10 +1,10 @@
 from uuid import uuid4
 
 import pytest
-from app.auth import issue_session_token
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
 from app.models import VenueModel
+from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -16,8 +16,7 @@ def _seed_db() -> None:
 
 
 def _bearer(user_id: str, role: str, venues: list[str] | None = None) -> dict[str, str]:
-    token, _ = issue_session_token(user_id, role, venues or [])
-    return {"Authorization": f"Bearer {token}"}
+    return bearer_headers(user_id, role, venues or [])
 
 
 def _full_venue_payload(name: str, **overrides) -> dict:

@@ -1,10 +1,12 @@
 import json
+import os
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from .auth_service import hash_password
 from .models import (
     DishModel,
     EventInquiryModel,
@@ -13,6 +15,8 @@ from .models import (
     PromotionRevisionModel,
     ReservationModel,
     ReservationStatusHistoryModel,
+    UserModel,
+    UserVenueMembershipModel,
     VenueAvailabilitySettingsModel,
     VenueBlockedSlotModel,
     VenueModel,
@@ -615,3 +619,120 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
 
     db.commit()
     return {"backfilled_revisions": created_revs}
+
+
+def seed_f1_accounts(db: Session) -> dict[str, int]:
+    """Idempotently seed accounts for the 3 roles and partner venue memberships.
+
+    In production (`DINEVINA_ENV=production` / `ENVIRONMENT=production`), accounts
+    are only created when their explicit `SEED_*_PASSWORD` environment variable
+    is configured so no default password is ever seeded in production.
+    """
+    env = (os.getenv("DINEVINA_ENV") or os.getenv("ENVIRONMENT") or "").strip().lower()
+    is_prod = env in {"prod", "production"}
+    dev_fallback = None if is_prod else "Demo12345"
+
+    accounts = [
+        {
+            "id": "cust-demo-01",
+            "email": "minhanh@dinevina.vn",
+            "phone": "0901234567",
+            "full_name": "Minh Anh",
+            "role": "customer",
+            "password": os.getenv("SEED_CUSTOMER_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": [],
+            "preferences": {
+                "cuisines": ["Món Việt", "Hải sản"],
+                "area": "Quận 1",
+                "budget": "150K – 300K",
+                "groupSize": "2 người",
+            },
+        },
+        {
+            "id": "seed-partner-001",
+            "email": "partner@dinevina.vn",
+            "phone": "0902345678",
+            "full_name": "Quản lý Nhà hàng Demo",
+            "role": "partner_staff",
+            "password": os.getenv("SEED_PARTNER_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": ["v-hcmc-001", "v-hcmc-002"],
+            "preferences": {},
+        },
+        {
+            "id": "seed-partner-002",
+            "email": "partner2@dinevina.vn",
+            "phone": "0903456789",
+            "full_name": "Quản lý Nhà hàng 02",
+            "role": "partner_staff",
+            "password": os.getenv("SEED_PARTNER2_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": ["v-hcmc-002"],
+            "preferences": {},
+        },
+        {
+            "id": "seed-admin-001",
+            "email": "admin@dinevina.vn",
+            "phone": "0904567890",
+            "full_name": "Quản trị viên DineVina",
+            "role": "administrator",
+            "password": os.getenv("SEED_ADMIN_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": [],
+            "preferences": {},
+        },
+    ]
+
+    now = datetime.now(UTC)
+    created_users = 0
+    created_memberships = 0
+
+    for spec in accounts:
+        user = db.query(UserModel).filter(UserModel.email == spec["email"]).first()
+        if user is None:
+            if not spec["password"]:
+                continue
+            user = UserModel(
+                id=spec["id"],
+                email=spec["email"],
+                phone=spec["phone"],
+                full_name=spec["full_name"],
+                password_hash=hash_password(spec["password"]),
+                role=spec["role"],
+                status="active",
+                preferences=dict(spec["preferences"]),
+                failed_login_attempts=0,
+                locked_until=None,
+                token_version=1,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(user)
+            db.flush()
+            created_users += 1
+
+        for venue_id in spec["venue_ids"]:
+            if db.get(VenueModel, venue_id) is None:
+                continue
+            exists = (
+                db.query(UserVenueMembershipModel)
+                .filter(
+                    UserVenueMembershipModel.user_id == user.id,
+                    UserVenueMembershipModel.venue_id == venue_id,
+                )
+                .first()
+            )
+            if exists is None:
+                db.add(
+                    UserVenueMembershipModel(
+                        id=f"uvm-{user.id}-{venue_id}"[:64],
+                        user_id=user.id,
+                        venue_id=venue_id,
+                        role="owner",
+                        created_at=now,
+                    )
+                )
+                created_memberships += 1
+
+    db.commit()
+    return {
+        "created_users": created_users,
+        "created_memberships": created_memberships,
+    }

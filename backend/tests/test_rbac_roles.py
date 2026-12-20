@@ -1,6 +1,6 @@
 import pytest
-from app.auth import issue_session_token
 from app.main import app, ensure_db_seeded
+from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -12,8 +12,7 @@ def _seed_db() -> None:
 
 
 def _bearer(user_id: str, role: str, venues: list[str] | None = None) -> dict[str, str]:
-    token, _ = issue_session_token(user_id, role, venues or [])
-    return {"Authorization": f"Bearer {token}"}
+    return bearer_headers(user_id, role, venues or [])
 
 
 @pytest.mark.parametrize(
@@ -48,13 +47,13 @@ def test_unauthenticated_requests_rejected_with_401(
     assert res.json()["detail"]["code"] == "AUTH_REQUIRED"
 
 
-def test_invalid_role_header_rejected_with_403() -> None:
+def test_invalid_role_header_rejected_with_401() -> None:
     res = client.get(
         "/api/reservations",
         headers={"X-User-Id": "user-1", "X-User-Role": "super_hacker"},
     )
-    assert res.status_code == 403
-    assert res.json()["detail"]["code"] == "INVALID_ROLE"
+    assert res.status_code == 401
+    assert res.json()["detail"]["code"] == "AUTH_REQUIRED"
 
 
 def test_customer_rbac_matrix_and_ownership() -> None:
@@ -209,9 +208,7 @@ def test_administrator_rbac_matrix() -> None:
         assert res.json()["detail"]["code"] == "FORBIDDEN_ROLE"
 
 
-def test_bearer_role_mismatch_with_portal_origin_rejected_and_demo_login_toggle(
-    monkeypatch,
-) -> None:
+def test_bearer_role_mismatch_with_portal_origin_rejected_and_demo_post_removed() -> None:
     partner_token = _bearer("partner-001", "partner_staff", ["v-hcmc-001"])
     res = client.get(
         "/api/auth/session",
@@ -223,10 +220,8 @@ def test_bearer_role_mismatch_with_portal_origin_rejected_and_demo_login_toggle(
     assert res.status_code == 403
     assert res.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
 
-    monkeypatch.setenv("AUTH_ALLOW_DEMO_LOGIN", "false")
     disabled = client.post(
         "/api/auth/session",
         json={"user_id": "cust-1", "role": "customer"},
     )
-    assert disabled.status_code == 403
-    assert disabled.json()["detail"]["code"] == "DEMO_LOGIN_DISABLED"
+    assert disabled.status_code == 405
