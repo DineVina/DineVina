@@ -24,7 +24,7 @@ test.describe('Admin Portal', () => {
 
     // Verify Admin RBAC probes
     await page.getByText('Kiểm tra phân quyền nâng cao').click()
-    await page.getByRole('button', { name: 'Thử bằng quyền Đối tác (403)' }).click()
+    await page.getByRole('button', { name: 'Thử gọi Partner API (403)' }).click()
     await expect(page.locator('.staff-probe-result')).toContainText('HTTP 403')
 
     await page.getByRole('button', { name: 'Thử không có Header xác thực (401)' }).click()

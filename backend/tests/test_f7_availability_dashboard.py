@@ -6,21 +6,16 @@ from app import availability_service
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
 from app.models import ReservationModel, ReservationStatusHistoryModel
+from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
 VENUE_ID = "v-hcmc-001"
 TEST_RESERVATION_PREFIX = "f7-test-"
-PARTNER_HEADERS = {
-    "X-User-Id": "partner-f7-test",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": VENUE_ID,
-}
-ADMIN_HEADERS = {
-    "X-User-Id": "admin-f7-test",
-    "X-User-Role": "administrator",
-}
-CUSTOMER_HEADERS = {"X-User-Id": "customer-f7-test", "X-User-Role": "customer"}
+ensure_db_seeded()
+PARTNER_HEADERS = bearer_headers("partner-f7-test", "partner_staff", [VENUE_ID])
+ADMIN_HEADERS = bearer_headers("admin-f7-test", "administrator")
+CUSTOMER_HEADERS = bearer_headers("customer-f7-test", "customer")
 
 
 def _cleanup_f7_test_rows() -> None:
@@ -134,11 +129,7 @@ def test_partner_endpoints_reject_customer_role_and_foreign_venue() -> None:
         headers=CUSTOMER_HEADERS,
     )
     assert response.status_code == 403
-    foreign = {
-        "X-User-Id": "other-partner",
-        "X-User-Role": "partner_staff",
-        "X-Partner-Venues": "v-hcmc-002",
-    }
+    foreign = bearer_headers("other-partner", "partner_staff", ["v-hcmc-002"])
     response = client.get(
         f"/api/partner/venues/{VENUE_ID}/availability-settings", headers=foreign
     )
