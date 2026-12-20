@@ -10,7 +10,7 @@ export type PartnerSession = { userId: string; displayName: string; venueIds: st
 
 export type PartnerAuthFailure =
   | { ok: false; reason: 'invalid_credentials' }
-  | { ok: false; reason: 'wrong_portal'; email: string }
+  | { ok: false; reason: 'wrong_portal'; email: string; role?: string }
   | { ok: false; reason: 'email_taken' }
   | { ok: false; reason: 'unavailable' }
 
@@ -37,7 +37,7 @@ export async function signInPartner(
   } catch (error) {
     if (error instanceof AuthApiError) {
       if (error.code === 'WRONG_PORTAL') {
-        return { ok: false, reason: 'wrong_portal', email: error.email || identifier.trim() }
+        return { ok: false, reason: 'wrong_portal', email: error.email || identifier.trim(), role: error.role }
       }
       if (error.code === 'INVALID_CREDENTIALS' || error.code === 'ACCOUNT_LOCKED') {
         return { ok: false, reason: 'invalid_credentials' }

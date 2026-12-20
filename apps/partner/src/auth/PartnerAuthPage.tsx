@@ -34,7 +34,7 @@ const field = (form: FormData, key: string) => String(form.get(key) ?? '')
 
 function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: PartnerSession) => void; onRegister: () => void; onForgot: () => void }) {
   const [errors, setErrors] = useState<FieldErrors<'identifier' | 'password'>>({})
-  const [customerEmail, setCustomerEmail] = useState('')
+  const [wrongPortal, setWrongPortal] = useState<{ email: string; role?: string } | null>(null)
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -43,14 +43,14 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
     const form = new FormData(event.currentTarget)
     const next = { identifier: validateEmailOrPhone(field(form, 'identifier')), password: validatePasswordPresent(field(form, 'password')) }
     setErrors(next)
-    setCustomerEmail('')
+    setWrongPortal(null)
     setFailure('')
     if (hasErrors(next) || busy) return
     setBusy(true)
     const result = await signInPartner(field(form, 'identifier'), field(form, 'password'), form.get('remember') === 'on')
     setBusy(false)
     if (result.ok) return onSignedIn(result.session)
-    if (result.reason === 'wrong_portal') return setCustomerEmail(result.email)
+    if (result.reason === 'wrong_portal') return setWrongPortal({ email: result.email, role: result.role })
     if (result.reason === 'invalid_credentials') return setErrors({ password: 'Email/số điện thoại hoặc mật khẩu chưa đúng.' })
     setFailure('Không thể kết nối hệ thống đăng nhập, vui lòng thử lại sau ít phút.')
   }
@@ -61,9 +61,19 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
         <h2>Đăng nhập cổng đối tác</h2>
         <p className="auth-muted">Hệ thống chỉ mở chức năng và dữ liệu thuộc vai trò của bạn.</p>
       </div>
-      {customerEmail && (
+      {wrongPortal?.role === 'customer' && (
         <AuthBanner tone="info" title="Đây là tài khoản khách hàng" action={<a href={`${getPortalUrl('web')}/login/user`}>Đến /login/user</a>}>
-          {customerEmail} có vai trò khách hàng nên không vào được cổng đối tác. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
+          {wrongPortal.email} có vai trò khách hàng nên không vào được cổng đối tác. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
+        </AuthBanner>
+      )}
+      {wrongPortal?.role === 'administrator' && (
+        <AuthBanner tone="info" title="Đây là tài khoản quản trị" action={<a href={`${getPortalUrl('admin')}/login/admin`}>Đến cổng quản trị</a>}>
+          {wrongPortal.email} có vai trò quản trị nên không vào được cổng đối tác. Bạn có thể đăng nhập ở cổng quản trị.
+        </AuthBanner>
+      )}
+      {wrongPortal && wrongPortal.role !== 'customer' && wrongPortal.role !== 'administrator' && (
+        <AuthBanner tone="info" title="Tài khoản không thuộc cổng đối tác">
+          Tài khoản này không có quyền đăng nhập vào cổng đối tác. Vui lòng sử dụng cổng phù hợp với tài khoản của bạn.
         </AuthBanner>
       )}
       {failure && <AuthBanner tone="error" title="Không thể đăng nhập">{failure}</AuthBanner>}
