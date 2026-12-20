@@ -405,7 +405,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .about-vision-card { min-height: 350px; }
   .team-grid { grid-template-columns: repeat(3, 1fr); }
   .event-inner { align-items: flex-start; flex-direction: column; gap: 30px; }
-  .workspace-button { display: none; }
   .partner-tools { grid-template-columns: 1fr; }
   .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
   .pasgo-filter-bar { grid-template-columns: repeat(3, 1fr); }
@@ -501,7 +500,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .f7-list > article { align-items: start; }
 .f7-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 10px; }
 .f7-pagination button, .f7-block-list button { border: 1px solid var(--line); border-radius: 8px; background: white; padding: 7px 10px; cursor: pointer; }
-.f7-two-column { grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr); align-items: start; }
+.f7-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .f7-panel { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 14px; background: #fffdf9; }
 .f7-capacity { display: grid; gap: 6px; font-weight: 800; font-size: .82rem; }
 .f7-capacity small { color: var(--muted); font-weight: 600; }
@@ -516,7 +515,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .f7-block-list p { margin: 4px 0 0; color: var(--muted); font-size: .8rem; }
 .f7-error { margin: 14px 30px 0; padding: 11px 13px; border-radius: 9px; background: #fff0ed; color: #9f2f21; font-size: .8rem; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .f7-empty { padding: 40px 30px; color: var(--muted); font-weight: 700; }
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .f7-heading { padding: 20px 56px 14px 20px; }
   .f7-toolbar, .f7-body { padding-left: 20px; padding-right: 20px; }
   .f7-toolbar, .f7-two-column { grid-template-columns: 1fr; display: grid; }
