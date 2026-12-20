@@ -23,6 +23,7 @@ type PartnerReservationsProps = {
   staffName: string
   initialActor?: PartnerActor
   venues: StaffVenueOption[]
+  onActorChange?: (next: PartnerActor) => void
   onNotify?: (title: string, message: string) => void
 }
 
@@ -30,6 +31,7 @@ export default function PartnerReservations({
   staffName,
   initialActor,
   venues,
+  onActorChange,
   onNotify,
 }: PartnerReservationsProps) {
   const venueOptions = useMemo(() => (venues.length > 0 ? venues : FALLBACK_DEMO_VENUES), [venues])
@@ -37,8 +39,15 @@ export default function PartnerReservations({
 
   const [staffId, setStaffId] = useState(initialActor?.userId || 'partner-001')
   const [ownedVenues, setOwnedVenues] = useState<string[]>(
-    initialActor?.venueIds?.length ? initialActor.venueIds : ['v-hcmc-001', 'v-hcmc-002'],
+    initialActor?.venueIds ?? ['v-hcmc-001', 'v-hcmc-002'],
   )
+
+  useEffect(() => {
+    if (initialActor) {
+      setStaffId(initialActor.userId)
+      setOwnedVenues(initialActor.venueIds)
+    }
+  }, [initialActor])
   const [venueFilter, setVenueFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
@@ -101,10 +110,21 @@ export default function PartnerReservations({
   }, [actor, venueFilter, statusFilter, dateFilter, page, reloadTick])
 
   function toggleOwnedVenue(venueId: string) {
+    const next = ownedVenues.includes(venueId)
+      ? ownedVenues.filter((id) => id !== venueId)
+      : [...ownedVenues, venueId]
     setPage(1)
-    setOwnedVenues((current) =>
-      current.includes(venueId) ? current.filter((id) => id !== venueId) : [...current, venueId],
-    )
+    setActionTarget(null)
+    setOwnedVenues(next)
+    onActorChange?.({ userId: staffId.trim() || 'partner-demo', venueIds: next })
+  }
+
+  function commitStaffId() {
+    const cleanId = staffId.trim()
+    if (!cleanId) return
+    setPage(1)
+    setActionTarget(null)
+    onActorChange?.({ userId: cleanId, venueIds: ownedVenues })
   }
 
   function applyUpdatedReservation(updated: StaffReservation, successText: string) {
@@ -235,6 +255,7 @@ export default function PartnerReservations({
           setStaffId(value)
           setPage(1)
         }}
+        onStaffIdCommit={commitStaffId}
         venueOptions={venueOptions}
         ownedVenues={ownedVenues}
         onToggleVenue={toggleOwnedVenue}
@@ -246,7 +267,7 @@ export default function PartnerReservations({
       <div className="staff-filter-bar">
         <label>
           <span>Lọc theo nhà hàng</span>
-          <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setPage(1) }}>
+          <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setPage(1); setActionTarget(null) }}>
             <option value="">Tất cả nhà hàng được quyền</option>
             {venueOptions.map((venue) => (
               <option key={venue.id} value={venue.id}>
@@ -259,7 +280,7 @@ export default function PartnerReservations({
 
         <label>
           <span>Trạng thái</span>
-          <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1) }}>
+          <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); setActionTarget(null) }}>
             <option value="">Tất cả trạng thái</option>
             {ALL_RESERVATION_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -271,14 +292,14 @@ export default function PartnerReservations({
 
         <label>
           <span>Ngày đặt bàn</span>
-          <input type="date" value={dateFilter} onChange={(event) => { setDateFilter(event.target.value); setPage(1) }} />
+          <input type="date" value={dateFilter} onChange={(event) => { setDateFilter(event.target.value); setPage(1); setActionTarget(null) }} />
         </label>
 
         {(venueFilter || statusFilter || dateFilter) && (
           <button
             type="button"
             className="outline-button"
-            onClick={() => { setVenueFilter(''); setStatusFilter(''); setDateFilter(''); setPage(1) }}
+            onClick={() => { setVenueFilter(''); setStatusFilter(''); setDateFilter(''); setPage(1); setActionTarget(null) }}
           >
             Xóa bộ lọc
           </button>

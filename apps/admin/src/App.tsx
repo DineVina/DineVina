@@ -86,6 +86,20 @@ export default function App() {
     setSession(null)
   }
 
+  async function handleAdminIdUpdate(nextAdminId: string) {
+    const cleanId = nextAdminId.trim()
+    if (!cleanId) return
+    try {
+      const updated = await createAuthSession({ user_id: cleanId, role: 'administrator' })
+      setSession((prev) => ({
+        userId: updated.user_id,
+        displayName: prev?.displayName || updated.user_id,
+      }))
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Không cập nhật được mã quản trị viên.')
+    }
+  }
+
   return (
     <div className="portal-shell">
       <PortalHeader
@@ -164,6 +178,7 @@ export default function App() {
                     adminName={session.displayName}
                     initialAdminId={session.userId}
                     venues={venues}
+                    onAdminIdApply={(nextId) => void handleAdminIdUpdate(nextId)}
                   />
                 ) : tab === 'venues' ? (
                   <AdminVenues
