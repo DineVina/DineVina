@@ -231,6 +231,14 @@ class BlockedSlotCreateIn(BaseModel):
     end_time: str = Field(pattern=r"^\d{2}:\d{2}$")
     reason: str = Field(min_length=1, max_length=500)
 
+    @field_validator("reason")
+    @classmethod
+    def _strip_reason(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Reason is required and cannot be blank.")
+        return cleaned
+
 
 class BlockedSlotOut(BaseModel):
     id: str

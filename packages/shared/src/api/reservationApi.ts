@@ -212,6 +212,12 @@ export function reservationError(error: unknown, fallback: string) {
       return 'Khung giờ không còn hợp lệ. Hãy kiểm tra lại các giờ còn chỗ.'
     case 'SLOT_FULL':
       return 'Khung giờ vừa chọn đã hết chỗ cho nhóm của bạn.'
+    case 'SLOT_BLOCKED':
+      return 'Khung giờ vừa chọn đang tạm khóa nhận bàn. Hãy chọn khung giờ khác.'
+    case 'VENUE_CLOSED':
+      return 'Nhà hàng đóng cửa vào ngày bạn đã chọn.'
+    case 'INSUFFICIENT_CAPACITY':
+      return 'Sức chứa khung giờ không đủ cho yêu cầu này.'
     case 'CANCELLATION_CUTOFF_PASSED':
       return 'Đã qua hạn hủy trực tuyến. Bạn có thể liên hệ trực tiếp với nhà hàng.'
     case 'INVALID_STATE_TRANSITION':

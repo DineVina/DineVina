@@ -15,6 +15,10 @@ export type BlockedSlot = {
   end_time: string
   reason: string
   status: string
+  created_by?: string
+  created_at?: string | null
+  cancelled_by?: string | null
+  cancelled_at?: string | null
   affected_pending_reservation_ids?: string[]
 }
 
@@ -24,6 +28,8 @@ export type AvailabilitySettings = {
   max_capacity: number
   default_slot_capacity: number
   revision: number
+  updated_by?: string
+  updated_at?: string | null
   operating_hours: OperatingHour[]
   blocked_slots: BlockedSlot[]
 }
@@ -104,7 +110,7 @@ export function savePartnerAvailabilitySettings(
 export function getPartnerDashboard(
   actor: PartnerActor,
   venueId: string,
-  params: { page: number; pageSize?: number; status?: string; query?: string },
+  params: { page: number; pageSize?: number; status?: string; date?: string; query?: string },
   signal?: AbortSignal,
 ): Promise<PartnerDashboard> {
   const qs = new URLSearchParams({
@@ -112,6 +118,7 @@ export function getPartnerDashboard(
     page_size: String(params.pageSize ?? 8),
   })
   if (params.status) qs.set('status', params.status)
+  if (params.date) qs.set('date', params.date)
   if (params.query) qs.set('query', params.query)
   return staffRequest<PartnerDashboard>(
     `/api/partner/venues/${encodeURIComponent(venueId)}/dashboard?${qs.toString()}`,
