@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ReservationDialog, todayInVietnam } from '@dinevina/shared'
-import type { EventRequest, Venue } from '@dinevina/shared'
+import { apiFetch, eventRequest, mapSummaryToVenue, ReservationDialog, todayInVietnam } from '@dinevina/shared'
+import type { ApiVenueSummary, Venue } from '@dinevina/shared'
 
 export default function EventBookingModal({
   venuesList,
@@ -10,16 +10,39 @@ export default function EventBookingModal({
 }: {
   venuesList: Venue[]
   onClose: () => void
-  onSubmit: (event: Omit<EventRequest, 'id' | 'status' | 'messages'>) => void
+  onSubmit: () => void
 }) {
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [allVenues, setAllVenues] = useState(venuesList)
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      const venues: Venue[] = []
+      let page = 1
+      let total = 0
+      do {
+        const response = await apiFetch(`/api/venues?exclude_demo=true&page_size=50&page=${page}`, { signal: controller.signal })
+        if (!response.ok) throw new Error('Không tải được danh sách nhà hàng.')
+        const data = await response.json() as { items: ApiVenueSummary[]; total: number }
+        venues.push(...data.items.map(mapSummaryToVenue))
+        total = data.total
+        if (data.items.length === 0) break
+        page += 1
+      } while (venues.length < total)
+      if (!controller.signal.aborted) setAllVenues(venues)
+    }
+    void load().catch(() => { if (!controller.signal.aborted) setError('Không tải được danh sách nhà hàng.') })
+    return () => controller.abort()
+  }, [])
   const today = todayInVietnam()
-  const eventVenues = venuesList.filter(
+  const eventVenues = allVenues.filter(
     (v) => v.amenities.some((a) => a.includes('Phòng riêng') || a.includes('máy chiếu')) || (v.maxCapacity || 0) >= 80,
   )
-  const options = eventVenues.length > 0 ? eventVenues : venuesList
+  const options = eventVenues.length > 0 ? eventVenues : allVenues
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (options.length === 0) return
     const form = new FormData(event.currentTarget)
@@ -28,15 +51,22 @@ export default function EventBookingModal({
     const combinedNeeds = contactMethod
       ? rawNeeds ? `${rawNeeds} (Liên hệ: ${contactMethod})` : `Liên hệ ưu tiên: ${contactMethod}`
       : rawNeeds
-    onSubmit({
-      venueName: String(form.get('venueName') || options[0].name),
-      occasion: String(form.get('occasion')),
-      date: String(form.get('date')),
-      guests: String(form.get('guests')),
-      budget: String(form.get('budget')),
-      needs: combinedNeeds,
-    })
-    setSubmitted(true)
+    const budget = String(form.get('budget'))
+    const budgets: Record<string, [number, number]> = { '5–10 triệu': [5000000, 10000000], '10–20 triệu': [10000000, 20000000], '20–40 triệu': [20000000, 40000000], 'Trên 40 triệu': [40000000, 1000000000] }
+    const [min, max] = budgets[budget]
+    setSaving(true)
+    setError('')
+    try {
+      await eventRequest('/event-inquiries', {
+        venue_id: String(form.get('venueId')), customer_name: String(form.get('customerName')),
+        customer_phone: String(form.get('customerPhone')), occasion: String(form.get('occasion')),
+        preferred_date: String(form.get('date')), preferred_time: String(form.get('time')), party_size: Number(form.get('guests')),
+        budget_min_vnd: min, budget_max_vnd: max, special_needs: combinedNeeds,
+      })
+      onSubmit()
+      setSubmitted(true)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không gửi được yêu cầu.') }
+    finally { setSaving(false) }
   }
 
   return (
@@ -60,10 +90,12 @@ export default function EventBookingModal({
             <div className="form-grid">
               <label>
                 Nhà hàng
-                <select name="venueName">
-                  {options.map((venue) => <option key={venue.id}>{venue.name}</option>)}
+                <select name="venueId">
+                  {options.map((venue) => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
                 </select>
               </label>
+              <label>Họ tên<input name="customerName" required maxLength={120} /></label>
+              <label>Số điện thoại<input name="customerPhone" required maxLength={32} /></label>
               <label>
                 Dịp tổ chức
                 <select name="occasion">
@@ -81,6 +113,7 @@ export default function EventBookingModal({
                 Số khách
                 <input name="guests" type="number" min="6" defaultValue="20" required />
               </label>
+              <label>Giờ tổ chức<input name="time" type="time" step="1800" required defaultValue="19:00" /></label>
               <label>
                 Ngân sách
                 <select name="budget">
@@ -102,7 +135,8 @@ export default function EventBookingModal({
               Yêu cầu đặc biệt
               <textarea name="needs" placeholder="Không gian riêng, trang trí, máy chiếu, thực đơn chay..." />
             </label>
-            <button className="primary-button full" type="submit" disabled={options.length === 0}>
+            {error && <p role="alert">{error}</p>}
+            <button className="primary-button full" type="submit" disabled={saving || options.length === 0}>
               Gửi yêu cầu đặt tiệc
             </button>
           </form>

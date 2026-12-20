@@ -6,10 +6,12 @@ import {
   apiFetch,
   clearAuthSession,
   createAuthSession,
+  fetchPartnerVenues,
   getAuthSession,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 
+const PartnerEvents = lazy(() => import('./PartnerEvents'))
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
 const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
 const PartnerMenu = lazy(() => import('./PartnerMenu'))
@@ -25,7 +27,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
+  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions' | 'events'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [staffIdInput, setStaffIdInput] = useState('partner-demo')
@@ -60,6 +62,32 @@ export default function App() {
       .catch(() => {})
     return () => controller.abort()
   }, [venueReloadTick])
+
+  useEffect(() => {
+    if (!session || venueReloadTick === 0) return
+    const controller = new AbortController()
+    getAuthSession(controller.signal).then((active) => {
+      if (!controller.signal.aborted && active?.role === 'partner_staff') {
+        setSession((previous) => previous ? { ...previous, venueIds: active.owned_venue_ids } : previous)
+      }
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [venueReloadTick])
+
+  useEffect(() => {
+    if (!session) return
+    const controller = new AbortController()
+    fetchPartnerVenues({ userId: session.userId, venueIds: session.venueIds }, undefined, controller.signal)
+      .then(({ items }) => {
+        if (controller.signal.aborted) return
+        setVenues((previous) => {
+          const merged = new Map(previous.map((venue) => [venue.id, venue]))
+          for (const item of items) merged.set(item.id, { id: item.id, name: item.latest_revision.name })
+          return [...merged.values()]
+        })
+      }).catch(() => {})
+    return () => controller.abort()
+  }, [session?.userId, session?.venueIds, venueReloadTick])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,10 +130,11 @@ export default function App() {
         role: 'partner_staff',
         venue_ids: selectedVenues,
       })
+      const active = await getAuthSession()
       setSession({
         userId: created.user_id,
         displayName: nameInput.trim() || created.user_id,
-        venueIds: created.owned_venue_ids.length > 0 ? created.owned_venue_ids : selectedVenues,
+        venueIds: active?.role === 'partner_staff' ? active.owned_venue_ids : created.owned_venue_ids,
       })
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập cổng đối tác.')
@@ -208,6 +237,7 @@ export default function App() {
                 >
                   Xử lý đặt bàn
                 </button>
+                <button type="button" role="tab" aria-selected={tab === 'events'} className={tab === 'events' ? 'active' : ''} onClick={() => setTab('events')}>Yêu cầu tiệc</button>
                 <button
                   type="button"
                   role="tab"
@@ -259,6 +289,8 @@ export default function App() {
                     onActorChange={(next) => void handleActorScopeUpdate(next)}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
+                ) : tab === 'events' ? (
+                  <PartnerEvents />
                 ) : tab === 'onboarding' ? (
                   <PartnerOnboarding
                     actor={actor}

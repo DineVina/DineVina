@@ -7,13 +7,14 @@ import {
   apiFetch,
   bookingDateLabel,
   clearAuthSession,
+  getAuthSession,
   demoCustomerId,
   getPortalUrl,
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, EventRequest, NotificationItem, PublicPromotion,
+  ApiVenueSummary, NotificationItem, PublicPromotion,
   RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
@@ -25,10 +26,10 @@ import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
 import {
-  initialEventRequests, initialNotifications, promoToVenue, useRevealOnScroll,
+  initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
 import { buildF3FallbackState } from './recommenderFallback'
-import { CUISINE_CATEGORIES, buildActiveFilterChips, filterDiscoveryVenues } from './venueFilters'
+import { CUISINE_CATEGORIES, buildActiveFilterChips } from './venueFilters'
 
 const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
@@ -43,7 +44,7 @@ function App() {
   const [area, setArea] = useState('Tất cả khu vực')
   const [category, setCategory] = useState('Tất cả')
   const [amenity, setAmenity] = useState('Tất cả tiện ích')
-  const [sort, setSort] = useState('Phù hợp nhất')
+  const [sort, setSort] = useState('Đánh giá cao')
   const [priceRange, setPriceRange] = useState('Giá trung bình')
   const [purpose, setPurpose] = useState('Phù hợp')
   const [offer, setOffer] = useState('Ưu đãi')
@@ -54,6 +55,8 @@ function App() {
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
 
   const [venuesData, setVenuesData] = useState<Venue[]>([])
+  const [page, setPage] = useState(1)
+  const [totalVenues, setTotalVenues] = useState(0)
   const [apiConnected, setApiConnected] = useState(false)
   const [loadingVenues, setLoadingVenues] = useState(true)
   const [venueReloadTick, setVenueReloadTick] = useState(0)
@@ -75,9 +78,24 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userName, setUserName] = useState('')
   const [customerId, setCustomerId] = useState('')
-  const [eventRequests, setEventRequests] = useState<EventRequest[]>(initialEventRequests)
+  const [restoringSession, setRestoringSession] = useState(true)
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getAuthSession(controller.signal).then((session) => {
+      if (!controller.signal.aborted && session?.role === 'customer') {
+        setCustomerId(session.user_id)
+        let savedName: string | null = null
+        try { savedName = window.sessionStorage.getItem(`dinevina:display-name:${session.user_id}`) } catch { /* Storage is optional. */ }
+        setUserName(savedName || session.user_id)
+      }
+    }).catch(() => {}).finally(() => {
+      if (!controller.signal.aborted) setRestoringSession(false)
+    })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 200)
@@ -113,10 +131,15 @@ function App() {
     } else if (priceRange === 'Trên 400K') params.set('min_budget', '400000')
 
     if (amenity !== 'Tất cả tiện ích') params.set('amenity', amenity)
-    else if (privateRoom === 'Có phòng riêng') params.set('amenity', 'Phòng riêng')
+    if (privateRoom === 'Có phòng riêng') params.set('private_room', 'true')
 
     params.set('sort', sort === 'Giá thấp trước' ? 'price_asc' : 'rating')
-    params.set('page_size', '50')
+    if (offer !== 'Ưu đãi') params.set('offer', offer === 'Có ưu đãi' ? 'any' : 'percent_15')
+    if (bookingDiscovery?.criteria.partySize) params.set('party_size', String(bookingDiscovery.criteria.partySize))
+    if (bookingDiscovery?.excludeVenueId) params.set('exclude_venue_id', bookingDiscovery.excludeVenueId)
+    params.set('exclude_demo', 'true')
+    params.set('page', String(page))
+    params.set('page_size', '20')
 
     setLoadingVenues(true)
     apiFetch(`/api/venues?${params.toString()}`, { signal: controller.signal })
@@ -126,7 +149,8 @@ function App() {
       })
       .then((data) => {
         if (controller.signal.aborted) return
-        setVenuesData(data.items.filter((item) => item.sample_label !== 'F5 branch selection demo').map(mapSummaryToVenue))
+        setVenuesData(data.items.map(mapSummaryToVenue))
+        setTotalVenues(data.total)
         setApiConnected(true)
       })
       .catch(() => {
@@ -139,13 +163,15 @@ function App() {
       })
 
     return () => controller.abort()
-  }, [amenity, area, category, debouncedQuery, isAboutPage, priceRange, privateRoom, sort, venueReloadTick])
+  }, [amenity, area, bookingDiscovery?.criteria.partySize, bookingDiscovery?.excludeVenueId, category, debouncedQuery, isAboutPage, offer, page, priceRange, privateRoom, sort, venueReloadTick])
+
+  useEffect(() => { setPage(1) }, [amenity, area, bookingDiscovery?.criteria.partySize, category, debouncedQuery, offer, priceRange, privateRoom, sort])
 
   const filterState = useMemo(
     () => ({ area, category, priceRange, purpose, offer, privateRoom, meal, businessType, serviceType, amenity }),
     [amenity, area, businessType, category, meal, offer, priceRange, privateRoom, purpose, serviceType],
   )
-  const filteredVenues = useMemo(() => filterDiscoveryVenues(venuesData, filterState), [filterState, venuesData])
+  const filteredVenues = venuesData
 
   useRevealOnScroll(filteredVenues)
 
@@ -218,6 +244,7 @@ function App() {
         onLogin={(name, email, resolvedId) => {
           setUserName(name)
           setCustomerId(resolvedId || demoCustomerId(email))
+          try { window.sessionStorage.setItem(`dinevina:display-name:${resolvedId}`, name) } catch { /* Storage is optional. */ }
           addNotification('Chào mừng đến DineVina', 'Hồ sơ thực khách đã sẵn sàng để đặt bàn.')
         }}
         onLogout={() => {
@@ -246,15 +273,13 @@ function App() {
       <WorkspaceModal
         customerId={customerId}
         initialReservationId={workspaceReservationId}
-        events={eventRequests}
         onClose={() => setWorkspaceOpen(false)}
-        onEventAccept={(id) => {
-          setEventRequests((items) => items.map((item) => item.id === id ? { ...item, status: 'Đã chấp nhận', messages: [...item.messages, 'Bạn: Đã chấp nhận đề xuất.'] } : item))
-          addNotification('Đề xuất đã được chấp nhận', 'Điều khoản sự kiện đã được lưu trong lịch sử trao đổi.')
-        }}
+
       />
     </Suspense>
   )
+
+  if (restoringSession) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>
 
   if (isAboutPage) {
     return (
@@ -283,7 +308,7 @@ function App() {
       <main>
         <HeroSection
           query={query} area={area} heroTime={heroTime} loadingVenues={loadingVenues}
-          apiConnected={apiConnected} resultCount={filteredVenues.length}
+          apiConnected={apiConnected} resultCount={totalVenues}
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
         />
 
@@ -305,7 +330,7 @@ function App() {
         />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
-          <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${bookingVenues.length} kết quả`}</span></div>
+          <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${totalVenues} kết quả`}</span></div>
           {bookingDiscovery && (
             <div className="booking-discovery-context">
               <p><b>{bookingDateLabel(bookingDiscovery.criteria.date)} · {bookingDiscovery.criteria.partySize} khách{bookingDiscovery.criteria.preferredTime && ' · ' + bookingDiscovery.criteria.preferredTime}</b> <span>Chọn một quán để kiểm tra giờ còn chỗ.</span></p>
@@ -328,6 +353,7 @@ function App() {
               )}
             </div>
           )}
+          {totalVenues > 20 && <nav aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span> Trang {page} / {Math.ceil(totalVenues / 20)} </span><button type="button" disabled={page * 20 >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
         </section>
 
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />
@@ -358,7 +384,7 @@ function App() {
         </Suspense>
       )}
       {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
-      {eventOpen && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} onClose={() => setEventOpen(false)} onSubmit={(request) => { setEventRequests((items) => [{ ...request, id: Date.now(), status: 'Đã gửi', messages: ['Bạn: Đã gửi yêu cầu sự kiện đến nhà hàng.'] }, ...items]); addNotification('Đã gửi yêu cầu tiệc', `${request.venueName} sẽ phản hồi bằng đề xuất.`) }} /></Suspense>}
+      {eventOpen && <Suspense fallback={null}><EventBookingModal venuesList={venuesData} onClose={() => setEventOpen(false)} onSubmit={() => addNotification('Đã gửi yêu cầu tiệc', 'Theo dõi phản hồi trong Lịch của tôi.')} /></Suspense>}
       {modalAccount}
       {modalWorkspace}
     </div>

@@ -13,3 +13,5 @@ export * from './api/promotionApi'
 export * from './api/venueOnboardingApi'
 export { default as ReservationDialog } from './components/ReservationDialog'
 export { Logo, PortalHeader, SiteFooter, SiteHeader } from './components/SiteChrome'
+
+export * from './api/eventInquiryApi'

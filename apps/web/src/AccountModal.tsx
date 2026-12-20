@@ -118,12 +118,9 @@ export default function AccountModal({
     try {
       await createAuthSession({ user_id: nextId, role: 'customer' })
     } catch (err) {
-      if (!(err instanceof TypeError)) {
-        setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập tài khoản.')
-        setSubmitting(false)
-        return
-      }
-      // Offline/network fallback when UI runs without reachable API
+      setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập tài khoản.')
+      setSubmitting(false)
+      return
     }
     setSubmitting(false)
     onLogin(name, email, nextId)
