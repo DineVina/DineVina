@@ -193,10 +193,20 @@ class AppliedFiltersOut(BaseModel):
     sort: str = "rating"
 
 
+class FilterOptionItemOut(BaseModel):
+    value: str
+    label_vi: str
+    label_en: str
+    aliases: list[str] = Field(default_factory=list)
+
+
 class FilterOptionsOut(BaseModel):
     districts: list[str]
     cuisines: list[str]
     amenities: list[str]
+    district_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    cuisine_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    amenity_options: list[FilterOptionItemOut] = Field(default_factory=list)
     min_budget_vnd: int
     max_budget_vnd: int
     max_capacity: int
@@ -628,6 +638,9 @@ class RecommendationOptionsOut(BaseModel):
     cuisines: list[str]
     amenities: list[str]
     occasions: list[str]
+    district_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    cuisine_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    amenity_options: list[FilterOptionItemOut] = Field(default_factory=list)
     min_budget_vnd: int
     max_budget_vnd: int
     max_capacity: int

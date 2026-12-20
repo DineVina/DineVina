@@ -23,9 +23,16 @@ from .availability_service import (
     expire_due_reservations,
     get_or_create_settings,
 )
+from .filter_taxonomy import (
+    build_amenity_options,
+    build_cuisine_options,
+    build_district_options,
+    district_canonical_term,
+)
 from .models import ReservationModel, VenueAvailabilitySettingsModel, VenueModel
 from .promotions_service import get_active_public_promotions_by_venue
 from .schemas import (
+    FilterOptionItemOut,
     PublicPromotionOut,
     RecommendationAvailabilitySnapshotOut,
     RecommendationF3FallbackOut,
@@ -172,8 +179,11 @@ def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
     low = value.strip().casefold()
     if low in ("", "all", "tat-ca", "tất cả khu vực", "tất cả"):
         return None, None
+    exact = district_canonical_term(value)
+    if exact is not None:
+        return exact.key, exact.label_vi
     for needle, mapped in DISTRICT_CANONICAL.items():
-        if needle in low:
+        if re.search(rf"(?<![\wÀ-ỹ]){re.escape(needle)}(?![\wÀ-ỹ])", low):
             return mapped
     return low, value.strip()
 
@@ -807,30 +817,36 @@ def get_recommendation_options(db: Session) -> RecommendationOptionsOut:
             cuisines=[],
             amenities=[],
             occasions=["Gia đình", "Sinh nhật", "Hẹn hò", "Tiếp khách", "Đặt tiệc"],
+            district_options=[],
+            cuisine_options=[],
+            amenity_options=[],
             min_budget_vnd=0,
             max_budget_vnd=0,
             max_capacity=0,
             total_approved_venues=0,
         )
-    districts: dict[str, str] = {}
-    cuisines: dict[str, str] = {}
-    amenities: dict[str, str] = {}
-    for v in approved:
-        dk, dl = _canonical_district(v.district)
-        if dk and dl:
-            districts.setdefault(dk, dl)
-        ck, cl = _canonical_cuisines(v.cuisine)
-        for key in ck:
-            if cl:
-                cuisines.setdefault(key, cl)
-        for am in v.amenities or []:
-            ak, al = _canonical_amenity(str(am))
-            amenities.setdefault(ak, al)
+    district_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_district_options([v.district for v in approved if v.district])
+    ]
+    cuisine_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_cuisine_options([v.cuisine for v in approved if v.cuisine])
+    ]
+    amenity_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_amenity_options(
+            [str(am) for v in approved for am in (v.amenities or []) if am]
+        )
+    ]
     return RecommendationOptionsOut(
-        districts=sorted(districts.values()),
-        cuisines=sorted(cuisines.values()),
-        amenities=sorted(amenities.values()),
+        districts=[opt.label_vi for opt in district_options],
+        cuisines=[opt.label_vi for opt in cuisine_options],
+        amenities=[opt.label_vi for opt in amenity_options],
         occasions=["Gia đình", "Sinh nhật", "Hẹn hò", "Tiếp khách", "Đặt tiệc"],
+        district_options=district_options,
+        cuisine_options=cuisine_options,
+        amenity_options=amenity_options,
         min_budget_vnd=min(v.min_budget_vnd for v in approved),
         max_budget_vnd=max(v.max_budget_vnd for v in approved),
         max_capacity=max(v.max_capacity for v in approved),
