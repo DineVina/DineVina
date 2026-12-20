@@ -708,6 +708,8 @@ def get_partner_dashboard(
     query: str | None = None,
     page: int = 1,
     page_size: int = 20,
+    event_page: int = 1,
+    event_page_size: int | None = None,
 ) -> PartnerDashboardOut:
     venue = get_venue_or_404(db, venue_id)
     ensure_partner_access(actor, venue_id)
@@ -780,7 +782,13 @@ def get_partner_dashboard(
         ]
     inquiry_rows.sort(key=lambda row: (_ensure_aware(row.updated_at), row.id), reverse=True)
     event_total = len(inquiry_rows)
-    event_page_rows = inquiry_rows[start : start + page_size]
+    resolved_event_page_size = (
+        event_page_size if event_page_size is not None else page_size
+    )
+    event_start = (event_page - 1) * resolved_event_page_size
+    event_page_rows = inquiry_rows[
+        event_start : event_start + resolved_event_page_size
+    ]
 
     week_end = today_date + timedelta(days=7)
     blocked_next_7 = sum(
@@ -843,8 +851,8 @@ def get_partner_dashboard(
         ),
         event_queue=DashboardEventQueue(
             total=event_total,
-            page=page,
-            page_size=page_size,
+            page=event_page,
+            page_size=resolved_event_page_size,
             items=[
                 DashboardEventOut(
                     id=row.id,
