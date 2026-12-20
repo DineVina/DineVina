@@ -86,7 +86,7 @@ export default function CustomerLoginPage() {
               <h2>{HEADINGS[view][0]}</h2>
               <p className="auth-muted">{HEADINGS[view][1]}</p>
             </div>
-            {view === 'register' && <RegisterForm onSuccess={goHome} />}
+            {view === 'register' && <RegisterForm />}
             {view === 'forgot' && <ForgotForm onBack={back} onSent={(email) => { setSentTo(email); setView('sent') }} />}
             {view === 'sent' && <ResetSent email={sentTo} onBack={back} />}
             {view === 'register' && <p className="auth-switch">Đã có tài khoản?<button type="button" onClick={back}>Đăng nhập</button></p>}

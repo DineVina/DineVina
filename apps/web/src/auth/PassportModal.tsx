@@ -38,7 +38,7 @@ export default function PassportModal({
         </div>
       )}
       {view === 'login' && <LoginForm onSuccess={onSignedIn} onForgot={() => setView('forgot')} />}
-      {view === 'register' && <RegisterForm onSuccess={onSignedIn} />}
+      {view === 'register' && <RegisterForm />}
       {view === 'forgot' && (
         <ForgotForm
           onBack={() => setView('login')}

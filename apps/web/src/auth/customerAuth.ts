@@ -66,23 +66,13 @@ export async function registerCustomer(input: {
   email: string
   phone: string
   password: string
-}): Promise<AuthResult> {
+}): Promise<{ ok: true } | AuthFailure> {
   try {
-    const session = await registerCustomerAccount({
-      name: input.name.trim(),
-      email: input.email.trim(),
-      phone: normalizePhone(input.phone),
-      password: input.password,
+    await registerCustomerAccount({
+      name: input.name.trim(), email: input.email.trim(),
+      phone: normalizePhone(input.phone), password: input.password,
     })
-    return {
-      ok: true,
-      account: {
-        name: session.full_name || input.name.trim(),
-        email: session.email || input.email.trim(),
-        phone: session.phone ?? normalizePhone(input.phone),
-        customerId: session.user_id,
-      },
-    }
+    return { ok: true }
   } catch (error) {
     return mapFailure(error)
   }
