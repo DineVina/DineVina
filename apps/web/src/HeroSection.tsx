@@ -1,4 +1,7 @@
 import type { FormEvent } from 'react'
+import '@fontsource/lora/latin-500.css'
+import '@fontsource/lora/vietnamese-500.css'
+import './home-hero.css'
 
 export default function HeroSection({
   query,
@@ -24,41 +27,30 @@ export default function HeroSection({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }) {
   return (
-    <section className="hero">
-      <div className="hero-glow" />
-      <div className="hero-float hero-float-left">
-        <span>✦</span>
-        <b>AI gợi ý đúng gu</b>
-        <small>Theo dịp & ngân sách</small>
-      </div>
-      <div className="hero-float hero-float-right">
-        <span>✓</span>
-        <b>Đặt bàn 19:00</b>
-        <small>Xác nhận trong vài phút</small>
-      </div>
+    <section className="hero" aria-labelledby="home-title">
       <div className="hero-copy">
         <span className="hero-label">Dine local. Feel Vietnam.</span>
-        <h1>
-          Một chỗ ngồi đẹp.<br />
-          <em>Một bữa ăn đáng nhớ.</em>
+        <h1 id="home-title">
+          <span>Một chỗ ngồi đẹp.</span>
+          <span className="hero-title-accent">Một bữa ăn đáng nhớ.</span>
         </h1>
         <p>Khám phá nhà hàng đúng gu, chọn không gian phù hợp và đặt bàn trong vài phút.</p>
       </div>
       <form className="search-panel" onSubmit={onSubmit}>
         <label className="search-field wide">
-          <span>⌕</span>
-          <div>
+          <span className="search-field-icon" aria-hidden="true">⌕</span>
+          <span className="search-field-control">
             <small>Bạn muốn ăn gì?</small>
             <input
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               placeholder="Tên nhà hàng, món ăn (VD: Phở bò Wagyu, Dimsum)..."
             />
-          </div>
+          </span>
         </label>
         <label className="search-field">
-          <span>⌖</span>
-          <div>
+          <span className="search-field-icon" aria-hidden="true">⌖</span>
+          <span className="search-field-control">
             <small>Khu vực</small>
             <select value={area} onChange={(event) => onAreaChange(event.target.value)}>
               <option>Tất cả khu vực</option>
@@ -71,11 +63,11 @@ export default function HeroSection({
               <option>Tân Bình</option>
               <option>Thủ Đức</option>
             </select>
-          </div>
+          </span>
         </label>
         <label className="search-field">
-          <span>◷</span>
-          <div>
+          <span className="search-field-icon" aria-hidden="true">◷</span>
+          <span className="search-field-control">
             <small>Giờ mong muốn</small>
             <input
               type="time"
@@ -83,23 +75,19 @@ export default function HeroSection({
               value={heroTime}
               onChange={(event) => onHeroTimeChange(event.target.value)}
             />
-          </div>
+          </span>
         </label>
         <button className="primary-button search-submit" type="submit">
           Tìm bàn
         </button>
       </form>
-      <div className="trust-row">
-        <span>
-          <b>
-            {loadingVenues
-              ? 'Đang tải danh sách nhà hàng…'
-              : apiConnected
-                ? `${resultCount} nhà hàng đã duyệt`
-                : 'Chưa kết nối được dữ liệu nhà hàng'}
-          </b>
-        </span>
-      </div>
+      <p className="hero-availability" role="status">
+        {loadingVenues
+          ? 'Đang tải danh sách nhà hàng…'
+          : apiConnected
+            ? `${resultCount} nhà hàng đã duyệt`
+            : 'Chưa kết nối được dữ liệu nhà hàng'}
+      </p>
     </section>
   )
 }
