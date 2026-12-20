@@ -61,7 +61,7 @@ export function PartnerCtaSection({ partnerUrl }: { partnerUrl: string }) {
   return (
     <section id="for-partners" className="partner-section content-width" data-reveal>
       <div>
-        <p className="eyebrow">DineVina for Business</p>
+        <p className="eyebrow">DineVina dành cho đối tác</p>
         <h2>Biến bàn trống thành cơ hội mới.</h2>
         <p>Đăng không gian, quản lý thực đơn và tiếp nhận yêu cầu đặt bàn từ đúng nhóm khách hàng.</p>
       </div>

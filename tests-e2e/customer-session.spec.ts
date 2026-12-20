@@ -19,5 +19,5 @@ test('login network failure does not create a fake customer session', async ({ p
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await signInCustomer(page, SEED_CUSTOMER_EMAIL)
   await expect(page.getByRole('button', { name: 'Lịch của tôi' })).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: /DineVina Passport/ })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /Tài khoản DineVina/ })).toBeVisible()
 })

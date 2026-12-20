@@ -43,7 +43,7 @@ export default function AdminSignInPage({ onSignedIn }: { onSignedIn: (session: 
 
   return (
     <AuthSplitLayout
-      overline="DineVina Admin Console"
+      overline="Trang quản trị DineVina"
       title="Kiểm duyệt minh bạch."
       emphasis="Vận hành an tâm."
       description="Không gian nội bộ để duyệt đối tác, kiểm duyệt nội dung và xử lý báo cáo. Mọi thao tác đều được ghi nhật ký."
@@ -51,10 +51,10 @@ export default function AdminSignInPage({ onSignedIn }: { onSignedIn: (session: 
       footer={{ kind: 'url', text: 'dinevina.vn/login/admin' }}
     >
       <form className="auth-card is-elevated" onSubmit={submit} noValidate>
-        <p className="auth-pill">Admin Console</p>
+        <p className="auth-pill">Trang quản trị</p>
         <div className="auth-card-head">
           <h2>Đăng nhập quản trị</h2>
-          <p className="auth-muted">Chỉ tài khoản có vai trò administrator mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
+          <p className="auth-muted">Chỉ tài khoản có vai trò quản trị viên mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
         </div>
         {failure === 'rejected' && (
           <AuthBanner tone="error" title="Không thể đăng nhập">

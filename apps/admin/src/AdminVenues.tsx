@@ -152,7 +152,7 @@ export default function AdminVenues({
     <section className="staff-panel" aria-labelledby="admin-f2-heading">
       <div className="staff-header-row">
         <div>
-          <h3 id="admin-f2-heading">Duyệt hồ sơ nhà hàng (Onboarding F2)</h3>
+          <h3 id="admin-f2-heading">Duyệt hồ sơ nhà hàng (F2)</h3>
           <p className="staff-subtitle">
             Quản trị viên: <b>{adminName}</b> · Xem chi tiết hồ sơ đối tác gửi, duyệt công khai lên F3 hoặc trả sửa kèm lý do bắt buộc.
           </p>

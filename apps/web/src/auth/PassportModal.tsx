@@ -26,9 +26,9 @@ export default function PassportModal({
   const showTabs = view === 'login' || view === 'register'
 
   return (
-    <ReservationDialog label={`DineVina Passport · ${TITLES[view]}`} className="passport-modal" onClose={onClose}>
+    <ReservationDialog label={`Tài khoản DineVina · ${TITLES[view]}`} className="passport-modal" onClose={onClose}>
       <header className="passport-head">
-        <p className="auth-overline">DineVina Passport</p>
+        <p className="auth-overline">Tài khoản DineVina</p>
         <h2>{TITLES[view]}</h2>
       </header>
       {showTabs && (

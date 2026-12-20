@@ -127,7 +127,7 @@ export default function App() {
     <div className="portal-shell">
       <PortalHeader
         portal="partner"
-        badge="Partner Portal"
+        badge="Cổng đối tác"
         userLabel={session ? `${session.displayName} (${session.userId})` : undefined}
         onSignOut={session ? () => void handleSignOut() : undefined}
       />
@@ -141,7 +141,7 @@ export default function App() {
           <StatusScreen
             code="404 · Không tìm thấy trang"
             icon="none"
-            title="Trang này không tồn tại trong Partner Portal"
+            title="Trang này không tồn tại trong Cổng đối tác"
             path={`dinevina.vn${window.location.pathname}`}
             actions={<a className="auth-submit" href="/">Về Tổng quan</a>}
           >
@@ -151,7 +151,7 @@ export default function App() {
           <>
             <section className="portal-hero" aria-label="Điều hướng vận hành đối tác">
               <div>
-                <p className="eyebrow">DineVina Partner · Quản lý vận hành</p>
+                <p className="eyebrow">DineVina · Quản lý vận hành</p>
                 <h1>Điều phối vận hành nhà hàng</h1>
                 <p>Xử lý hàng chờ đặt bàn (F5), quản lý thực đơn nhà hàng (F4), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
               </div>

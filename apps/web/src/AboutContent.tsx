@@ -21,7 +21,7 @@ export default function AboutContent() {
             <span className="vision-orbit orbit-one" />
             <span className="vision-orbit orbit-two" />
             <div className="vision-mark">D</div>
-            <p>Smart Restaurant Reservation<br />& Event Booking System</p>
+            <p>Hệ thống đặt bàn<br />và tổ chức sự kiện</p>
             <div className="vision-stats">
               <span><b>03</b>Nhóm người dùng</span>
               <span><b>11</b>Nhóm chức năng</span>
