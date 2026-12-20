@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
@@ -493,18 +494,37 @@ def create_reservation(
         updated_at=_to_utc(ref_now),
     )
     db.add(reservation)
-    db.flush()
-    _append_history(
-        db=db,
-        reservation_id=res_id,
-        from_state=None,
-        to_state=STATE_PENDING,
-        actor_id=actor.user_id,
-        actor_role=actor.role,
-        reason="Customer submitted table reservation request.",
-        timestamp=ref_now,
-    )
-    db.commit()
+    try:
+        db.flush()
+        _append_history(
+            db=db,
+            reservation_id=res_id,
+            from_state=None,
+            to_state=STATE_PENDING,
+            actor_id=actor.user_id,
+            actor_role=actor.role,
+            reason="Customer submitted table reservation request.",
+            timestamp=ref_now,
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if payload.idempotency_key:
+            existing = (
+                db.query(ReservationModel)
+                .options(
+                    selectinload(ReservationModel.status_history),
+                    selectinload(ReservationModel.venue),
+                )
+                .filter(
+                    ReservationModel.customer_id == actor.user_id,
+                    ReservationModel.idempotency_key == payload.idempotency_key,
+                )
+                .first()
+            )
+            if existing is not None:
+                return _to_reservation_out(existing), False
+        raise
     db.refresh(reservation)
     return _to_reservation_out(reservation, venue), True
 
