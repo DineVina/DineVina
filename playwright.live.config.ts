@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: './tests-live',
   timeout: 45_000,
   use: {
-    baseURL: process.env.LIVE_WEB_URL ?? 'https://dinevina-demo.duckdns.org',
+    baseURL: process.env.LIVE_WEB_URL ?? 'https://dinevina.duckdns.org',
     ...devices['Desktop Chrome'],
   },
 })

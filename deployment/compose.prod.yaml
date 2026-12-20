@@ -6,12 +6,12 @@ services:
       - "${WEB_PORT:-8080}:8000"
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://dinevina-demo.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://dinevina.duckdns.org,https://dinevina-demo.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org}
       DINEVINA_ENV: production
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?AUTH_SECRET_KEY is required}
       ENFORCE_PORTAL_ORIGIN_BOUNDARY: ${ENFORCE_PORTAL_ORIGIN_BOUNDARY:-true}
       PASSWORD_RESET_EMAIL_ENABLED: ${PASSWORD_RESET_EMAIL_ENABLED:-false}
-      DINEVINA_PUBLIC_URL: ${DINEVINA_PUBLIC_URL:-https://dinevina-demo.duckdns.org}
+      DINEVINA_PUBLIC_URL: ${DINEVINA_PUBLIC_URL:-https://dinevina.duckdns.org}
       F9_LLM_ENABLED: ${F9_LLM_ENABLED:-false}
       F9_LLM_PROVIDER: ${F9_LLM_PROVIDER:-gemini}
       F9_LLM_MODEL: ${F9_LLM_MODEL:-gemini-3.5-flash-lite}
