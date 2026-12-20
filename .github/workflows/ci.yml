@@ -148,6 +148,7 @@ jobs:
           POSTGRES_USER: dinevina
           POSTGRES_PASSWORD: testpassword
           DATABASE_URL: postgresql://dinevina:testpassword@db:5432/dinevina
+          AUTH_SECRET_KEY: disposable-ci-secret-key-at-least-32-chars
           WEB_PORT: '18080'
         run: |
           set -euo pipefail
