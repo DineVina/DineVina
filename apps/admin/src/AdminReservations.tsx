@@ -20,13 +20,21 @@ type AdminReservationsProps = {
   venues: StaffVenueOption[]
 }
 
-export default function AdminReservations({ adminName, initialAdminId, venues }: AdminReservationsProps) {
+export default function AdminReservations({
+  adminName,
+  initialAdminId,
+  venues,
+}: AdminReservationsProps) {
   const venueOptions = useMemo(
     () => (venues.length > 0 ? venues : FALLBACK_DEMO_VENUES),
     [venues],
   )
 
   const [adminId, setAdminId] = useState(initialAdminId || 'admin-001')
+
+  useEffect(() => {
+    if (initialAdminId) setAdminId(initialAdminId)
+  }, [initialAdminId])
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
   const [venueFilter, setVenueFilter] = useState('')

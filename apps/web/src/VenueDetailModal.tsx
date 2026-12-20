@@ -59,7 +59,13 @@ export default function VenueDetailModal({
   return (
     <ReservationDialog label={`Chi tiết ${detail.name}`} className="feature-modal venue-detail-modal" onClose={onClose}>
       <div className="detail-cover">
-        <img src={detail.image} alt={`Không gian ${detail.name}`} />
+        {detail.image && (
+          <img
+            src={detail.image}
+            alt={`Không gian ${detail.name}`}
+            onError={(event) => { event.currentTarget.hidden = true }}
+          />
+        )}
         <div>
           <p className="eyebrow">{detail.cuisine} · {detail.area}</p>
           <h2>{detail.name}</h2>

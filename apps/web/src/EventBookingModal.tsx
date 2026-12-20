@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ReservationDialog } from '@dinevina/shared'
+import { ReservationDialog, todayInVietnam } from '@dinevina/shared'
 import type { EventRequest, Venue } from '@dinevina/shared'
 
 export default function EventBookingModal({
@@ -13,6 +13,7 @@ export default function EventBookingModal({
   onSubmit: (event: Omit<EventRequest, 'id' | 'status' | 'messages'>) => void
 }) {
   const [submitted, setSubmitted] = useState(false)
+  const today = todayInVietnam()
   const eventVenues = venuesList.filter(
     (v) => v.amenities.some((a) => a.includes('Phòng riêng') || a.includes('máy chiếu')) || (v.maxCapacity || 0) >= 80,
   )
@@ -20,14 +21,20 @@ export default function EventBookingModal({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (options.length === 0) return
     const form = new FormData(event.currentTarget)
+    const contactMethod = String(form.get('contactMethod') || '').trim()
+    const rawNeeds = String(form.get('needs') || '').trim()
+    const combinedNeeds = contactMethod
+      ? rawNeeds ? `${rawNeeds} (Liên hệ: ${contactMethod})` : `Liên hệ ưu tiên: ${contactMethod}`
+      : rawNeeds
     onSubmit({
-      venueName: String(form.get('venueName')),
+      venueName: String(form.get('venueName') || options[0].name),
       occasion: String(form.get('occasion')),
       date: String(form.get('date')),
       guests: String(form.get('guests')),
       budget: String(form.get('budget')),
-      needs: String(form.get('needs') || ''),
+      needs: combinedNeeds,
     })
     setSubmitted(true)
   }
@@ -68,7 +75,7 @@ export default function EventBookingModal({
               </label>
               <label>
                 Ngày tổ chức
-                <input name="date" type="date" required defaultValue="2026-11-24" />
+                <input name="date" type="date" required min={today} defaultValue={today} />
               </label>
               <label>
                 Số khách
@@ -85,7 +92,7 @@ export default function EventBookingModal({
               </label>
               <label>
                 Liên hệ ưu tiên
-                <select>
+                <select name="contactMethod">
                   <option>Email</option>
                   <option>Điện thoại</option>
                 </select>
@@ -95,7 +102,9 @@ export default function EventBookingModal({
               Yêu cầu đặc biệt
               <textarea name="needs" placeholder="Không gian riêng, trang trí, máy chiếu, thực đơn chay..." />
             </label>
-            <button className="primary-button full" type="submit">Gửi yêu cầu đặt tiệc</button>
+            <button className="primary-button full" type="submit" disabled={options.length === 0}>
+              Gửi yêu cầu đặt tiệc
+            </button>
           </form>
         </>
       )}
