@@ -14,12 +14,14 @@ const modeLabel: Record<RecommendationResponse['explanation_mode'], string> = {
 
 export default function RecommenderResults({
   response,
+  loading = false,
   onBookItem,
   onInspectVenue,
   onSelectSuggestedTime,
   onApplyF3Fallback,
 }: {
   response: RecommendationResponse
+  loading?: boolean
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
   onSelectSuggestedTime: (slotTime: string) => void
@@ -122,6 +124,7 @@ export default function RecommenderResults({
                   type="button"
                   key={slotTime}
                   className="outline-button small"
+                  disabled={loading}
                   onClick={() => onSelectSuggestedTime(slotTime)}
                 >
                   {slotTime}

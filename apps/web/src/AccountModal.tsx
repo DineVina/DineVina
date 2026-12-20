@@ -2,6 +2,30 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ReservationDialog, createAuthSession, demoCustomerId, getPortalUrl } from '@dinevina/shared'
 
+type UserPreferences = {
+  cuisine: string
+  district: string
+  budget: string
+  party: string
+}
+
+const DEFAULT_PREFS: UserPreferences = {
+  cuisine: 'Món Việt',
+  district: 'Quận 1',
+  budget: '150K – 300K',
+  party: '2 người',
+}
+
+function loadPrefs(user: string): UserPreferences {
+  try {
+    const raw = window.localStorage.getItem(`dinevina:prefs:${user.toLowerCase()}`)
+    if (!raw) return DEFAULT_PREFS
+    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<UserPreferences>) }
+  } catch {
+    return DEFAULT_PREFS
+  }
+}
+
 export default function AccountModal({
   user,
   onClose,
@@ -14,10 +38,21 @@ export default function AccountModal({
   onLogout: () => void
 }) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [prefs, setPrefs] = useState<UserPreferences>(() => loadPrefs(user))
   const [saved, setSaved] = useState(false)
+  const [authError, setAuthError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   if (user) {
+    const savePrefs = () => {
+      try {
+        window.localStorage.setItem(`dinevina:prefs:${user.toLowerCase()}`, JSON.stringify(prefs))
+      } catch {
+        // Ignore restricted storage
+      }
+      setSaved(true)
+    }
+
     return (
       <ReservationDialog label="Hồ sơ & sở thích" className="feature-modal compact-modal" onClose={onClose}>
         <div className="feature-modal-header">
@@ -29,7 +64,7 @@ export default function AccountModal({
           <div className="form-grid">
             <label>
               Ẩm thực yêu thích
-              <select>
+              <select value={prefs.cuisine} onChange={(e) => { setPrefs({ ...prefs, cuisine: e.target.value }); setSaved(false) }}>
                 <option>Món Việt</option>
                 <option>Món Nhật</option>
                 <option>Hải sản</option>
@@ -38,7 +73,7 @@ export default function AccountModal({
             </label>
             <label>
               Khu vực thường chọn
-              <select>
+              <select value={prefs.district} onChange={(e) => { setPrefs({ ...prefs, district: e.target.value }); setSaved(false) }}>
                 <option>Quận 1</option>
                 <option>Quận 3</option>
                 <option>Quận 7</option>
@@ -46,7 +81,7 @@ export default function AccountModal({
             </label>
             <label>
               Ngân sách/người
-              <select>
+              <select value={prefs.budget} onChange={(e) => { setPrefs({ ...prefs, budget: e.target.value }); setSaved(false) }}>
                 <option>150K – 300K</option>
                 <option>300K – 500K</option>
                 <option>Trên 500K</option>
@@ -54,7 +89,7 @@ export default function AccountModal({
             </label>
             <label>
               Quy mô nhóm
-              <select>
+              <select value={prefs.party} onChange={(e) => { setPrefs({ ...prefs, party: e.target.value }); setSaved(false) }}>
                 <option>2 người</option>
                 <option>4–6 người</option>
                 <option>8+ người</option>
@@ -64,7 +99,7 @@ export default function AccountModal({
           {saved && <p className="success-note" role="status">✓ Đã lưu hồ sơ và sở thích.</p>}
           <div className="modal-action-row">
             <button type="button" className="outline-button" onClick={onLogout}>Đăng xuất</button>
-            <button type="button" className="primary-button" onClick={() => setSaved(true)}>Lưu thay đổi</button>
+            <button type="button" className="primary-button" onClick={savePrefs}>Lưu thay đổi</button>
           </div>
         </div>
       </ReservationDialog>
@@ -79,13 +114,18 @@ export default function AccountModal({
     const name = String(form.get('name') ?? '').trim() || email.split('@')[0]
     const nextId = demoCustomerId(email)
     setSubmitting(true)
+    setAuthError('')
     try {
       await createAuthSession({ user_id: nextId, role: 'customer' })
-    } catch {
-      // Fallback gracefully when running UI against offline/mocked backend.
-    } finally {
-      setSubmitting(false)
+    } catch (err) {
+      if (!(err instanceof TypeError)) {
+        setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập tài khoản.')
+        setSubmitting(false)
+        return
+      }
+      // Offline/network fallback when UI runs without reachable API
     }
+    setSubmitting(false)
     onLogin(name, email, nextId)
     onClose()
   }
@@ -131,6 +171,7 @@ export default function AccountModal({
           Mật khẩu
           <input type="password" required defaultValue="dinevina2026" />
         </label>
+        {authError && <p className="reservation-error" role="alert">{authError}</p>}
         <button className="primary-button full" type="submit" disabled={submitting}>
           {mode === 'login' ? 'Đăng nhập bản demo' : 'Tạo tài khoản'}
         </button>

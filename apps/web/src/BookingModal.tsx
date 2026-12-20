@@ -52,8 +52,9 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
 }) {
   const today = todayInVietnam()
   const maximumPartySize = Math.min(venue.maxCapacity ?? 50, 50)
+  const initialPartySize = Math.min(maximumPartySize, Math.max(1, initialCriteria?.partySize ?? Math.min(2, maximumPartySize)))
   const [date, setDate] = useState(initialCriteria?.date && initialCriteria.date >= today ? initialCriteria.date : today)
-  const [guests, setGuests] = useState(String(initialCriteria?.partySize ?? Math.min(2, maximumPartySize)))
+  const [guests, setGuests] = useState(String(initialPartySize))
   const [preferredTime, setPreferredTime] = useState(initialCriteria?.preferredTime ?? '')
   const [query, setQuery] = useState<BookingCriteria | null>(null)
   const [availability, setAvailability] = useState<Availability>({ status: 'idle' })
@@ -142,10 +143,12 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
     const name = (contactName ?? customer.name).trim()
     const normalizedPhone = phone.replace(/[\s.()-]/g, '')
     if (!name) {
+      setPhoneError(false)
       setErrorMessage('Vui lòng nhập tên người đặt bàn.')
       return
     }
     if (!/^(?:0|\+84)\d{9,10}$/.test(normalizedPhone)) {
+      setErrorMessage('')
       setPhoneError(true)
       return
     }
@@ -181,12 +184,17 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
       if (error instanceof ReservationApiError && ['SLOT_FULL', 'INVALID_SLOT', 'PAST_DATETIME', 'VENUE_NOT_FOUND'].includes(error.detail.code ?? '')) {
         setTime('')
         setSuggestions(error.detail.suggested_slots ?? [])
-        setAvailability({
-          status: 'ready',
-          slots: error.detail.code === 'SLOT_FULL'
-            ? slots.map((slot) => slot.time === time ? { ...slot, status: 'Sold out' } : slot)
-            : [],
-        })
+        if (error.detail.code === 'SLOT_FULL') {
+          setAvailability({
+            status: 'ready',
+            slots: slots.map((slot) => slot.time === time ? { ...slot, status: 'Sold out' } : slot),
+          })
+        } else if (error.detail.code === 'VENUE_NOT_FOUND') {
+          setAvailability({ status: 'ready', slots: [] })
+        } else {
+          setAvailability({ status: 'loading' })
+          setQuery({ ...query })
+        }
       }
     } finally {
       writing.current = false
