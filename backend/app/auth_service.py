@@ -536,7 +536,7 @@ def _build_reset_url(raw_token: str) -> str:
 
 def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -> None:
     if os.getenv("PASSWORD_RESET_EMAIL_ENABLED", "").strip().lower() != "true":
-        logger.info("Password reset link generated (email disabled): %s", reset_url)
+        logger.info("Password reset email delivery is disabled.")
         return
     sender = os.environ["SMTP_FROM"]
     msg = EmailMessage()
