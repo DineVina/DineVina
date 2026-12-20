@@ -31,6 +31,15 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(incompleteCard).toContainText('Bản nháp')
     await expect(incompleteCard).toContainText('Chưa đủ điều kiện gửi duyệt')
 
+    // The newly created venue is selectable in every partner module without another login.
+    await page.getByRole('tab', { name: 'Quản lý menu' }).click()
+    await expect(page.getByLabel('Nhà hàng đang quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
+    await expect(page.getByLabel('Nhà hàng đang quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Khuyến mãi' }).click()
+    await expect(page.getByLabel('Nhà hàng quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
+
     // Trying to submit incomplete draft must fail and stay draft
     await incompleteCard.getByRole('button', { name: 'Gửi duyệt' }).click()
     await expect(page.getByRole('alert')).toContainText('Vui lòng điền đầy đủ')
