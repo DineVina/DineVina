@@ -52,3 +52,9 @@ bun run typecheck
 bun run build
 bun run test:e2e
 ```
+
+## Customer homepage typography
+
+The homepage uses locally served Lora (Latin and Vietnamese) for “Một bữa ăn đáng nhớ.” The heading keeps the full Vietnamese copy and wraps on narrow screens. The search panel keeps its query, area and time inputs and displays the result status below the form.
+
+Preview via `npm run dev:web` with the local backend running. Check the headline, keyboard focus in the search fields and the “Tìm bàn” action at desktop and phone widths.
