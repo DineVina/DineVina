@@ -12,7 +12,7 @@ UI for registration, sign-in, password recovery, profile and role-separated port
 | Customer | Profile & preferences (name, phone, cuisine, area, budget, group size), sign out | `apps/web/src/auth/ProfileModal.tsx` |
 | Customer | Full-page sign-in at `/login/user` | `apps/web/src/auth/CustomerLoginPage.tsx` |
 | Customer | Set a new password from the e-mailed link at `/dat-lai-mat-khau?token=…`: form, mismatch error, success, expired link with resend (Figma section C6) | `apps/web/src/auth/ResetPasswordPage.tsx` |
-| Partner (`apps/partner`) | Sign in, partner registration, "account ready" steps, forgot password, customer-account banner | `apps/partner/src/auth/PartnerAuthPage.tsx` |
+| Partner (`apps/partner`) | Sign in, partner registration, "account ready" steps, forgot password, role-specific wrong-portal banner | `apps/partner/src/auth/PartnerAuthPage.tsx` |
 | Admin (`apps/admin`) | Admin Console sign-in with generic rejection banner | `apps/admin/src/auth/AdminSignInPage.tsx` |
 | Partner / Admin | 404 inside the portal for unknown paths | `StatusScreen` in `packages/shared` |
 
@@ -23,7 +23,7 @@ Shared pieces live in `packages/shared`: `AuthField`, `AuthSplitLayout`, `AuthBa
 | Module | Functions to replace | Expected results |
 | --- | --- | --- |
 | `apps/web/src/auth/customerAuth.ts` | `signInCustomer`, `registerCustomer`, `requestPasswordReset`, `resetPassword`, `saveCustomerProfile` | `ok`, or `invalid_credentials` (optional `attemptsLeft`), `wrong_portal`, `email_taken`, `invalid_token` (reset link expired/used/tampered), `unavailable` |
-| `apps/partner/src/auth/partnerAuth.ts` | `signInPartner`, `registerPartner`, `requestPartnerPasswordReset` | same reasons; `wrong_portal` carries the customer email; venue scope must come from the server |
+| `apps/partner/src/auth/partnerAuth.ts` | `signInPartner`, `registerPartner`, `requestPartnerPasswordReset` | same reasons; `wrong_portal` carries the email and server-provided role; customers are directed to the customer portal, administrators to the admin portal, and unknown roles receive a neutral message; venue scope must come from the server |
 | `apps/admin/src/auth/adminAuth.ts` | `signInAdmin` | `ok`, `rejected` (never say which part was wrong), `unavailable` |
 
 The password-reset e-mail must link to `https://<customer portal>/dat-lai-mat-khau?token=<single-use token>`; a missing token opens the "link expired" state directly.
