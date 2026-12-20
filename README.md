@@ -25,6 +25,12 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 
 See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
 
+## Ngôn ngữ sản phẩm và dữ liệu demo
+
+Giao diện khách hàng, đối tác và quản trị sử dụng tiếng Việt; dữ liệu nhà hàng và thực đơn demo được seed mới cũng dùng tiếng Việt. Tên thương hiệu và nội dung do đối tác nhập được giữ nguyên, không tự động dịch.
+
+Seed thông thường chỉ thêm bản ghi demo còn thiếu và không cập nhật bản ghi đã tồn tại. Để xem bộ demo mới, dùng database thử nghiệm mới; không chạy tùy chọn `force_refresh` trên database chứa dữ liệu thật vì tùy chọn này xóa dữ liệu nhà hàng và món ăn. Các nhãn tiếng Anh cũ vẫn được ánh xạ khi lọc để tránh bỏ sót dữ liệu hiện có. Chi tiết và cách kiểm tra: [ADR 0007](docs/adr/0007-f3-bilingual-filter-taxonomy.md).
+
 ## Account authentication & local seed accounts (F1)
 
 Demo header/login bypasses (`X-User-*`, `POST /api/auth/session`) have been removed. All portals authenticate with real PostgreSQL-backed accounts, `scrypt` password hashes, and DB-derived `user_venue_memberships` — see [docs/f1-account-auth.md](docs/f1-account-auth.md), [ADR 0005](docs/adr/0005-f1-real-authentication-and-venue-memberships.md), and [docs/test-cases/f1-account-auth.md](docs/test-cases/f1-account-auth.md).

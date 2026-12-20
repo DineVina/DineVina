@@ -14,6 +14,9 @@ At the same time, Vision NFRs (`AI-01`, `AI-02`, `PRIV-01`) and `src/specs/011-f
 
 ## Decision
 
+The parser and canonicalizer described below retain Vietnamese/English aliases for legacy data compatibility. The product language decision and current demo seed behavior are documented in [ADR 0007](0007-f3-bilingual-filter-taxonomy.md): the supported interface and F9 customer experience use Vietnamese.
+
+
 1. **Deterministic Eligibility + Multi-Attribute Scoring as the Authoritative Core (`backend/app/recommendation_service.py`):**
    - **Hard constraints (never relaxed):** `VenueModel.status == "approved"`, `VenueModel.max_capacity >= party_size`, live F7 slot/capacity verification via `calculate_public_availability(db, venue_id, reserved_date, party_size)`, and any user-marked `mandatory_amenities`.
    - **Deterministic Vietnamese/English intent parser & canonicalizer:** Normalizes mixed Vietnamese/English fixture labels (`Quận 1` / `District 1`, `Ẩm thực Việt` / `Vietnamese`, `Phòng riêng` / `Private Room`, etc.) and extracts structured intent (`party_size`, `reserved_date`, `reserved_time`, `district`, `cuisine`, `budget`, `occasion`, `amenities`, `dish_keywords`) from `natural_query` without requiring an external LLM call.
