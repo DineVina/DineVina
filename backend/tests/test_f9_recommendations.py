@@ -523,5 +523,5 @@ def test_f9_empty_env_base_url_falls_back_to_default_gemini_url(monkeypatch) -> 
     assert resp.status_code == 200
     assert str(captured["url"]).startswith("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
     assert "key=" not in str(captured["url"])
-    assert captured["timeout"] == 2.0
+    assert captured["timeout"] == 5.0
     assert resp.json()["explanation_mode"] == "llm_grounded"
