@@ -16,3 +16,9 @@
 | **TC-F8-10** | Nhà hàng chưa duyệt hoặc bị tạm ngưng không lộ ưu đãi ra công khai | Đối tác & Admin & Khách | Nhà hàng `v-unapproved-001` có status `pending`. | 1. Đối tác tạo và gửi duyệt ưu đãi cho `v-unapproved-001`; Admin duyệt.<br>2. Khách gọi `GET /api/promotions` và `GET /api/venues/v-unapproved-001`. | Ưu đãi **không** xuất hiện ở bất kỳ endpoint công khai nào. |
 | **TC-F8-11** | Phân quyền vai trò & phạm vi nhà hàng sở hữu | Guest / Khách / Đối tác / Admin | Partner A chỉ sở hữu `v-hcmc-001`. | 1. Gọi `/api/partner/...` hoặc `/api/admin/promotions` không có xác thực.<br>2. Khách gọi API partner/admin.<br>3. Partner A gọi API khuyến mãi của `v-hcmc-002` hoặc gọi `/api/admin/promotions/approve`.<br>4. Admin gọi `POST /api/partner/venues/v-hcmc-001/promotions`. | (1) `401 AUTH_REQUIRED`; (2) `403 FORBIDDEN_ROLE`; (3) `403 VENUE_ACCESS_DENIED` / `FORBIDDEN_ROLE`; (4) `403 FORBIDDEN_ROLE`. |
 | **TC-F8-12** | Cách ly Origin giữa 3 subdomain portal & bộ lọc `Ưu đãi` F3 | Khách / Portal | 3 portal chạy độc lập (`:5173`, `:5174`, `:5175`). | 1. Gửi request tới `/api/partner/...` với `Origin: http://localhost:5173` và `/api/admin/...` với `Origin: http://localhost:5174`.<br>2. Trên `apps/web`, chọn bộ lọc `Có ưu đãi` và `Ưu đãi từ 15%`. | Cross-portal API trả `403 FORBIDDEN_PORTAL_ORIGIN`. Bộ lọc F3 trên trang chủ lọc đúng các quán có khuyến mãi F8 đang hiệu lực tương ứng. |
+
+## Kết quả kiểm thử PA5 — 20/12/2026
+
+Chạy trên `dev` (`65151d3`), PostgreSQL 17 riêng và Chromium. Kịch bản trình duyệt xác nhận bản nháp được ẩn sau khi danh sách ưu đãi tải xong, admin từ chối có lý do, đối tác sửa và gửi lại, ưu đãi đã duyệt xuất hiện trên trang chủ và chi tiết nhà hàng, bản đã duyệt vẫn công khai trong lúc chờ duyệt bản sửa và biến mất sau khi tạm ngưng.
+
+Chạy lại bằng `npm run test:e2e -- tests-e2e/f8-promotions.spec.ts`. Báo cáo Playwright đính kèm ảnh ưu đãi bị từ chối và ưu đãi đã công khai.
