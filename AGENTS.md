@@ -97,7 +97,7 @@ Khi thay schema:
 
 Frontend được tách theo role thành monorepo workspaces dưới `apps/` và `packages/shared`, dùng React + TypeScript + Vite:
 
-- `apps/web`: Customer SPA (port `5173`, domain `dinevina-demo.duckdns.org`)
+- `apps/web`: Customer SPA (port `5173`, domain `dinevina.duckdns.org`)
 - `apps/partner`: Partner Portal F5 + F7 (port `5174`, domain `dinevina-partner.duckdns.org`)
 - `apps/admin`: Admin Portal kiểm toán & hỗ trợ (port `5175`, domain `dinevina-admin.duckdns.org`)
 - `packages/shared`: types, API clients (`@dinevina/shared`), components và CSS dùng chung

@@ -1,5 +1,7 @@
 # Frontend failover on the GCP VM
 
+> Historical deployment snapshot: the customer portal now uses [dinevina.duckdns.org](https://dinevina.duckdns.org/). The older hostname references below describe the configuration observed in December 2026 and should not be used as current setup instructions.
+
 The architecture and tradeoffs are recorded in [ADR.md](ADR.md). Remaining
 availability work is tracked in [issue #67](https://github.com/nhankun2006/DineVina/issues/67).
 
