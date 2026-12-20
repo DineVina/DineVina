@@ -429,18 +429,77 @@ class PartnerDashboardOut(BaseModel):
     event_queue: DashboardEventQueue
 
 
-class AuthSessionCreateIn(BaseModel):
-    user_id: str = Field(min_length=1, max_length=64)
-    role: Literal["customer", "partner_staff", "administrator"]
-    venue_ids: list[str] = Field(default_factory=list, max_length=50)
+class RegisterCustomerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=254)
+    phone: str = Field(min_length=8, max_length=32)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class RegisterPartnerIn(BaseModel):
+    venue_name: str = Field(min_length=2, max_length=200)
+    contact_name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=8, max_length=32)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginIn(BaseModel):
+    identifier: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+    portal: Literal["web", "partner", "admin"] | None = None
+    remember: bool = False
+
+
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=1, max_length=256)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class ResetPasswordOut(BaseModel):
+    status: str
+    email: str
 
 
 class AuthSessionOut(BaseModel):
     user_id: str
     role: str
     owned_venue_ids: list[str]
+    email: str | None = None
+    full_name: str | None = None
+    phone: str | None = None
+    preferences: dict = Field(default_factory=dict)
     access_token: str | None = None
     expires_at: datetime | None = None
+
+
+class RegisterPartnerOut(BaseModel):
+    status: str
+    user_id: str
+    email: str
+    venue_id: str
+
+
+class UserProfileOut(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    phone: str | None = None
+    role: str
+    owned_venue_ids: list[str]
+    preferences: dict = Field(default_factory=dict)
+    created_at: datetime
+    updated_at: datetime
+
+
+class UserProfileUpdateIn(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    phone: str | None = Field(default=None, max_length=32)
+    preferences: dict | None = None
 
 
 class RecommendationRequestIn(BaseModel):

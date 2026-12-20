@@ -52,11 +52,12 @@ In CI, `.github/workflows/deploy-gcp-frontend.yml` runs on pushes to `dev` touch
 Update the backend `.env` (see `.env.example`) when enforcing strict production auth:
 
 ```dotenv
+DINEVINA_ENV=production
 CORS_ALLOW_ORIGINS=https://dinevina-demo.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org
 AUTH_SECRET_KEY=<32+ byte random secret>
-AUTH_ALLOW_DEMO_HEADERS=false
-AUTH_ALLOW_DEMO_LOGIN=true
 ENFORCE_PORTAL_ORIGIN_BOUNDARY=true
+PASSWORD_RESET_EMAIL_ENABLED=false
+DINEVINA_PUBLIC_URL=https://dinevina-demo.duckdns.org
 ```
 
 ## 5. Verification
