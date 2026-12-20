@@ -121,7 +121,14 @@ export async function staffRequest<T>(path: string, options?: RequestInit): Prom
                 typeof rawDetail === 'string'
                   ? rawDetail
                   : Array.isArray(rawDetail)
-                    ? 'Dữ liệu gửi lên chưa hợp lệ.'
+                    ? rawDetail
+                        .map((item) =>
+                          item && typeof item === 'object' && 'msg' in item
+                            ? String((item as { msg?: unknown }).msg ?? '')
+                            : '',
+                        )
+                        .filter(Boolean)
+                        .join('; ') || 'Dữ liệu gửi lên chưa hợp lệ.'
                     : undefined,
             }
       throw new StaffApiError(response.status, parsed)
@@ -398,6 +405,30 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
       return 'Chỉ được Check-in trong khoảng ±30 phút quanh giờ đặt bàn (409 OUTSIDE_CHECKIN_WINDOW).'
     case 'GRACE_PERIOD_ACTIVE':
       return 'Chưa hết thời gian chờ 30 phút sau giờ hẹn nên chưa thể đánh dấu No-show (409 GRACE_PERIOD_ACTIVE).'
+    case 'REVISION_CONFLICT':
+      return 'Dữ liệu vừa được cập nhật ở nơi khác. Hãy làm mới trước khi lưu lại (409 REVISION_CONFLICT).'
+    case 'CAPACITY_REDUCTION_CONFLICT':
+      return 'Không thể giảm sức chứa thấp hơn số chỗ đã có đơn đặt bàn đang hoạt động (409).'
+    case 'CAPACITY_EXCEEDS_MAXIMUM':
+      return 'Sức chứa khung giờ không được vượt quá sức chứa tối đa của nhà hàng (422).'
+    case 'CONFIRMED_RESERVATION_CONFLICT':
+      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận (409).'
+    case 'BLOCKED_SLOT_OVERLAP':
+      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động (409).'
+    case 'INVALID_TIME_RANGE':
+      return 'Giờ kết thúc phải sau giờ bắt đầu (422).'
+    case 'INVALID_SLOT_BOUNDARY':
+      return 'Khung giờ khóa phải chẵn theo bước 30 phút (422).'
+    case 'INVALID_DATE_RANGE':
+      return 'Thời điểm kết thúc phải sau thời điểm bắt đầu (422).'
+    case 'PAST_DATE':
+      return 'Không thể chọn ngày trong quá khứ (422).'
+    case 'VENUE_NOT_FOUND':
+      return 'Không tìm thấy nhà hàng (404 VENUE_NOT_FOUND).'
+    case 'PROMOTION_NOT_FOUND':
+      return 'Không tìm thấy khuyến mãi (404 PROMOTION_NOT_FOUND).'
+    case 'DISH_NOT_FOUND':
+      return 'Không tìm thấy món ăn hoặc món đã bị xóa (404).'
     default:
       if (error.status === 404) {
         return 'Endpoint F5 chưa khả dụng trên backend hiện tại (404).'
