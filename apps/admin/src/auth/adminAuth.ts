@@ -1,19 +1,28 @@
-import { createAuthSession } from '@dinevina/shared'
-
-// Integration seam for F1 (#103) in the Admin Console. Keeps the existing demo
-// session (role administrator) until the backend replaces the body with the
-// real /api/auth/* call. Any failure, including a customer or partner account,
-// must map to 'rejected' so the UI never reveals which part was wrong.
+import { AuthApiError, loginWithPassword } from '@dinevina/shared'
 
 export type AdminSession = { userId: string; displayName: string }
 
-export async function signInAdmin(email: string, password: string): Promise<{ ok: true; session: AdminSession } | { ok: false; reason: 'rejected' | 'unavailable' }> {
-  void password
-  const userId = email.trim().split('@')[0] || 'admin'
+export async function signInAdmin(
+  email: string,
+  password: string,
+): Promise<{ ok: true; session: AdminSession } | { ok: false; reason: 'rejected' | 'unavailable' }> {
   try {
-    const created = await createAuthSession({ user_id: userId, role: 'administrator' })
-    return { ok: true, session: { userId: created.user_id, displayName: userId } }
-  } catch {
+    const session = await loginWithPassword({
+      identifier: email.trim(),
+      password,
+      portal: 'admin',
+    })
+    return {
+      ok: true,
+      session: {
+        userId: session.user_id,
+        displayName: session.full_name || session.user_id,
+      },
+    }
+  } catch (error) {
+    if (error instanceof AuthApiError && error.status >= 400 && error.status < 500) {
+      return { ok: false, reason: 'rejected' }
+    }
     return { ok: false, reason: 'unavailable' }
   }
 }

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AuthField, ReservationDialog, authIcons, hasErrors, validateName, validatePhone } from '@dinevina/shared'
 import type { FieldErrors } from '@dinevina/shared'
-import { saveCustomerProfile } from './customerAuth'
+import { loadCustomerProfile, saveCustomerProfile } from './customerAuth'
 import type { CustomerProfile } from './customerAuth'
 
 const CUISINES = ['Món Việt', 'Món Nhật', 'Hải sản', 'Món chay']
@@ -56,6 +56,14 @@ export default function ProfileModal({
   })
   const [errors, setErrors] = useState<FieldErrors<'name' | 'phone'>>({})
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadCustomerProfile(controller.signal).then((loaded) => {
+      if (loaded) setProfile(loaded)
+    })
+    return () => controller.abort()
+  }, [])
 
   const update = (patch: Partial<CustomerProfile>) => {
     setProfile((current) => ({ ...current, ...patch }))
