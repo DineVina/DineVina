@@ -310,7 +310,7 @@ def seed_f7_availability_dashboard(
                 to_state=item["status"],
                 actor_id="f7-seed",
                 actor_role="system",
-                reason="F7 demonstration fixture",
+                reason="Dữ liệu mẫu F7",
                 created_at=now - timedelta(minutes=5),
             )
         )
@@ -445,7 +445,7 @@ def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, in
                 to_status="draft",
                 actor_id=created_by,
                 actor_role="partner_staff",
-                reason="Seeded F8 draft",
+                reason="Khởi tạo bản nháp F8",
                 created_at=created_at,
             )
         )

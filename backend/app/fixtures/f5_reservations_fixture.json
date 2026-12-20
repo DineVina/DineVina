@@ -20,14 +20,14 @@
           "to_state": "Pending confirmation",
           "actor_id": "cust-demo-01",
           "actor_role": "customer",
-          "reason": "Customer submitted table reservation request."
+          "reason": "Khách hàng gửi yêu cầu đặt bàn."
         },
         {
           "from_state": "Pending confirmation",
           "to_state": "Confirmed",
           "actor_id": "partner-001",
           "actor_role": "partner_staff",
-          "reason": "Partner staff confirmed reservation after capacity recheck."
+          "reason": "Nhân viên xác nhận đặt bàn sau khi kiểm tra sức chứa."
         }
       ]
     },
@@ -49,7 +49,7 @@
           "to_state": "Pending confirmation",
           "actor_id": "cust-demo-01",
           "actor_role": "customer",
-          "reason": "Customer submitted table reservation request."
+          "reason": "Khách hàng gửi yêu cầu đặt bàn."
         }
       ]
     },
@@ -71,21 +71,21 @@
           "to_state": "Pending confirmation",
           "actor_id": "cust-demo-02",
           "actor_role": "customer",
-          "reason": "Customer submitted table reservation request."
+          "reason": "Khách hàng gửi yêu cầu đặt bàn."
         },
         {
           "from_state": "Pending confirmation",
           "to_state": "Confirmed",
           "actor_id": "partner-001",
           "actor_role": "partner_staff",
-          "reason": "Confirmed for dinner service."
+          "reason": "Đã xác nhận phục vụ bữa tối."
         },
         {
           "from_state": "Confirmed",
           "to_state": "Completed",
           "actor_id": "partner-001",
           "actor_role": "partner_staff",
-          "reason": "Customer checked in on time."
+          "reason": "Khách hàng đã đến đúng giờ."
         }
       ]
     }
