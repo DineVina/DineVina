@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
   FALLBACK_DEMO_VENUES,
   PortalHeader,
@@ -7,6 +7,7 @@ import {
   StatusScreen,
   clearAuthSession,
   getAuthSession,
+  fetchPartnerVenues,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 import PartnerAuthPage from './auth/PartnerAuthPage'
@@ -29,6 +30,12 @@ export default function App() {
   const [restoring, setRestoring] = useState(true)
   const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'events' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
+  const [managedVenues, setManagedVenues] = useState<StaffVenueOption[]>([])
+  const venueOptions = useMemo(() => {
+    const merged = new Map(venues.map((venue) => [venue.id, venue]))
+    for (const venue of managedVenues) merged.set(venue.id, venue)
+    return [...merged.values()]
+  }, [venues, managedVenues])
 
   const [notice, setNotice] = useState('')
   const [venueReloadTick, setVenueReloadTick] = useState(0)
@@ -78,9 +85,32 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (!session || venueReloadTick === 0) return
+    const controller = new AbortController()
+    getAuthSession(controller.signal).then((active) => {
+      if (!controller.signal.aborted && active?.role === 'partner_staff') {
+        setSession((previous) => previous ? { ...previous, venueIds: active.owned_venue_ids } : previous)
+      }
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [venueReloadTick])
+
+  useEffect(() => {
+    if (!session) return
+    const controller = new AbortController()
+    fetchPartnerVenues({ userId: session.userId, venueIds: session.venueIds }, undefined, controller.signal)
+      .then(({ items }) => {
+        if (controller.signal.aborted) return
+        setManagedVenues(items.map((item) => ({ id: item.id, name: item.latest_revision.name })))
+      }).catch(() => {})
+    return () => controller.abort()
+  }, [session?.userId, session?.venueIds, venueReloadTick])
+
   async function handleSignOut() {
     await clearAuthSession()
     setSession(null)
+    setManagedVenues([])
     setNotice('')
   }
 
@@ -191,7 +221,7 @@ export default function App() {
                   <PartnerReservations
                     staffName={session.displayName}
                     initialActor={actor}
-                    venues={venues}
+                    venues={venueOptions}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'onboarding' ? (
@@ -203,25 +233,25 @@ export default function App() {
                 ) : tab === 'menu' ? (
                   <PartnerMenu
                     actor={actor}
-                    venues={venues}
+                    venues={venueOptions}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'f7' ? (
                   <PartnerF7Panel
                     actor={actor}
-                    venues={venues}
+                    venues={venueOptions}
                     onBackToQueue={() => setTab('queue')}
                   />
                 ) : tab === 'events' ? (
                   <PartnerEvents
                     actor={actor}
-                    venues={venues}
+                    venues={venueOptions}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : (
                   <PartnerPromotions
                     actor={actor}
-                    venues={venues}
+                    venues={venueOptions}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 )}
