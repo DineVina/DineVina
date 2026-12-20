@@ -7,6 +7,7 @@ import {
   StatusScreen,
   clearAuthSession,
   getAuthSession,
+  fetchPartnerVenues,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 import PartnerAuthPage from './auth/PartnerAuthPage'
@@ -77,6 +78,32 @@ export default function App() {
 
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    if (!session || venueReloadTick === 0) return
+    const controller = new AbortController()
+    getAuthSession(controller.signal).then((active) => {
+      if (!controller.signal.aborted && active?.role === 'partner_staff') {
+        setSession((previous) => previous ? { ...previous, venueIds: active.owned_venue_ids } : previous)
+      }
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [venueReloadTick])
+
+  useEffect(() => {
+    if (!session) return
+    const controller = new AbortController()
+    fetchPartnerVenues({ userId: session.userId, venueIds: session.venueIds }, undefined, controller.signal)
+      .then(({ items }) => {
+        if (controller.signal.aborted) return
+        setVenues((previous) => {
+          const merged = new Map(previous.map((venue) => [venue.id, venue]))
+          for (const item of items) merged.set(item.id, { id: item.id, name: item.latest_revision.name })
+          return [...merged.values()]
+        })
+      }).catch(() => {})
+    return () => controller.abort()
+  }, [session?.userId, session?.venueIds, venueReloadTick])
 
   async function handleSignOut() {
     await clearAuthSession()

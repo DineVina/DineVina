@@ -94,43 +94,20 @@ function TimeChoices({ openingHours, selected, onSelect, id }: {
   id: string
   onSelect: (time: string) => void
 }) {
-  const hours = serviceTimeChoices(openingHours, selected)
-  const [hour, setHour] = useState(selected.slice(0, 2) || '19')
-  const [minute, setMinute] = useState(selected.slice(3) || '00')
-  const currentHour = hours.find((option) => option.hour === hour) ?? hours[0]
-  const currentMinute = currentHour?.minutes.includes(minute) ? minute : currentHour?.minutes[0]
+  const times = serviceTimeChoices(openingHours, selected).flatMap(({ hour, minutes }) =>
+    minutes.map((minute) => `${hour}:${minute}`),
+  )
 
   return (
     <section id={id} className="booking-picker" aria-label="Chọn giờ mong muốn">
-      {currentHour ? (
-        <>
-          <div className="booking-time-group" role="group" aria-label="Giờ">
-            <b>Giờ</b>
-            <div className="booking-hours">
-              {hours.map((option) => (
-                <button type="button" key={option.hour} className="booking-picker-choice" aria-label={`${option.hour} giờ${option.minutes[0] === '00' ? '' : ' ' + option.minutes[0] + ' phút'}`}
-                  aria-pressed={currentHour.hour === option.hour} onClick={() => setHour(option.hour)}>
-                  {option.hour}:{option.minutes[0]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="booking-time-group" role="group" aria-label="Phút">
-            <b>Phút</b>
-            <div className="booking-minutes">
-              {currentHour.minutes.map((option) => (
-                <button type="button" key={option} className="booking-picker-choice" aria-label={`${option} phút`}
-                  aria-pressed={currentMinute === option} onClick={() => setMinute(option)}>00:{option}</button>
-              ))}
-            </div>
-          </div>
-        </>
-      ) : <p>Quán chưa công bố giờ mở cửa. Bạn vẫn có thể kiểm tra các khung giờ đặt bàn.</p>}
-      {currentHour && currentMinute !== undefined && (
-        <div className="booking-picker-actions">
-          <button type="button" className="primary-button small" onClick={() => onSelect(`${currentHour.hour}:${currentMinute}`)}>Áp dụng giờ</button>
+      {times.length ? (
+        <div className="booking-hours" role="group" aria-label="Giờ mong muốn">
+          {times.map((time) => (
+            <button type="button" key={time} className="booking-picker-choice"
+              aria-pressed={selected === time} onClick={() => onSelect(time)}>{time}</button>
+          ))}
         </div>
-      )}
+      ) : <p>Quán chưa công bố giờ mở cửa. Bạn vẫn có thể kiểm tra các khung giờ đặt bàn.</p>}
     </section>
   )
 }
