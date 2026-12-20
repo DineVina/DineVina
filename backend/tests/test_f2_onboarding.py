@@ -145,10 +145,12 @@ def test_full_onboarding_return_resubmit_approve_and_f3_publication_lifecycle() 
     name_v2 = f"Bếp Phố F2 V2 {suffix}"
     return_reason = f"Vui lòng bổ sung mô tả phòng VIP và cập nhật số hotline {suffix}."
 
+    custom_price_label = "Thực đơn nhóm theo yêu cầu"
+
     # 1. Partner creates draft with all 10 fields
     create_res = client.post(
         "/api/partner/venues",
-        json=_full_venue_payload(name_v1),
+        json=_full_venue_payload(name_v1, price_range=custom_price_label),
         headers=partner_headers,
     )
     assert create_res.status_code == 201
@@ -210,6 +212,9 @@ def test_full_onboarding_return_resubmit_approve_and_f3_publication_lifecycle() 
             json=_full_venue_payload(
                 name_v2,
                 description="Đã bổ sung phòng VIP 20 khách và cập nhật hotline chính thức.",
+                min_budget_vnd=200000,
+                max_budget_vnd=450000,
+                price_range=custom_price_label,
                 expected_revision=1,
             ),
             headers=partner_headers,
@@ -217,6 +222,7 @@ def test_full_onboarding_return_resubmit_approve_and_f3_publication_lifecycle() 
         assert edit_res.status_code == 200
         assert edit_res.json()["lifecycle_status"] == "draft"
         assert edit_res.json()["latest_revision"]["revision_number"] == 2
+        assert edit_res.json()["latest_revision"]["price_range"] == custom_price_label
 
         resubmit_res = client.post(
             f"/api/partner/venues/{venue_id}/submit",
