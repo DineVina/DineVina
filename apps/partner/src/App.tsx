@@ -16,6 +16,7 @@ const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
 const PartnerMenu = lazy(() => import('./PartnerMenu'))
 const PartnerF7Panel = lazy(() => import('./PartnerF7Panel'))
 const PartnerPromotions = lazy(() => import('./PartnerPromotions'))
+const PartnerEvents = lazy(() => import('./PartnerEvents'))
 
 type PartnerSessionState = {
   userId: string
@@ -26,7 +27,7 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
+  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'events' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
   const [notice, setNotice] = useState('')
@@ -164,6 +165,15 @@ export default function App() {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={tab === 'events'}
+                  className={tab === 'events' ? 'active' : ''}
+                  onClick={() => setTab('events')}
+                >
+                  Yêu cầu tiệc
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={tab === 'promotions'}
                   className={tab === 'promotions' ? 'active' : ''}
                   onClick={() => setTab('promotions')}
@@ -201,6 +211,12 @@ export default function App() {
                     actor={actor}
                     venues={venues}
                     onBackToQueue={() => setTab('queue')}
+                  />
+                ) : tab === 'events' ? (
+                  <PartnerEvents
+                    actor={actor}
+                    venues={venues}
+                    onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : (
                   <PartnerPromotions
