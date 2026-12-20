@@ -400,6 +400,8 @@ def test_revoking_db_membership_immediately_blocks_partner_access(verification_m
             db.commit()
 
         # Even with a valid signed token that still mentions venue_id, DB check blocks access
+        assert client.get(f"/api/partner/venues/{venue_id}", headers=headers).status_code == 403
+        assert all(item["id"] != venue_id for item in client.get("/api/partner/venues", headers=headers).json()["items"])
         assert (
             client.get(
                 f"/api/partner/venues/{venue_id}/dishes", headers=headers
@@ -415,3 +417,13 @@ def test_revoking_db_membership_immediately_blocks_partner_access(verification_m
             if user is not None:
                 db.delete(user)
             db.commit()
+
+
+def test_disabled_password_reset_delivery_does_not_log_reset_link(monkeypatch, caplog) -> None:
+    from app.auth_service import _send_password_reset_email
+
+    monkeypatch.setenv("PASSWORD_RESET_EMAIL_ENABLED", "false")
+    marker = "example-sensitive-reset-marker"
+    with caplog.at_level("INFO"):
+        _send_password_reset_email("example@example.test", "Example", f"https://example.test/reset?token={marker}")
+    assert marker not in caplog.text
