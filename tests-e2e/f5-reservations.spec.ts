@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import {
+  SEED_CUSTOMER_EMAIL,
+  SEED_PARTNER_EMAIL,
+  apiLogin,
+  apiRegisterCustomer,
+  signInCustomer,
+  signInPartner,
+} from './support/auth'
 
 // Run with the F5 FastAPI routes and a disposable local database on port 8000.
 const futureDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' })
@@ -33,13 +41,15 @@ async function selectPreferredTime(dialog: Locator) {
 }
 
 async function signIn(page: Page, email: string) {
-  await page.getByLabel('Email', { exact: true }).fill(email)
-  await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
+  await signInCustomer(page, email)
 }
 
-async function openGuestBooking(page: Page) {
+async function openGuestBooking(page: Page, venueName?: string) {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Đặt chỗ', exact: true }).first().press('Enter')
+  const bookButton = venueName
+    ? page.locator('article').filter({ hasText: venueName }).getByRole('button', { name: 'Đặt chỗ', exact: true })
+    : page.getByRole('button', { name: 'Đặt chỗ', exact: true }).first()
+  await bookButton.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
   await expect(dialog).toBeInViewport({ ratio: 0.95 })
   await selectFutureDate(dialog)
@@ -47,7 +57,8 @@ async function openGuestBooking(page: Page) {
   return dialog
 }
 
-async function selectSlotAndSignIn(page: Page, email: string) {
+async function selectSlotAndSignIn(page: Page, email: string, request?: APIRequestContext) {
+  if (request) await apiRegisterCustomer(request, email)
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
   await dialog.getByRole('group', { name: 'Chọn giờ đến' }).locator('button:enabled').first().click()
   await dialog.getByRole('button', { name: 'Đăng nhập để đặt bàn' }).click()
@@ -61,9 +72,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('guest selects an API slot, then the customer creates, tracks and cancels their own reservation', async ({ page, request }) => {
-  await openGuestBooking(page)
+  await openGuestBooking(page, 'Nhà Hàng Việt Xưa Sài Gòn')
   const email = `f5-${randomUUID()}@example.test`
-  const dialog = await selectSlotAndSignIn(page, email)
+  const dialog = await selectSlotAndSignIn(page, email, request)
   await dialog.getByLabel('Email nhận thông báo (không bắt buộc)').fill(email)
   const [created] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/api/reservations') && response.request().method() === 'POST'),
@@ -85,8 +96,9 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   const cancelShortcut = workspace.getByRole('button', { name: `Hủy đặt bàn ${booking.reservation_code}` })
   await expect(cancelShortcut).toHaveCount(0)
 
+  const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
   const partnerDecision = await request.post(`/api/partner/reservations/${booking.id}/confirm`, {
-    headers: { 'X-User-Id': 'f5-browser-test-partner', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': booking.venue_id },
+    headers: { Authorization: `Bearer ${partnerAuth.access_token}` },
   })
   expect(partnerDecision.ok()).toBeTruthy()
   await workspace.getByRole('button', { name: 'Cập nhật' }).click()
@@ -109,19 +121,22 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await page.getByRole('button', { name: 'Lịch của tôi' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
 
+  const otherEmail = `f5-${randomUUID()}@example.test`
+  const otherAuth = await apiRegisterCustomer(request, otherEmail)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await signIn(page, `f5-${randomUUID()}@example.test`)
+  await signIn(page, otherEmail)
   await page.getByRole('button', { name: 'Lịch của tôi' }).click()
   await expect(workspace.getByText('Bạn chưa có yêu cầu đặt bàn.')).toBeVisible()
   expect((await request.get(`/api/reservations/${booking.id}`, {
-    headers: { 'X-User-Id': 'f5-browser-test-other', 'X-User-Role': 'customer' },
+    headers: { Authorization: `Bearer ${otherAuth.access_token}` },
   })).status()).toBe(403)
 })
 
 test('retry after a lost creation response reuses the key and the existing reservation', async ({ page, request }) => {
   await openGuestBooking(page)
-  const dialog = await selectSlotAndSignIn(page, `f5-${randomUUID()}@example.test`)
+  const retryEmail = `f5-${randomUUID()}@example.test`
+  const dialog = await selectSlotAndSignIn(page, retryEmail, request)
   const keys: string[] = []
   await page.route('**/api/reservations', async (route) => {
     const intercepted = route.request()
@@ -131,8 +146,7 @@ test('retry after a lost creation response reuses the key and the existing reser
       const response = await request.post('/api/reservations', {
         data,
         headers: {
-          'X-User-Id': intercepted.headers()['x-user-id'],
-          'X-User-Role': intercepted.headers()['x-user-role'],
+          Authorization: intercepted.headers().authorization ?? '',
         },
       })
       await route.abort('failed')
@@ -154,7 +168,7 @@ test('retry after a lost creation response reuses the key and the existing reser
   await expect(workspace.getByRole('button', { name: /Xem chi tiết DV-/ })).toHaveCount(1)
 })
 
-test('availability errors can be retried and conflicts show the API suggestions', async ({ page }) => {
+test('availability errors can be retried and conflicts show the API suggestions', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/venues/*/availability?*', async (route) => {
     await route.fulfill({ status: 503, json: { detail: 'Temporary interruption' } })
@@ -163,7 +177,7 @@ test('availability errors can be retried and conflicts show the API suggestions'
   await expect(dialog.getByRole('alert')).toContainText('Không tải được khung giờ.')
   await expect(dialog.getByRole('group', { name: 'Chọn giờ đến' })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Thử lại' }).click()
-  await selectSlotAndSignIn(page, `f5-${randomUUID()}@example.test`)
+  await selectSlotAndSignIn(page, `f5-${randomUUID()}@example.test`, request)
   await page.route('**/api/reservations', async (route) => {
     await route.fulfill({ status: 409, json: { detail: { code: 'SLOT_FULL', suggested_slots: ['19:30'] } } })
   })
@@ -176,16 +190,13 @@ test('availability errors can be retried and conflicts show the API suggestions'
 })
 
 test('a confirmed reservation past the online cutoff shows the venue hotline', async ({ page, request }) => {
-  const email = 'f5-cutoff@example.test'
-  const customerId = 'cust-demo-01'
+  const email = SEED_CUSTOMER_EMAIL
+  const custAuth = await apiLogin(request, email, undefined, 'web')
   const seeded = await request.get('/api/reservations/res-demo-001', {
-    headers: { 'X-User-Id': customerId, 'X-User-Role': 'customer' },
+    headers: { Authorization: `Bearer ${custAuth.access_token}` },
   })
   expect(seeded.ok()).toBeTruthy()
   const booking = await seeded.json()
-  await page.addInitScript(({ email, customerId }) => {
-    localStorage.setItem('dinevina:demo-customer:' + email, customerId)
-  }, { email, customerId })
   await page.clock.setFixedTime(new Date(Date.parse(booking.cancellation_deadline) + 1))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
@@ -311,38 +322,11 @@ test('the branch demo preserves booking criteria and uses only frontend availabi
   expect(bookingRequests).toEqual([])
 })
 
-test('the default demo account cancels a confirmed sample in the browser', async ({ page }) => {
-  const detailRequests: string[] = []
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname
-    if (path.startsWith('/api/reservations/') || (path === '/api/reservations' && request.method() !== 'GET')) {
-      detailRequests.push(path)
-    }
-  })
-  await page.route('**/api/reservations?*', (route) =>
-    route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 10 } }),
-  )
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await page.getByRole('button', { name: 'Đăng nhập bản demo' }).click()
-  await page.getByRole('button', { name: 'Lịch của tôi' }).click()
-  const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
-
-  await expect(workspace.getByText('Đã xác nhận', { exact: true })).toBeVisible()
-  await workspace.getByRole('button', { name: 'Hủy đặt bàn DV-MAU01' }).click()
-  await workspace.getByRole('textbox', { name: 'Lý do hủy (bắt buộc)' }).fill('Đổi lịch')
-  await workspace.getByRole('button', { name: 'Xác nhận hủy' }).click()
-  await expect(workspace.getByRole('status')).toContainText('Khách đã hủy')
-  await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Đổi lịch')
-  await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
-  await expect(workspace.getByText('Khách đã hủy', { exact: true })).toBeVisible()
-  await expect(workspace.getByRole('button', { name: 'Hủy đặt bàn DV-MAU01' })).toHaveCount(0)
-  expect(detailRequests).toEqual([])
-})
-
 test('partner enters a cancellation message for the customer email', async ({ page, request }) => {
-  const customerHeaders = { 'X-User-Id': `f5-mail-${randomUUID()}`, 'X-User-Role': 'customer' }
-  const partnerHeaders = { 'X-User-Id': 'partner-001', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': 'v-hcmc-001' }
+  const custAuth = await apiRegisterCustomer(request, `f5-mail-${randomUUID().slice(0, 8)}@example.test`)
+  const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
+  const customerHeaders = { Authorization: `Bearer ${custAuth.access_token}` }
+  const partnerHeaders = { Authorization: `Bearer ${partnerAuth.access_token}` }
   let mailDate = ''
   let time = ''
   for (let offset = 10; offset < 25 && !time; offset += 1) {
@@ -364,8 +348,7 @@ test('partner enters a cancellation message for the customer email', async ({ pa
   const booking = await created.json()
   expect((await request.post(`/api/partner/reservations/${booking.id}/confirm`, { headers: partnerHeaders })).ok()).toBeTruthy()
   await page.goto('http://127.0.0.1:5174/')
-  await page.getByLabel('Tên hiển thị').fill('Chủ quán An')
-  await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+  await signInPartner(page, 'partner-demo')
   await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
   const card = page.locator('article').filter({ hasText: booking.reservation_code })
   await card.getByRole('button', { name: 'Hủy vận hành' }).click()
@@ -376,6 +359,6 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     page.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(),
   ])
   expect(response.status()).toBe(200)
-  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'Chủ quán An' })
+  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'Quản lý Nhà hàng Demo' })
   await expect(card).toContainText('Nhà hàng hủy')
 })

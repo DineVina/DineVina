@@ -5,6 +5,7 @@ from uuid import uuid4
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
 from app.models import DishModel
+from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -13,29 +14,16 @@ VENUE_ID = "v-hcmc-001"
 OTHER_VENUE_ID = "v-hcmc-002"
 UNAPPROVED_VENUE_ID = "v-unapproved-001"
 
-PARTNER_HEADERS = {
-    "X-User-Id": "partner-f4-test",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": VENUE_ID,
-}
-OTHER_PARTNER_HEADERS = {
-    "X-User-Id": "partner-f4-other",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": OTHER_VENUE_ID,
-}
-UNAPPROVED_PARTNER_HEADERS = {
-    "X-User-Id": "partner-f4-unapproved",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": UNAPPROVED_VENUE_ID,
-}
-CUSTOMER_HEADERS = {
-    "X-User-Id": "customer-f4-test",
-    "X-User-Role": "customer",
-}
-ADMIN_HEADERS = {
-    "X-User-Id": "admin-f4-test",
-    "X-User-Role": "administrator",
-}
+ensure_db_seeded()
+PARTNER_HEADERS = bearer_headers("partner-f4-test", "partner_staff", [VENUE_ID])
+OTHER_PARTNER_HEADERS = bearer_headers(
+    "partner-f4-other", "partner_staff", [OTHER_VENUE_ID]
+)
+UNAPPROVED_PARTNER_HEADERS = bearer_headers(
+    "partner-f4-unapproved", "partner_staff", [UNAPPROVED_VENUE_ID]
+)
+CUSTOMER_HEADERS = bearer_headers("customer-f4-test", "customer")
+ADMIN_HEADERS = bearer_headers("admin-f4-test", "administrator")
 
 
 def _hard_delete_dish(dish_id: str) -> None:
@@ -72,14 +60,10 @@ def test_partner_menu_requires_auth_and_strict_owner_rbac() -> None:
 
     res_missing_owned = client.get(
         "/api/partner/venues/v-hcmc-missing/dishes",
-        headers={
-            "X-User-Id": "partner-missing",
-            "X-User-Role": "partner_staff",
-            "X-Partner-Venues": "v-hcmc-missing",
-        },
+        headers=bearer_headers("partner-missing", "partner_staff", []),
     )
-    assert res_missing_owned.status_code == 404
-    assert res_missing_owned.json()["detail"]["code"] == "VENUE_NOT_FOUND"
+    assert res_missing_owned.status_code == 403
+    assert res_missing_owned.json()["detail"]["code"] == "VENUE_ACCESS_DENIED"
 
 
 def test_partner_menu_validation_bounds_and_zero_price_allowed() -> None:

@@ -93,11 +93,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
-function customerHeaders(customerId: string): Record<string, string> {
+function customerHeaders(_customerId?: string): Record<string, string> {
   return {
     ...buildBearerHeader(),
-    'X-User-Id': customerId,
-    'X-User-Role': 'customer',
   }
 }
 
@@ -144,22 +142,6 @@ export function cancelReservation(customerId: string, id: string, reason: string
 
 export function reservationKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-const demoIds = new Map<string, string>()
-
-export function demoCustomerId(email: string) {
-  const key = `dinevina:demo-customer:${email.trim().toLowerCase()}`
-  let id = demoIds.get(key)
-  if (id) return id
-  try {
-    id = localStorage.getItem(key) ?? `demo-customer-${reservationKey()}`
-    localStorage.setItem(key, id)
-  } catch {
-    id ??= `demo-customer-${reservationKey()}`
-  }
-  demoIds.set(key, id)
-  return id
 }
 
 const timeZone = 'Asia/Ho_Chi_Minh'

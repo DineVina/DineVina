@@ -1,0 +1,397 @@
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from app.auth_service import request_password_reset, verify_password
+from app.database import SessionLocal
+from app.main import app, ensure_db_seeded
+from app.models import (
+    PasswordResetTokenModel,
+    UserModel,
+    UserVenueMembershipModel,
+    VenueModel,
+)
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+
+
+def _unique_email(prefix: str = "cust") -> str:
+    return f"{prefix}-{uuid4().hex[:8]}@dinevina.test"
+
+
+def _unique_phone() -> str:
+    digits = str(int(uuid4().hex[:9], 16) % 900000000 + 100000000)
+    return f"0{digits}"
+
+
+def test_seeded_accounts_for_all_three_roles_and_memberships() -> None:
+    ensure_db_seeded()
+    with SessionLocal() as db:
+        customer = db.query(UserModel).filter_by(email="minhanh@dinevina.vn").first()
+        partner = db.query(UserModel).filter_by(email="partner@dinevina.vn").first()
+        admin = db.query(UserModel).filter_by(email="admin@dinevina.vn").first()
+        assert customer is not None and customer.role == "customer"
+        assert partner is not None and partner.role == "partner_staff"
+        assert admin is not None and admin.role == "administrator"
+        assert not customer.password_hash.startswith("Demo")
+        assert verify_password("Demo12345", customer.password_hash)
+
+        venues = {
+            row.venue_id
+            for row in db.query(UserVenueMembershipModel)
+            .filter_by(user_id=partner.id)
+            .all()
+        }
+        assert {"v-hcmc-001", "v-hcmc-002"} <= venues
+
+
+def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid() -> None:
+    ensure_db_seeded()
+    email = _unique_email("reg")
+    phone = _unique_phone()
+
+    bad = client.post(
+        "/api/auth/register",
+        json={
+            "name": "A",
+            "email": "not-an-email",
+            "phone": "12345",
+            "password": "short",
+        },
+    )
+    assert bad.status_code == 422
+
+    weak_pw = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Nguyen Van A",
+            "email": email,
+            "phone": phone,
+            "password": "onlyletters",
+        },
+    )
+    assert weak_pw.status_code == 422
+    assert weak_pw.json()["detail"]["code"] == "WEAK_PASSWORD"
+
+    ok = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Nguyen Van A",
+            "email": email.upper(),
+            "phone": f"+84{phone[1:]}",
+            "password": "Password1",
+        },
+    )
+    assert ok.status_code == 201, ok.text
+    data = ok.json()
+    assert data["role"] == "customer"
+    assert data["email"] == email
+    assert data["phone"] == phone
+    assert data["access_token"]
+
+    with SessionLocal() as db:
+        stored = db.query(UserModel).filter_by(email=email).one()
+        assert stored.password_hash != "Password1"
+        assert stored.password_hash.startswith("scrypt$")
+        assert verify_password("Password1", stored.password_hash)
+
+    dup = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Duplicate",
+            "email": email,
+            "phone": _unique_phone(),
+            "password": "Password1",
+        },
+    )
+    assert dup.status_code == 409
+    assert dup.json()["detail"]["code"] == "EMAIL_TAKEN"
+
+
+def test_login_with_email_or_phone_lockout_and_portal_isolation() -> None:
+    ensure_db_seeded()
+    email = _unique_email("login")
+    phone = _unique_phone()
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Test Diner",
+            "email": email,
+            "phone": phone,
+            "password": "Password1",
+        },
+    )
+    assert reg.status_code == 201
+
+    ok_phone = client.post(
+        "/api/auth/login",
+        json={"identifier": phone, "password": "Password1", "portal": "web"},
+    )
+    assert ok_phone.status_code == 200
+    assert ok_phone.json()["email"] == email
+
+    wrong_portal = client.post(
+        "/api/auth/login",
+        json={"identifier": email, "password": "Password1", "portal": "partner"},
+    )
+    assert wrong_portal.status_code == 403
+    assert wrong_portal.json()["detail"]["code"] == "WRONG_PORTAL"
+    assert wrong_portal.json()["detail"]["email"] == email
+
+    admin_reject_wrong_role = client.post(
+        "/api/auth/login",
+        json={"identifier": email, "password": "Password1", "portal": "admin"},
+    )
+    assert admin_reject_wrong_role.status_code == 401
+    assert admin_reject_wrong_role.json()["detail"]["code"] == "INVALID_CREDENTIALS"
+    assert "attempts_left" not in admin_reject_wrong_role.json()["detail"]
+
+    for remaining in (4, 3, 2, 1, 0):
+        res = client.post(
+            "/api/auth/login",
+            json={"identifier": email, "password": "WrongPass9", "portal": "web"},
+        )
+        assert res.status_code == 401
+        assert res.json()["detail"]["attempts_left"] == remaining
+
+    locked = client.post(
+        "/api/auth/login",
+        json={"identifier": email, "password": "Password1", "portal": "web"},
+    )
+    assert locked.status_code == 423
+    assert locked.json()["detail"]["code"] == "ACCOUNT_LOCKED"
+
+
+def test_partner_registration_creates_draft_venue_and_db_membership() -> None:
+    ensure_db_seeded()
+    email = _unique_email("preg")
+    phone = _unique_phone()
+
+    weak = client.post(
+        "/api/auth/partner/register",
+        json={
+            "venue_name": "Quán Test",
+            "contact_name": "Chủ Quán",
+            "phone": phone,
+            "email": email,
+            "password": "password1",
+        },
+    )
+    assert weak.status_code == 422
+    assert weak.json()["detail"]["code"] == "WEAK_PASSWORD"
+
+    res = client.post(
+        "/api/auth/partner/register",
+        json={
+            "venue_name": "Quán Mới F1",
+            "contact_name": "Chủ Quán F1",
+            "phone": phone,
+            "email": email,
+            "password": "StrongPass1",
+        },
+    )
+    assert res.status_code == 201, res.text
+    venue_id = res.json()["venue_id"]
+    user_id = res.json()["user_id"]
+
+    try:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, venue_id)
+            assert venue is not None and venue.status == "draft"
+            membership = (
+                db.query(UserVenueMembershipModel)
+                .filter_by(user_id=user_id, venue_id=venue_id)
+                .first()
+            )
+            assert membership is not None
+
+        login = client.post(
+            "/api/auth/login",
+            json={"identifier": email, "password": "StrongPass1", "portal": "partner"},
+        )
+        assert login.status_code == 200
+        assert venue_id in login.json()["owned_venue_ids"]
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert client.get(f"/api/partner/venues/{venue_id}", headers=headers).status_code == 200
+        assert client.get("/api/partner/venues/v-hcmc-001/dishes", headers=headers).status_code == 403
+        assert client.get(f"/api/venues/{venue_id}").status_code == 404
+    finally:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, venue_id)
+            if venue is not None:
+                db.delete(venue)
+            user = db.get(UserModel, user_id)
+            if user is not None:
+                db.delete(user)
+            db.commit()
+
+
+def test_profile_get_and_update_me_and_cannot_escalate_role() -> None:
+    ensure_db_seeded()
+    anon = TestClient(app)
+    assert anon.get("/api/me").status_code == 401
+
+    email = _unique_email("me")
+    phone = _unique_phone()
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Before Update",
+            "email": email,
+            "phone": phone,
+            "password": "Password1",
+        },
+    )
+    assert reg.status_code == 201
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    get_res = client.get("/api/me", headers=headers)
+    assert get_res.status_code == 200
+    assert get_res.json()["full_name"] == "Before Update"
+
+    new_phone = _unique_phone()
+    put_res = client.put(
+        "/api/me",
+        headers=headers,
+        json={
+            "full_name": "After Update",
+            "phone": f"+84{new_phone[1:]}",
+            "preferences": {"cuisines": ["Món Nhật"], "area": "Quận 3"},
+            "role": "administrator",
+        },
+    )
+    assert put_res.status_code == 200
+    updated = put_res.json()
+    assert updated["full_name"] == "After Update"
+    assert updated["phone"] == new_phone
+    assert updated["preferences"] == {"cuisines": ["Món Nhật"], "area": "Quận 3"}
+    assert updated["role"] == "customer"
+
+
+def test_password_reset_is_single_use_and_revokes_existing_sessions() -> None:
+    ensure_db_seeded()
+    email = _unique_email("reset")
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Reset Diner",
+            "email": email,
+            "phone": _unique_phone(),
+            "password": "OldPassword1",
+        },
+    )
+    assert reg.status_code == 201
+    old_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    assert client.get("/api/me", headers=old_headers).status_code == 200
+
+    # HTTP endpoint never leaks whether an account exists
+    unknown = client.post("/api/auth/forgot-password", json={"email": "nobody@dinevina.test"})
+    assert unknown.status_code == 200
+    known = client.post("/api/auth/forgot-password", json={"email": email})
+    assert known.status_code == 200
+    assert "token" not in known.json()
+
+    with SessionLocal() as db:
+        raw_token = request_password_reset(db, email)
+    assert raw_token is not None
+
+    bad_reset = client.post(
+        "/api/auth/reset-password",
+        json={"token": "tampered-token", "password": "NewPassword2"},
+    )
+    assert bad_reset.status_code == 400
+    assert bad_reset.json()["detail"]["code"] == "INVALID_RESET_TOKEN"
+
+    ok_reset = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_token, "password": "NewPassword2"},
+    )
+    assert ok_reset.status_code == 200
+    assert ok_reset.json()["email"] == email
+
+    # Single-use token cannot be replayed
+    replay = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_token, "password": "NewPassword3"},
+    )
+    assert replay.status_code == 400
+
+    # Existing session token was revoked by token_version bump
+    assert TestClient(app).get("/api/me", headers=old_headers).status_code == 401
+
+    # Old password fails, new password succeeds
+    old_login = client.post(
+        "/api/auth/login",
+        json={"identifier": email, "password": "OldPassword1", "portal": "web"},
+    )
+    assert old_login.status_code == 401
+    new_login = client.post(
+        "/api/auth/login",
+        json={"identifier": email, "password": "NewPassword2", "portal": "web"},
+    )
+    assert new_login.status_code == 200
+
+    # Expired token is rejected
+    with SessionLocal() as db:
+        expired_raw = request_password_reset(db, email)
+        row = db.query(PasswordResetTokenModel).filter_by(used_at=None).first()
+        assert row is not None
+        row.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        db.commit()
+    assert expired_raw is not None
+    expired_res = client.post(
+        "/api/auth/reset-password",
+        json={"token": expired_raw, "password": "AnotherPassword4"},
+    )
+    assert expired_res.status_code == 400
+    assert expired_res.json()["detail"]["code"] == "INVALID_RESET_TOKEN"
+
+
+def test_revoking_db_membership_immediately_blocks_partner_access() -> None:
+    ensure_db_seeded()
+    email = _unique_email("revoke")
+    reg = client.post(
+        "/api/auth/partner/register",
+        json={
+            "venue_name": "Quán Thu Hồi",
+            "contact_name": "Partner Revoke",
+            "phone": _unique_phone(),
+            "email": email,
+            "password": "StrongPass1",
+        },
+    )
+    assert reg.status_code == 201
+    user_id = reg.json()["user_id"]
+    venue_id = reg.json()["venue_id"]
+
+    try:
+        login = client.post(
+            "/api/auth/login",
+            json={"identifier": email, "password": "StrongPass1", "portal": "partner"},
+        )
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert client.get(f"/api/partner/venues/{venue_id}", headers=headers).status_code == 200
+
+        with SessionLocal() as db:
+            db.query(UserVenueMembershipModel).filter_by(
+                user_id=user_id, venue_id=venue_id
+            ).delete()
+            db.commit()
+
+        # Even with a valid signed token that still mentions venue_id, DB check blocks access
+        assert (
+            client.get(
+                f"/api/partner/venues/{venue_id}/dishes", headers=headers
+            ).status_code
+            == 403
+        )
+    finally:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, venue_id)
+            if venue is not None:
+                db.delete(venue)
+            user = db.get(UserModel, user_id)
+            if user is not None:
+                db.delete(user)
+            db.commit()

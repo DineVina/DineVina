@@ -12,21 +12,16 @@ from app.models import (
     ReservationStatusHistoryModel,
     VenueBlockedSlotModel,
 )
+from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
 VENUE_ID = "v-hcmc-001"
 TEST_RESERVATION_PREFIX = "f7-test-"
-PARTNER_HEADERS = {
-    "X-User-Id": "partner-f7-test",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": VENUE_ID,
-}
-ADMIN_HEADERS = {
-    "X-User-Id": "admin-f7-test",
-    "X-User-Role": "administrator",
-}
-CUSTOMER_HEADERS = {"X-User-Id": "customer-f7-test", "X-User-Role": "customer"}
+ensure_db_seeded()
+PARTNER_HEADERS = bearer_headers("partner-f7-test", "partner_staff", [VENUE_ID])
+ADMIN_HEADERS = bearer_headers("admin-f7-test", "administrator")
+CUSTOMER_HEADERS = bearer_headers("customer-f7-test", "customer")
 
 
 def _cleanup_f7_test_rows() -> None:
@@ -153,11 +148,7 @@ def test_partner_endpoints_reject_customer_role_and_foreign_venue() -> None:
         headers=CUSTOMER_HEADERS,
     )
     assert response.status_code == 403
-    foreign = {
-        "X-User-Id": "other-partner",
-        "X-User-Role": "partner_staff",
-        "X-Partner-Venues": "v-hcmc-002",
-    }
+    foreign = bearer_headers("other-partner", "partner_staff", ["v-hcmc-002"])
     response = client.get(
         f"/api/partner/venues/{VENUE_ID}/availability-settings", headers=foreign
     )
@@ -234,11 +225,11 @@ def test_uc_p04_admin_write_blocked_and_uneditable_venue_rejected() -> None:
     assert admin_put.status_code == 403
     assert admin_put.json()["detail"]["code"] == "FORBIDDEN_ROLE"
 
-    unapproved_headers = {
-        "X-User-Id": "partner-f7-test",
-        "X-User-Role": "partner_staff",
-        "X-Partner-Venues": "v-unapproved-001",
-    }
+    unapproved_headers = bearer_headers(
+        "partner-f7-unapproved",
+        "partner_staff",
+        ["v-unapproved-001"],
+    )
     unapproved_put = client.put(
         "/api/partner/venues/v-unapproved-001/availability-settings",
         headers=unapproved_headers,
@@ -476,7 +467,7 @@ def test_f5_booking_and_confirm_enforce_f7_hours_capacity_and_blocks() -> None:
     _reset_settings()
     target_day = _open_future_date(18)
     target_date = target_day.isoformat()
-    f7_customer = {"X-User-Id": "f7-test-cust-sync", "X-User-Role": "customer"}
+    f7_customer = bearer_headers("f7-test-cust-sync", "customer")
 
     # Narrow Tuesday..Sunday opening hours to 17:00-21:00 and capacity to 8
     narrowed = _settings_payload(capacity=8)
@@ -798,14 +789,15 @@ def test_postgresql_concurrent_revision_and_capacity_safety() -> None:
     )
     assert cap_res.status_code == 200
 
+    conc_headers = [
+        bearer_headers(f"f7-test-conc-{idx}", "customer") for idx in range(5)
+    ]
+
     def _book_slot(idx: int) -> int:
         with TestClient(app) as local_client:
             res = local_client.post(
                 "/api/reservations",
-                headers={
-                    "X-User-Id": f"f7-test-conc-{idx}",
-                    "X-User-Role": "customer",
-                },
+                headers=conc_headers[idx],
                 json={
                     "venue_id": VENUE_ID,
                     "reserved_date": target_date,
