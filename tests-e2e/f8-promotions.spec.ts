@@ -7,7 +7,7 @@ const PARTNER_URL = 'http://127.0.0.1:5174'
 const ADMIN_URL = 'http://127.0.0.1:5175'
 
 test.describe('F8 Promotions Moderation & Visibility Flow', () => {
-  test('partner creates draft and submits, admin rejects then approves revision, customer sees live offer until suspended', async ({ page }) => {
+  test('partner creates draft and submits, admin rejects then approves revision, customer sees live offer until suspended', async ({ page }, testInfo) => {
     const suffix = randomUUID().slice(0, 6)
     const titleV1 = `Ưu đãi E2E V1 ${suffix}`
     const titleV2 = `Ưu đãi E2E V2 ${suffix}`
@@ -34,9 +34,15 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await expect(partnerCardV1).toBeVisible()
     await expect(partnerCardV1).toContainText('Bản nháp')
 
-    // Draft must NOT be visible on Customer Portal
+    const activeOffers = page.getByRole('region', { name: 'Ưu đãi đang có hiệu lực' })
+    const expectOffersLoaded = async () => {
+      await expect(activeOffers.locator('.result-count')).toHaveText(/^\d+ ưu đãi$/)
+      await expect(activeOffers.getByRole('alert')).toHaveCount(0)
+    }
+
+    // Draft must stay hidden after the public list finishes loading.
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('heading', { name: 'Ưu đãi đang có hiệu lực' })).toBeVisible()
+    await expectOffersLoaded()
     await expect(page.locator('.live-promo-card', { hasText: titleV1 })).toHaveCount(0)
 
     // 2. Partner submits draft -> pending
@@ -58,6 +64,9 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await adminCardV1.getByLabel('Lý do từ chối').fill(rejectReason)
     await adminCardV1.getByRole('button', { name: 'Xác nhận từ chối' }).click()
     await expect(adminCardV1).toContainText('Bị từ chối')
+    const adminCardV1Evidence = testInfo.outputPath('f8-admin-rejected.png')
+    await adminCardV1.screenshot({ path: adminCardV1Evidence })
+    await testInfo.attach('f8-admin-rejected', { path: adminCardV1Evidence, contentType: 'image/png' })
 
     // 4. Partner sees rejection reason, edits to V2, submits, and Admin approves V2
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
@@ -84,6 +93,9 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
     const homePromo = page.locator('.live-promo-card', { hasText: titleV2 })
     await expect(homePromo).toBeVisible()
+    const homePromoEvidence = testInfo.outputPath('f8-approved-offer-public.png')
+    await homePromo.screenshot({ path: homePromoEvidence })
+    await testInfo.attach('f8-approved-offer-public', { path: homePromoEvidence, contentType: 'image/png' })
     await homePromo.getByRole('button', { name: 'Xem nhà hàng →' }).click()
 
     const detailDialog = page.getByRole('dialog', { name: /Chi tiết Nhà Hàng Việt Xưa Sài Gòn/ })
@@ -117,6 +129,7 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await expect(adminCardV3).toContainText('Tạm ngưng')
 
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await expectOffersLoaded()
     await expect(page.locator('.live-promo-card', { hasText: titleV2 })).toHaveCount(0)
     await expect(page.locator('.live-promo-card', { hasText: titleV3 })).toHaveCount(0)
   })
