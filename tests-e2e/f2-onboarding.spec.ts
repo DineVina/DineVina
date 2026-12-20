@@ -81,7 +81,7 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
-    await expect(page.getByRole('heading', { name: 'Duyệt hồ sơ nhà hàng (Onboarding F2)' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Duyệt hồ sơ nhà hàng (F2)' })).toBeVisible()
 
     const adminCardV1 = page.locator('article.onboard-card', { hasText: venueV1 })
     await expect(adminCardV1).toBeVisible()
