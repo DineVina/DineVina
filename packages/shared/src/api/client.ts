@@ -32,7 +32,7 @@ export function getPortalUrl(portal: PortalKind): string {
   }
 
   const domainMap: Record<PortalKind, string> = {
-    web: 'https://dinevina-demo.duckdns.org',
+    web: 'https://dinevina.duckdns.org',
     partner: 'https://dinevina-partner.duckdns.org',
     admin: 'https://dinevina-admin.duckdns.org',
   }
