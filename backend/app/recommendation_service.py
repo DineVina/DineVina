@@ -23,6 +23,7 @@ from .availability_service import (
     expire_due_reservations,
     get_or_create_settings,
 )
+from .event_capacity import active_event_seats_by_venue_date
 from .models import ReservationModel, VenueAvailabilitySettingsModel, VenueModel
 from .promotions_service import get_active_public_promotions_by_venue
 from .schemas import (
@@ -880,6 +881,8 @@ def _batch_calculate_availability(
     occupied_by_venue_time: dict[tuple[str, str], int] = defaultdict(int)
     for res in reservation_rows:
         occupied_by_venue_time[(res.venue_id, res.reserved_time)] += res.party_size
+    for key, event_seats in active_event_seats_by_venue_date(db, venue_ids, date_value).items():
+        occupied_by_venue_time[key] += event_seats
 
     out: dict[str, VenueAvailabilityOut] = {}
     for venue in venues:
