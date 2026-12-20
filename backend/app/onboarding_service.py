@@ -577,8 +577,13 @@ def update_partner_venue_draft(
         )
 
     now_utc = datetime.now(UTC)
+    price_label = payload.price_range.strip()
+    # The edit form can send the previous generated label along with new budgets.
+    previous_generated_label = format_price_range(latest.min_budget_vnd, latest.max_budget_vnd)
+    if price_label == latest.price_range == previous_generated_label:
+        price_label = ""
     formatted_price = format_price_range(
-        payload.min_budget_vnd, payload.max_budget_vnd, payload.price_range
+        payload.min_budget_vnd, payload.max_budget_vnd, price_label
     )
     venue.updated_at = now_utc
     venue.updated_by = actor.user_id
