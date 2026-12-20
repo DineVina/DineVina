@@ -11,10 +11,20 @@ from sqlalchemy.orm import Session, selectinload
 from .auth import (
     SESSION_COOKIE_NAME,
     ActorContext,
-    allow_demo_login,
     get_current_actor,
     issue_session_token,
     require_roles,
+)
+from .auth_service import (
+    DEFAULT_SESSION_TTL_SECONDS,
+    REMEMBER_SESSION_TTL_SECONDS,
+    authenticate_user,
+    get_user_venue_ids,
+    register_customer,
+    register_partner,
+    request_password_reset,
+    reset_password_with_token,
+    update_user_profile,
 )
 from .availability_service import (
     calculate_public_availability,
@@ -35,7 +45,7 @@ from .menu_service import (
     list_partner_menu,
     update_partner_dish,
 )
-from .models import DishModel, VenueModel
+from .models import DishModel, UserModel, VenueModel
 from .onboarding_service import (
     admin_approve_venue,
     admin_get_venue,
@@ -81,7 +91,6 @@ from .schemas import (
     AdminPromotionListResponse,
     AdminVenueListResponse,
     AppliedFiltersOut,
-    AuthSessionCreateIn,
     AuthSessionOut,
     AvailabilitySettingsOut,
     AvailabilitySettingsUpdateIn,
@@ -91,6 +100,8 @@ from .schemas import (
     DishOut,
     DishUpdateIn,
     FilterOptionsOut,
+    ForgotPasswordIn,
+    LoginIn,
     MenuCategoryOut,
     PartnerCancelIn,
     PartnerDashboardOut,
@@ -110,14 +121,21 @@ from .schemas import (
     RecommendationOptionsOut,
     RecommendationRequestIn,
     RecommendationResponseOut,
+    RegisterCustomerIn,
+    RegisterPartnerIn,
+    RegisterPartnerOut,
     ReservationCreateIn,
     ReservationListResponse,
     ReservationNoShowIn,
     ReservationOut,
     ReservationReasonIn,
+    ResetPasswordIn,
+    ResetPasswordOut,
     StaffPromotionOut,
     StaffVenueOut,
     TimeSlotInfo,
+    UserProfileOut,
+    UserProfileUpdateIn,
     VenueApproveIn,
     VenueAvailabilityOut,
     VenueDetailOut,
@@ -133,11 +151,11 @@ from .security import (
     classify_portal_origin,
     get_cors_allow_origin_regex,
     get_cors_allow_origins,
-    is_role_allowed_for_portal,
     portal_boundary_enabled,
     portal_origin_middleware,
 )
 from .seed import (
+    seed_f1_accounts,
     seed_f2_onboarding,
     seed_f3_database,
     seed_f5_database,
@@ -162,6 +180,7 @@ def ensure_db_seeded() -> None:
         Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         seed_f3_database(session, force_refresh=False)
+        seed_f1_accounts(session)
         seed_f2_onboarding(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
         seed_f7_availability_dashboard(session, force_refresh=False)
@@ -196,9 +215,6 @@ app.add_middleware(
     allow_headers=[
         "Authorization",
         "Content-Type",
-        "X-User-Id",
-        "X-User-Role",
-        "X-Partner-Venues",
     ],
 )
 
@@ -272,32 +288,9 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/api/auth/session", response_model=AuthSessionOut)
-def create_auth_session(
-    payload: AuthSessionCreateIn,
-    request: Request,
-    response: Response,
-) -> AuthSessionOut:
-    if not allow_demo_login():
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "DEMO_LOGIN_DISABLED",
-                "message": "Demo session issuance is disabled in this environment.",
-            },
-        )
-    if portal_boundary_enabled():
-        portal = classify_portal_origin(request.headers.get("origin"))
-        if portal and not is_role_allowed_for_portal(portal, payload.role):
-            raise HTTPException(
-                status_code=403,
-                detail={
-                    "code": "FORBIDDEN_PORTAL_ORIGIN",
-                    "message": f"Role '{payload.role}' cannot authenticate from portal '{portal}'.",
-                },
-            )
-    venues = sorted({v.strip() for v in payload.venue_ids if v.strip()})
-    token, expires_at = issue_session_token(payload.user_id, payload.role, venues)
+def _set_session_cookie(
+    request: Request, response: Response, token: str, max_age: int
+) -> None:
     is_https = (
         request.headers.get("x-forwarded-proto", "").lower() == "https"
         or request.url.scheme == "https"
@@ -308,26 +301,136 @@ def create_auth_session(
         httponly=True,
         secure=is_https,
         samesite="lax",
-        max_age=86_400,
+        max_age=max_age,
         path="/",
     )
+
+
+def _issue_user_session(
+    request: Request,
+    response: Response,
+    user: UserModel,
+    venue_ids: list[str],
+    remember: bool = False,
+) -> AuthSessionOut:
+    ttl = REMEMBER_SESSION_TTL_SECONDS if remember else DEFAULT_SESSION_TTL_SECONDS
+    token, expires_at = issue_session_token(
+        user.id,
+        user.role,
+        venue_ids,
+        ttl_seconds=ttl,
+        token_version=user.token_version or 1,
+    )
+    _set_session_cookie(request, response, token, ttl)
     return AuthSessionOut(
-        user_id=payload.user_id.strip(),
-        role=payload.role,
-        owned_venue_ids=venues,
+        user_id=user.id,
+        role=user.role,
+        owned_venue_ids=venue_ids,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        preferences=dict(user.preferences or {}),
         access_token=token,
         expires_at=expires_at,
+    )
+
+
+def _serialize_user_profile(user: UserModel, venue_ids: list[str]) -> UserProfileOut:
+    return UserProfileOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        role=user.role,
+        owned_venue_ids=venue_ids,
+        preferences=dict(user.preferences or {}),
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+@app.post("/api/auth/register", response_model=AuthSessionOut, status_code=201)
+def register_customer_endpoint(
+    payload: RegisterCustomerIn,
+    request: Request,
+    response: Response,
+    db: Session = _DB_DEPENDENCY,
+) -> AuthSessionOut:
+    ensure_db_seeded()
+    user = register_customer(
+        db,
+        name=payload.name,
+        email=payload.email,
+        phone=payload.phone,
+        password=payload.password,
+    )
+    return _issue_user_session(request, response, user, [])
+
+
+@app.post(
+    "/api/auth/partner/register",
+    response_model=RegisterPartnerOut,
+    status_code=201,
+)
+def register_partner_endpoint(
+    payload: RegisterPartnerIn,
+    db: Session = _DB_DEPENDENCY,
+) -> RegisterPartnerOut:
+    ensure_db_seeded()
+    user, venue = register_partner(
+        db,
+        venue_name=payload.venue_name,
+        contact_name=payload.contact_name,
+        phone=payload.phone,
+        email=payload.email,
+        password=payload.password,
+    )
+    return RegisterPartnerOut(
+        status="ok",
+        user_id=user.id,
+        email=user.email,
+        venue_id=venue.id,
+    )
+
+
+@app.post("/api/auth/login", response_model=AuthSessionOut)
+def login_endpoint(
+    payload: LoginIn,
+    request: Request,
+    response: Response,
+    db: Session = _DB_DEPENDENCY,
+) -> AuthSessionOut:
+    ensure_db_seeded()
+    portal = payload.portal
+    if portal_boundary_enabled():
+        origin_portal = classify_portal_origin(request.headers.get("origin"))
+        if origin_portal:
+            portal = origin_portal
+    user, venue_ids = authenticate_user(
+        db,
+        identifier=payload.identifier,
+        password=payload.password,
+        portal=portal,
+    )
+    return _issue_user_session(
+        request, response, user, venue_ids, remember=payload.remember
     )
 
 
 @app.get("/api/auth/session", response_model=AuthSessionOut)
 def read_auth_session(
     actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
 ) -> AuthSessionOut:
+    user = db.get(UserModel, actor.user_id)
     return AuthSessionOut(
         user_id=actor.user_id,
         role=actor.role,
         owned_venue_ids=sorted(actor.owned_venue_ids),
+        email=user.email if user else None,
+        full_name=user.full_name if user else None,
+        phone=user.phone if user else None,
+        preferences=dict(user.preferences or {}) if user else {},
     )
 
 
@@ -335,6 +438,66 @@ def read_auth_session(
 def delete_auth_session(response: Response) -> dict[str, str]:
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "signed_out"}
+
+
+@app.post("/api/auth/forgot-password")
+def forgot_password_endpoint(
+    payload: ForgotPasswordIn,
+    db: Session = _DB_DEPENDENCY,
+) -> dict[str, str]:
+    ensure_db_seeded()
+    request_password_reset(db, payload.email)
+    return {
+        "status": "ok",
+        "message": "Nếu email tồn tại, chúng tôi đã gửi liên kết đặt lại mật khẩu.",
+    }
+
+
+@app.post("/api/auth/reset-password", response_model=ResetPasswordOut)
+def reset_password_endpoint(
+    payload: ResetPasswordIn,
+    db: Session = _DB_DEPENDENCY,
+) -> ResetPasswordOut:
+    ensure_db_seeded()
+    user = reset_password_with_token(
+        db,
+        raw_token=payload.token,
+        new_password=payload.password,
+    )
+    return ResetPasswordOut(status="ok", email=user.email)
+
+
+@app.get("/api/me", response_model=UserProfileOut)
+def get_my_profile(
+    actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> UserProfileOut:
+    user = db.get(UserModel, actor.user_id)
+    if user is None or user.status != "active":
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "AUTH_REQUIRED",
+                "message": "Tài khoản không tồn tại hoặc đã bị khóa.",
+            },
+        )
+    return _serialize_user_profile(user, get_user_venue_ids(db, user.id))
+
+
+@app.put("/api/me", response_model=UserProfileOut)
+def update_my_profile(
+    payload: UserProfileUpdateIn,
+    actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> UserProfileOut:
+    user = update_user_profile(
+        db,
+        user_id=actor.user_id,
+        full_name=payload.full_name,
+        phone=payload.phone,
+        preferences=payload.preferences,
+    )
+    return _serialize_user_profile(user, get_user_venue_ids(db, user.id))
 
 
 @app.get("/api/supabase-status")
