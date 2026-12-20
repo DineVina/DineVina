@@ -20,3 +20,7 @@ Out of scope: social OAuth (Google/Facebook), 2FA/MFA, account deletion policy.
 3. **DB-backed authorization:** `get_current_actor()` verifies token signature/expiry, loads `users` + `user_venue_memberships` from DB, checks `status == "active"` and `token_version`, and ignores spoofed `X-User-*` headers (`401 AUTH_REQUIRED`).
 4. **Profile:** Authenticated user reads/updates `full_name`, `phone`, and `preferences` via `GET/PUT /api/me` without being able to change `role` or `owned_venue_ids`.
 5. **Password recovery:** Forgot-password returns `200` regardless of account existence. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes, are single-use, and increment `token_version` to revoke prior sessions.
+
+### Email ownership verification for new accounts
+
+New customer and partner registrations remain `pending_verification` and do not receive a session. Send a single-use verification link to the registration address; the token expires after 24 hours and only its digest is stored. Activating the link permits password login. Invalid, expired and previously used links are rejected. A generic resend endpoint limits resends for an account to one per minute. If SMTP fails during registration, rollback permits a fresh retry. Existing accounts are not changed by this feature and are not asserted to be verified. See [ADR 0006](../../../docs/adr/0006-f1-email-ownership-verification.md) for SMTP, failure and migration tradeoffs.

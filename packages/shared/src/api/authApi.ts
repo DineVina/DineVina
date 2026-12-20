@@ -122,16 +122,14 @@ export async function registerCustomerAccount(payload: {
   email: string
   phone: string
   password: string
-}): Promise<AuthSession> {
+}): Promise<{ status: string; email: string }> {
   const response = await apiFetch('/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
   if (!response.ok) throw await readAuthError(response)
-  const session = (await response.json()) as AuthSession
-  if (session.access_token) setStoredAccessToken(session.access_token)
-  return session
+  return (await response.json()) as { status: string; email: string }
 }
 
 export async function registerPartnerAccount(payload: {
@@ -210,4 +208,19 @@ export async function clearAuthSession(): Promise<void> {
   } catch {
     // Best-effort cookie revocation.
   }
+}
+
+
+export async function verifyEmailApi(token: string): Promise<void> {
+  const response = await apiFetch('/api/auth/verify-email', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+  })
+  if (!response.ok) throw await readAuthError(response)
+}
+
+export async function resendVerificationApi(email: string): Promise<void> {
+  const response = await apiFetch('/api/auth/resend-verification', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+  })
+  if (!response.ok) throw await readAuthError(response)
 }
