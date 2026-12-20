@@ -418,6 +418,7 @@ class EventInquiryModel(Base):
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     occasion: Mapped[str] = mapped_column(String(160), nullable=False)
     preferred_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    preferred_time: Mapped[str] = mapped_column(String(5), nullable=False, default="19:00")
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
     budget_min_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     budget_max_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -434,6 +435,34 @@ class EventInquiryModel(Base):
     )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel")
+
+
+class EventProposalModel(Base):
+    __tablename__ = "event_proposals"
+    __table_args__ = (UniqueConstraint("inquiry_id", "version", name="uq_event_proposal_version"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    inquiry_id: Mapped[str] = mapped_column(ForeignKey("event_inquiries.id", ondelete="CASCADE"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    menu: Mapped[str] = mapped_column(Text, nullable=False)
+    room: Mapped[str] = mapped_column(String(200), nullable=False)
+    price_vnd: Mapped[int] = mapped_column(Integer, nullable=False)
+    terms: Mapped[str] = mapped_column(Text, nullable=False)
+    preferred_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EventActivityModel(Base):
+    __tablename__ = "event_activities"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    inquiry_id: Mapped[str] = mapped_column(ForeignKey("event_inquiries.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 
