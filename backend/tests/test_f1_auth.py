@@ -427,3 +427,160 @@ def test_disabled_password_reset_delivery_does_not_log_reset_link(monkeypatch, c
     with caplog.at_level("INFO"):
         _send_password_reset_email("example@example.test", "Example", f"https://example.test/reset?token={marker}")
     assert marker not in caplog.text
+
+
+def test_reset_password_with_token_enforces_single_use_and_bumps_token_version(
+    verification_mail,
+) -> None:
+    from app.auth_service import reset_password_with_token
+    from fastapi import HTTPException
+
+    ensure_db_seeded()
+    email = _unique_email("reset-single-use")
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Single Use Diner",
+            "email": email,
+            "phone": _unique_phone(),
+            "password": "InitPassword1",
+        },
+    )
+    assert reg.status_code == 201
+    access_token = _verify_login(email, "InitPassword1", verification_mail)["access_token"]
+    old_headers = {"Authorization": f"Bearer {access_token}"}
+    assert client.get("/api/me", headers=old_headers).status_code == 200
+
+    with SessionLocal() as db:
+        user_before = db.query(UserModel).filter_by(email=email).first()
+        assert user_before is not None
+        initial_version = user_before.token_version or 1
+        raw_token = request_password_reset(db, email)
+    assert raw_token is not None
+
+    with SessionLocal() as db:
+        updated = reset_password_with_token(
+            db, raw_token=raw_token, new_password="NextPassword2"
+        )
+        assert updated.token_version == initial_version + 1
+        assert verify_password("NextPassword2", updated.password_hash)
+
+    # Prior session must be rejected after token_version increment
+    assert TestClient(app).get("/api/me", headers=old_headers).status_code == 401
+
+    # Replaying the same reset token must fail with 400 INVALID_RESET_TOKEN
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as exc_info:
+            reset_password_with_token(
+                db, raw_token=raw_token, new_password="ThirdPassword3"
+            )
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.detail["code"] == "INVALID_RESET_TOKEN"
+
+        user_after = db.query(UserModel).filter_by(email=email).first()
+        assert user_after is not None
+        assert user_after.token_version == initial_version + 1
+        assert verify_password("NextPassword2", user_after.password_hash)
+
+
+def test_password_reset_queries_apply_for_update_in_canonical_order_on_postgresql(
+    monkeypatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from app.auth_service import (
+        _hash_reset_token,
+        _is_postgresql,
+        reset_password_with_token,
+    )
+    from sqlalchemy.dialects import postgresql, sqlite
+
+    monkeypatch.setattr("app.auth_service._send_password_reset_email", lambda *_a: None)
+    pg_dialect = postgresql.dialect()
+    sqlite_dialect = sqlite.dialect()
+
+    assert _is_postgresql(SimpleNamespace(bind=SimpleNamespace(dialect=sqlite_dialect))) is False
+    assert _is_postgresql(SimpleNamespace(bind=SimpleNamespace(dialect=pg_dialect))) is True
+
+    # 1) Verify request_password_reset locks users -> password_reset_tokens
+    now = datetime.now(UTC)
+    fake_user = SimpleNamespace(
+        id="u-pg-1",
+        email="pg-lock@dinevina.test",
+        full_name="PG Lock User",
+        role="customer",
+        status="active",
+        password_hash="old-hash",
+        token_version=1,
+        failed_login_attempts=0,
+        locked_until=None,
+        updated_at=now,
+    )
+    existing_token = SimpleNamespace(used_at=None)
+    request_sql: list[str] = []
+
+    class _FakeRequestSession:
+        bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        def scalar(self, stmt):
+            request_sql.append(str(stmt.compile(dialect=pg_dialect)))
+            return fake_user
+
+        def scalars(self, stmt):
+            request_sql.append(str(stmt.compile(dialect=pg_dialect)))
+            return SimpleNamespace(all=lambda: [existing_token])
+
+        def add(self, _obj):
+            return None
+
+        def commit(self):
+            return None
+
+    issued = request_password_reset(_FakeRequestSession(), fake_user.email)
+    assert issued is not None
+    assert existing_token.used_at is not None
+    assert len(request_sql) == 2
+    assert "FROM users" in request_sql[0] and "FOR UPDATE" in request_sql[0]
+    assert (
+        "FROM password_reset_tokens" in request_sql[1]
+        and "FOR UPDATE" in request_sql[1]
+    )
+
+    # 2) Verify reset_password_with_token looks up user_id unlocked, then locks
+    #    users -> password_reset_tokens in canonical order
+    fake_record = SimpleNamespace(
+        user_id=fake_user.id,
+        token_hash=_hash_reset_token(issued),
+        expires_at=now + timedelta(minutes=30),
+        used_at=None,
+    )
+    reset_sql: list[str] = []
+    reset_returns = [fake_user.id, fake_user, fake_record]
+
+    class _FakeResetSession:
+        bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        def scalar(self, stmt):
+            reset_sql.append(str(stmt.compile(dialect=pg_dialect)))
+            return reset_returns.pop(0)
+
+        def commit(self):
+            return None
+
+        def refresh(self, _obj):
+            return None
+
+    updated = reset_password_with_token(
+        _FakeResetSession(), raw_token=issued, new_password="PgPassword2"
+    )
+    assert updated is fake_user
+    assert fake_user.token_version == 2
+    assert fake_record.used_at is not None
+    assert len(reset_sql) == 3
+    assert "FROM password_reset_tokens" in reset_sql[0]
+    assert "FOR UPDATE" not in reset_sql[0]
+    assert "FROM users" in reset_sql[1] and "FOR UPDATE" in reset_sql[1]
+    assert (
+        "FROM password_reset_tokens" in reset_sql[2]
+        and "FOR UPDATE" in reset_sql[2]
+    )
