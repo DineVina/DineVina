@@ -4,7 +4,7 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Sprint / Milestone**: PA3 (Sprint 3 — Build B2)  
-**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59), Load Benchmark (`PERF-01`), & F3 E2E Pending  
+**Status**: Backend Verified (SQLite & PostgreSQL); Bilingual UI, API-Driven Filters & F3 E2E Verified; `PERF-01` Load Benchmark Pending  
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
 **Scope**: End-to-End Implementation of Functional Group F3 ([PA3 Vision §5.3](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md))  
 **Functional Requirements Realized**: `FR-3.1` – `FR-3.5`, `PERF-01`, `PERF-04`  
@@ -41,9 +41,13 @@ As a customer with specific dining constraints, I want to filter restaurants by 
 **Acceptance Scenarios**:
 1. **Given** approved venues across Ho Chi Minh City districts, **When** a customer filters by `district=Quận 1` and `cuisine=Ẩm thực Việt`, **Then** only approved venues matching both criteria are returned.
 2. **Given** a customer with a budget limit of `350000` VND/person (`max_budget=350000`) and a group of `40` guests (`party_size=40`), **When** the query is submitted, **Then** only approved venues with `min_budget_vnd <= 350000` and `max_capacity >= 40` are returned.
-3. **Given** a customer requiring private rooms (`amenity=Phòng riêng`), **When** the filter is applied, **Then** only approved venues containing `"Phòng riêng"` in their amenities list are returned.
+3. **Given** a customer requiring private rooms, **When** the filter is applied, **Then** only approved venues with a recognized equivalent amenity (such as `Phòng riêng` or `Private Room`) are returned.
 4. **Given** invalid numeric filter parameters (e.g., `party_size=0`, `min_budget=-50000`, or `min_budget > max_budget`), **When** the request is sent, **Then** the API returns HTTP `422 Unprocessable Entity` with a clear validation error message.
-5. **Given** the frontend initialization flow, **When** the UI requests `GET /api/venues/filters`, **Then** the API returns distinct districts, cuisines, amenities, budget bounds, and maximum capacity aggregated strictly from approved venues.
+5. **Given** the frontend initialization flow, **When** the UI requests `GET /api/venues/filters`, **Then** available districts, cuisines, amenities, budget bounds, and maximum capacity are derived strictly from approved venues, and recognized equivalent values appear as one selectable option in the current language.
+6. **Given** approved venues stored with `Quận 1` and `District 1`, **When** the customer selects the corresponding district in either language, **Then** both venues match and the filter displays one option, `Quận 1` in Vietnamese or `District 1` in English. The same rule applies to explicitly mapped equivalent cuisine and amenity values, including `Phòng riêng` and `Private Room`.
+7. **Given** a selected filter and search results, **When** the customer switches between Vietnamese and English, **Then** the selected meaning and matching results remain unchanged; restaurant and dish names remain as entered.
+
+**Matching boundary:** Merge only explicitly recognized equivalents; preserve unknown values and make them selectable without guessing their translation or equivalence. Language selection must not weaken the approved-only rule. Existing API clients using stored Vietnamese or English values must continue to work. Implemented via `backend/app/filter_taxonomy.py` and documented in [ADR 0006](../../../docs/adr/0006-bilingual-customer-i18n-and-f3-filter-taxonomy.md).
 
 ---
 
@@ -62,6 +66,7 @@ As a customer who selected a venue card from the discovery list, I want to open 
 * **Public Access**: No authentication token or geolocation permission is required for any F3 endpoint.
 * **Approved-Only Guardrail**: Enforced at the SQLAlchemy query layer (`VenueModel.status == "approved"`).
 * **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label` (`"Sample Data — PA3 Validated Fixture"`).
+* **Customer language**: The bilingual requirements for the whole customer application are specified in [Customer language specification](customer-language.md). Restaurant and dish names are never translated automatically.
 * **Performance (`PERF-01`, `PERF-04`)**: List APIs default to 20 and cap at 50 items per page (verified). Vision targets $p95 \le 300\text{ ms}$ at 50 req/s against 1,000 labeled fixture venues for 5 minutes (**unverified**: no load test recorded yet).
 
 ---
@@ -71,6 +76,7 @@ As a customer who selected a venue card from the discovery list, I want to open 
 | Criterion / Area | Evidence | Status & Known Limits |
 | :--- | :--- | :--- |
 | `FR-3.1`–`FR-3.5` Backend API (`UC-C04`, `UC-C05`) | `backend/app/main.py` (`/api/venues`, `/api/venues/filters`, `/api/venues/{venue_id}` + `/api/v1/restaurants/*` aliases); `backend/tests/test_f3_discovery.py` | **Verified (SQLite & PostgreSQL 17):** 24/24 local integration tests pass on both SQLite and `postgres:17-alpine`; 2 Supabase rollout tests skipped without `.env`. |
-| `FR-3.2`, `FR-3.5` Frontend Discovery UI | `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `frontend/src/VenueDetailModal.tsx` | **Partial / Contract Drift (`#59`):** `bun run build` passes, but UI filter options are hardcoded instead of reading `/api/venues/filters`, and `offer`/`serviceType` dropdowns are no-ops because `VenueSummaryOut` lacks deal/service-type fields. |
+| `FR-3.2`, `FR-3.5` Frontend Discovery UI | `apps/web/src/App.tsx`, `apps/web/src/useDiscoveryState.ts`, `apps/web/src/DiscoveryFilters.tsx`, `apps/web/src/HeroSection.tsx`, `apps/web/src/VenueDetailModal.tsx` | **Verified (`#59`, `#82`):** Filter dropdowns now load deduplicated facets from `GET /api/venues/filters`; silent no-op `serviceType` dropdown removed; `offer` matches real `active_promotions`. |
+| Bilingual UI and equivalent filter values | `backend/app/filter_taxonomy.py`, `packages/shared/src/i18n/`, `apps/web/src/i18n/`; `backend/tests/test_f3_bilingual_filters.py`; `tests-e2e/f3-bilingual-discovery.spec.ts` | **Verified (SQLite, PostgreSQL & Chromium E2E):** 59/59 F3+F9 tests pass on SQLite & PostgreSQL; 4/4 bilingual E2E tests pass. Historical report `docs/test-cases/f3-venue-discovery.md` kept intact. |
 | `PERF-01` Load Benchmark | — | **Unverified:** No 5-minute / 50 req/s / 1,000-venue load test has been executed. |
-| UI / Playwright E2E for F3 | — | **Unverified:** `frontend/tests/` and `frontend/tests-e2e/` cover F5 and F7; no dedicated F3 discovery/filter/detail E2E spec exists yet (`#82`, `#59`). |
+| UI / Playwright E2E for F3 | `tests-e2e/f3-bilingual-discovery.spec.ts` | **Verified (local Chromium):** Covers VI/EN switching, keyboard operation, persistence, blocked-storage fallback, unknown facet fallback, unchanged venue/dish names, equivalent filters, sorting, and error/empty/validation states. |

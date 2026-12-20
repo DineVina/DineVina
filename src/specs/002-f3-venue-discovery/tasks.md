@@ -48,10 +48,18 @@
 
 ## Remaining Open & Unverified Items (Reconciled 2026-12-18, #98)
 
-- [ ] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
-  * **Files**: `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `backend/app/schemas.py`
-  * **Gap**: Frontend hardcodes filter options instead of reading `available_filters`, and `offer` / `serviceType` dropdowns are no-ops against `VenueSummaryOut`.
+- [x] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
+  * **Files**: `apps/web/src/App.tsx`, `apps/web/src/useDiscoveryState.ts`, `apps/web/src/DiscoveryFilters.tsx`, `apps/web/src/HeroSection.tsx`, `apps/web/src/discoveryConstants.ts`, `backend/app/schemas.py`
+  * **Verification**: Filter dropdowns load deduplicated facets from `GET /api/venues/filters`, no-op `serviceType` dropdown removed, `offer` filters real `active_promotions`, and all 5 API sort modes are exposed. Verified via `tests-e2e/f3-bilingual-discovery.spec.ts`.
 - [ ] **TASK-F3-09: Verify `PERF-01` Load Target & Add F3 Playwright E2E (`#82`)**
-  * **Gap**: `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) is unverified, and no dedicated Playwright E2E test exists for F3 discovery/filter/detail flows.
+  * **Gap**: F3 Playwright E2E is now implemented and passing (`tests-e2e/f3-bilingual-discovery.spec.ts`), while `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) remains unverified.
 - [ ] **TASK-F3-10: Verify Optional Supabase Rollout Sync Tests**
   * **Gap**: `test_supabase_rollout_venues_and_approval_status_guardrail` and `test_supabase_rollout_menu_categories_and_dishes_integrity` remain `SKIPPED` in offline/CI environments without Supabase credentials.
+
+- [x] **TASK-F3-11: Support equivalent bilingual filter values**
+  * **Files**: `backend/app/filter_taxonomy.py`, `backend/app/main.py`, `backend/app/schemas.py`, `backend/app/recommendation_service.py`, `backend/tests/test_f3_bilingual_filters.py`
+  * **Verification**: Explicit exact-match district, cuisine, and amenity taxonomy preserves unknown values, raw-value queries, approved-only isolation, and F9 option compatibility. Verified on both SQLite and PostgreSQL (59 passed, 2 Supabase rollout tests skipped). Historical report `docs/test-cases/f3-venue-discovery.md` kept unchanged.
+
+- [x] **TASK-F3-12: Localize the customer application**
+  * **Files**: `packages/shared/src/i18n/`, `apps/web/src/i18n/`, `apps/web/src/*`, `tests-e2e/f3-bilingual-discovery.spec.ts`, `docs/adr/0006-bilingual-customer-i18n-and-f3-filter-taxonomy.md`
+  * **Verification**: Customer portal supports VI (default) and EN across discovery, venue details/menu, booking, reservations, events, recommender, about, and auth flows; keyboard-accessible switcher in header, auth layout, and modals; `localStorage` persistence with session fallback; unchanged restaurant and dish names; verified via Playwright E2E.

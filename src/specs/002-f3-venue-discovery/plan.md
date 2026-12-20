@@ -49,3 +49,12 @@ flowchart LR
 | `GET` | `/api/venues` | Search, filter, sort, and paginate approved venues (`q`, `district`, `cuisine`, `min_budget`, `max_budget`, `party_size`, `amenity`, `sort`, `page`, `page_size`) | `200 OK` | `422` |
 | `GET` | `/api/venues/filters` | Retrieve available filter facets (`districts`, `cuisines`, `amenities`, budget & capacity bounds) from approved venues | `200 OK` | — |
 | `GET` | `/api/venues/{venue_id}` | Retrieve full details, operating hours, amenities, slots, and categorized menu for a single approved venue (by ID or slug) | `200 OK` | `404` |
+
+## 4. Bilingual customer experience and filter alignment
+
+Implemented per [customer language specification](customer-language.md) and [ADR 0006](../../../docs/adr/0006-bilingual-customer-i18n-and-f3-filter-taxonomy.md):
+
+- Shared zero-dependency i18n context (`I18nProvider`, `useLocale`, `LanguageSwitcher`) and explicit common-term/administrative-division localizers live in `packages/shared/src/i18n/`. Domain-split message catalogs live in `apps/web/src/i18n/`. Restaurant and dish names and partner free text remain verbatim.
+- `backend/app/filter_taxonomy.py` defines explicit exact-match equivalences for districts, cuisines, and amenities (no substring collisions; unknown values preserved verbatim). `FilterOptionsOut` and `RecommendationOptionsOut` add `district_options`, `cuisine_options`, and `amenity_options` while keeping deduplicated legacy `districts`, `cuisines`, and `amenities` arrays for backward compatibility.
+- `backend/app/recommendation_service.py` reuses `filter_taxonomy` for exact district resolution and `get_recommendation_options` facet aggregation. `apps/web/src/recommenderFallback.ts` maps F9 fallback values onto canonical F3 filter values.
+- Verified with `pytest` on both SQLite and PostgreSQL (`test_f3_discovery.py`, `test_f3_bilingual_filters.py`, `test_f9_recommendations.py`), `ruff`, TypeScript typecheck/build across all portals, and Playwright E2E (`f3-bilingual-discovery.spec.ts`, `f5-reservations.spec.ts`, `f9-recommendations.spec.ts`). No venue rows or historical test reports were rewritten.
