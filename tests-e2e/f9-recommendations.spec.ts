@@ -45,6 +45,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
     await expect(cards.first()).toContainText('Nhà Hàng Việt Xưa Sài Gòn')
     await expect(cards.first().locator('.recommender-explanation')).toContainText('Lý do gợi ý:')
     await expect(cards.first()).toContainText('Đã duyệt')
+    await expect(dialog.locator('.recommender-relaxed-list')).toHaveCount(0)
     await expect(dialog).not.toContainText('v-unapproved')
 
     // 3. Handoff to F5 BookingFlow with pre-filled criteria

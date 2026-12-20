@@ -174,7 +174,9 @@ def _now_vn() -> datetime:
     return datetime.now(VN_TZ)
 
 
-def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
+def _canonical_district(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[str | None, str | None]:
     if not value:
         return None, None
     low = value.strip().casefold()
@@ -186,10 +188,14 @@ def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
     for needle, mapped in DISTRICT_CANONICAL.items():
         if re.search(rf"(?<![\wÀ-ỹ]){re.escape(needle)}(?![\wÀ-ỹ])", low):
             return mapped
+    if not allow_unknown:
+        return None, None
     return low, value.strip()
 
 
-def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
+def _canonical_cuisines(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[set[str], str | None]:
     if not value:
         return set(), None
     low = value.strip().casefold()
@@ -198,11 +204,21 @@ def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
     keys: set[str] = set()
     label: str | None = None
     for key, display, terms in CUISINE_ALIASES:
-        if any(term in low for term in terms):
+        matched = (
+            any(term in low for term in terms)
+            if allow_unknown
+            else any(
+                re.search(rf"(?<![\wÀ-ỹ]){re.escape(term)}(?![\wÀ-ỹ])", low)
+                for term in terms
+            )
+        )
+        if matched:
             keys.add(key)
             if label is None:
                 label = display
     if not keys:
+        if not allow_unknown:
+            return set(), None
         keys.add(low)
         label = value.strip()
     return keys, label
@@ -332,11 +348,11 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
 
     _, district_label = _canonical_district(payload.district)
     if district_label is None and nq:
-        _, district_label = _canonical_district(nq)
+        _, district_label = _canonical_district(nq, allow_unknown=False)
 
     _, cuisine_label = _canonical_cuisines(payload.cuisine)
     if cuisine_label is None and nq:
-        _, cuisine_label = _canonical_cuisines(nq)
+        _, cuisine_label = _canonical_cuisines(nq, allow_unknown=False)
 
     min_budget = payload.min_budget_vnd
     max_budget = payload.max_budget_vnd
