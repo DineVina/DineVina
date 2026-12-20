@@ -6,7 +6,7 @@ This directory configures role-separated frontend hosting directly on the GCP Ng
 
 | Role / Portal | Workspace | Local Dev URL | Production URL (GCP) | Nginx Static Root | Allowed API Scope |
 | --- | --- | --- | --- | --- | --- |
-| Customer | `apps/web` (`@dinevina/web`) | http://127.0.0.1:5173 | https://dinevina-demo.duckdns.org | `/var/www/dinevina-web` | `/api/venues`, `/api/reservations`, `/api/auth`, `/api/health` |
+| Customer | `apps/web` (`@dinevina/web`) | http://127.0.0.1:5173 | https://dinevina.duckdns.org | `/var/www/dinevina-web` | `/api/venues`, `/api/reservations`, `/api/auth`, `/api/health` |
 | Partner (`partner_staff`) | `apps/partner` (`@dinevina/partner`) | http://127.0.0.1:5174 | https://dinevina-partner.duckdns.org | `/var/www/dinevina-partner` | `/api/partner/*`, `/api/venues`, `/api/auth`, `/api/health` |
 | Admin (`administrator`) | `apps/admin` (`@dinevina/admin`) | http://127.0.0.1:5175 | https://dinevina-admin.duckdns.org | `/var/www/dinevina-admin` | `/api/admin/*`, `/api/venues`, `/api/auth`, `/api/health` |
 | Shared package | `packages/shared` (`@dinevina/shared`) | — | — | — | Triggers all 3 app builds on change |
@@ -33,7 +33,9 @@ In CI, `.github/workflows/deploy-gcp-frontend.yml` runs on pushes to `dev` touch
 
 ## 3. Nginx Setup on GCP VM
 
-1. Point DuckDNS A records for `dinevina-demo.duckdns.org`, `dinevina-partner.duckdns.org`, and `dinevina-admin.duckdns.org` to `8.231.251.62`.
+The customer portal canonical domain is `dinevina.duckdns.org`. The checked-in `nginx-sites.conf` and backend default origins still reference the former `dinevina-demo.duckdns.org`; reconcile them with the live Nginx, TLS certificate, backend portal-origin configuration and deployment environment before applying this template. Do not assume this documentation change updates the running service.
+
+1. Point DuckDNS A records for `dinevina.duckdns.org`, `dinevina-partner.duckdns.org`, and `dinevina-admin.duckdns.org` to `8.231.251.62`.
 2. Obtain TLS certificates for the two new domains (while port 80 is reachable):
    ```bash
    sudo certbot certonly --nginx -d dinevina-partner.duckdns.org -d dinevina-admin.duckdns.org
@@ -53,11 +55,11 @@ Update the backend `.env` (see `.env.example`) when enforcing strict production 
 
 ```dotenv
 DINEVINA_ENV=production
-CORS_ALLOW_ORIGINS=https://dinevina-demo.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org
+CORS_ALLOW_ORIGINS=https://dinevina.duckdns.org,https://dinevina-partner.duckdns.org,https://dinevina-admin.duckdns.org
 AUTH_SECRET_KEY=<32+ byte random secret>
 ENFORCE_PORTAL_ORIGIN_BOUNDARY=true
 PASSWORD_RESET_EMAIL_ENABLED=false
-DINEVINA_PUBLIC_URL=https://dinevina-demo.duckdns.org
+DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
 
 ## 5. Verification
