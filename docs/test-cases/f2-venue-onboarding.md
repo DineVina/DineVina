@@ -15,3 +15,11 @@
 | **TC-F2-09** | Xử lý xung đột kiểm duyệt đồng thời (`409 REVISION_CONFLICT`) | Admin | Hồ sơ đang `pending` ở Rev #2. | 1. Admin A gửi `approve` với `expected_revision = 1` (hoặc duyệt lại Rev #2 sau khi Admin B đã trả sửa/duyệt). | API trả `409 REVISION_CONFLICT`, không ghi đè quyết định trước đó và giữ nguyên lịch sử audit. |
 | **TC-F2-10** | Phân quyền chặt chẽ: Đối tác chỉ sửa quán mình; Khách & Đối tác gọi API duyệt bị 403 | Guest / Khách / Đối tác / Admin | Partner A tạo quán `V_A`; Partner B chỉ sở hữu `v-hcmc-002`. | 1. Gọi `/api/partner/venues` hoặc `/api/admin/venues` không xác thực.<br>2. Khách gọi `/api/partner/venues` hoặc `/api/admin/venues/{id}/approve`.<br>3. Partner B gọi `GET/PUT/POST .../submit` lên `V_A`.<br>4. Partner A gọi `POST /api/admin/venues/{id}/approve` và `/return`.<br>5. Admin gọi `POST /api/partner/venues`. | (1) `401 AUTH_REQUIRED`; (2) `403 FORBIDDEN_ROLE`; (3) `403 VENUE_ACCESS_DENIED`; (4) `403 FORBIDDEN_ROLE`; (5) `403 FORBIDDEN_ROLE`. |
 | **TC-F2-11** | Admin tạm ngưng nhà hàng đang công khai | Admin & Khách | Nhà hàng đang `approved` và hiển thị trên F3. | 1. Admin nhấn `Tạm ngưng`, nhập lý do bắt buộc → `Xác nhận tạm ngưng`.<br>2. Khách tìm lại nhà hàng trên `apps/web` và gọi `GET /api/venues/{id}`. | Nhà hàng chuyển `suspended`, biến mất ngay khỏi `GET /api/venues` và `GET /api/venues/{id}` trả `404`. |
+
+## Kết quả kiểm thử PA5 — 20/12/2026
+
+Chạy trên `dev` (`65151d3`) với thay đổi đề xuất trong nhánh này, PostgreSQL 17 riêng và Chromium. Kịch bản trình duyệt kiểm tra hồ sơ nháp thiếu thông tin, gửi duyệt, ẩn hồ sơ chờ duyệt khỏi F3, trả sửa có lý do, gửi lại và công khai sau khi duyệt.
+
+Khi chạy lại trên bản gốc, ngân sách đã đổi sang 200.000–450.000 đồng nhưng nhãn tự sinh còn hiển thị 180K – 380K. Sau khi sửa, thẻ đối tác và trang chi tiết cho khách đều hiển thị 200K – 450K. Kiểm thử API xác nhận nhãn nhập tay vẫn giữ nguyên khi cập nhật ngân sách.
+
+Chạy lại bằng `npm run test:e2e -- tests-e2e/f2-onboarding.spec.ts`. Báo cáo Playwright đính kèm ảnh hồ sơ bị trả sửa và trang chi tiết sau duyệt.
