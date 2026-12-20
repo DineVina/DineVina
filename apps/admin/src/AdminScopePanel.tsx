@@ -38,7 +38,7 @@ export default function AdminScopePanel({
             disabled={probing}
             onClick={() => onRunProbe('partner-role')}
           >
-            Thử bằng quyền Đối tác (403)
+            Thử gọi Partner API (403)
           </button>
           <button
             type="button"
