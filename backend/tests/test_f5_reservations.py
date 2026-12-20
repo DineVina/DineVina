@@ -3,7 +3,7 @@ import os
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,24 +20,18 @@ from app.reservations_service import (
     partner_confirm,
     partner_no_show,
 )
+from auth_helpers import bearer_headers, ensure_test_user
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
-CUST_1 = {"X-User-Id": "test-cust-1", "X-User-Role": "customer"}
-CUST_2 = {"X-User-Id": "test-cust-2", "X-User-Role": "customer"}
-PARTNER_V1 = {
-    "X-User-Id": "test-partner-1",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": "v-hcmc-001",
-}
-PARTNER_OTHER = {
-    "X-User-Id": "test-partner-other",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": "v-hcmc-002",
-}
-ADMIN_HDR = {"X-User-Id": "test-admin-1", "X-User-Role": "administrator"}
+ensure_db_seeded()
+CUST_1 = bearer_headers("test-cust-1", "customer")
+CUST_2 = bearer_headers("test-cust-2", "customer")
+PARTNER_V1 = bearer_headers("test-partner-1", "partner_staff", ["v-hcmc-001"])
+PARTNER_OTHER = bearer_headers("test-partner-other", "partner_staff", ["v-hcmc-002"])
+ADMIN_HDR = bearer_headers("test-admin-1", "administrator")
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +51,10 @@ def _clean_f5_test_rows() -> Iterator[None]:
 
 
 def _future_date_str(days_ahead: int = 10) -> str:
-    return (datetime.now(VN_TZ).date() + timedelta(days=days_ahead)).isoformat()
+    target = datetime.now(VN_TZ).date() + timedelta(days=days_ahead)
+    if target.weekday() == 0:
+        target += timedelta(days=1)
+    return target.isoformat()
 
 
 def _create_booking(
@@ -163,8 +160,34 @@ def test_customer_auth_and_role_isolation() -> None:
     assert res_wrong_role.status_code == 403
 
 
+@pytest.mark.parametrize(
+    ("venue_id", "expected_status"),
+    [("v-hcmc-001", 409), ("v-hcmc-002", 201)],
+)
+def test_reservation_respects_closed_days(venue_id: str, expected_status: int) -> None:
+    today = datetime.now(VN_TZ).date()
+    monday = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    response = client.post(
+        "/api/reservations",
+        headers=CUST_1,
+        json={
+            "venue_id": venue_id,
+            "reserved_date": monday.isoformat(),
+            "reserved_time": "19:00",
+            "party_size": 2,
+            "customer_name": "Nguyễn Test",
+            "customer_phone": "0909888777",
+        },
+    )
+    assert response.status_code == expected_status, response.text
+    if expected_status == 409:
+        assert response.json()["detail"]["code"] == "VENUE_CLOSED"
+
+
 def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
     target_date = _future_date_str(6)
+    if date.fromisoformat(target_date).weekday() == 0:  # F7 fixture closes on Mondays.
+        target_date = _future_date_str(7)
     idem = f"idem-{uuid4().hex[:8]}"
     res1 = client.post(
         "/api/reservations",
@@ -210,12 +233,12 @@ def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
 
 def test_full_slot_rejects_with_409_and_adjacent_suggestions() -> None:
     target_date = _future_date_str(7)
-    # v-hcmc-008 max_capacity = 55; fill 50 seats on 19:00
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40; fill 36 seats on 19:00
     _create_booking(
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=50,
+        party_size=36,
     )
     res_full = client.post(
         "/api/reservations",
@@ -467,20 +490,20 @@ def test_partner_queue_list_filters_and_ownership_guardrail() -> None:
 
 def test_overlapping_capacity_and_release_on_decline() -> None:
     target_date = _future_date_str(18)
-    # v-hcmc-008 max_capacity = 50
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40
     b1 = _create_booking(
         headers=CUST_1,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=30,
+        party_size=25,
     )
     _create_booking(
         headers=CUST_2,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=20,
+        party_size=15,
     )
 
     res_overflow = client.post(
@@ -497,11 +520,7 @@ def test_overlapping_capacity_and_release_on_decline() -> None:
     )
     assert res_overflow.status_code == 409
 
-    partner_v8 = {
-        "X-User-Id": "test-partner-8",
-        "X-User-Role": "partner_staff",
-        "X-Partner-Venues": "v-hcmc-008",
-    }
+    partner_v8 = bearer_headers("test-partner-8", "partner_staff", ["v-hcmc-008"])
     res_decline = client.post(
         f"/api/partner/reservations/{b1['id']}/decline",
         json={"reason": "Khách đổi ngày"},
@@ -561,3 +580,172 @@ def test_supabase_reservations_table_reachability() -> None:
             assert isinstance(rows, list)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         pytest.skip(f"Supabase network unavailable: {exc}")
+
+
+def test_partner_cancel_queues_email_and_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.cancellation_email import process_one
+    from app.models import CancellationEmailModel
+
+    payload = {
+        "venue_id": "v-hcmc-001", "reserved_date": _future_date_str(20),
+        "reserved_time": "19:00", "party_size": 2,
+        "customer_name": "Khách Test", "customer_phone": "0909888777",
+        "customer_email": "customer@example.test",
+    }
+    response = client.post('/api/reservations', json=payload, headers=CUST_1)
+    assert response.status_code == 201
+    reservation_id = response.json()['id']
+    assert client.post(f'/api/partner/reservations/{reservation_id}/confirm', headers=PARTNER_V1).status_code == 200
+    url = f'/api/partner/reservations/{reservation_id}/cancel'
+    data = {'reason': 'Xin lỗi vì sự cố điện', 'partner_name': 'Chủ quán An'}
+    assert client.post(url, json=data, headers=PARTNER_OTHER).status_code == 403
+    with SessionLocal() as db:
+        assert db.get(CancellationEmailModel, reservation_id) is None
+    assert client.post(url, json=data, headers=PARTNER_V1).status_code == 200
+    assert client.post(url, json=data, headers=PARTNER_V1).status_code == 409
+    with SessionLocal() as db:
+        item = db.get(CancellationEmailModel, reservation_id)
+        assert item is not None
+        assert (item.recipient, item.partner_name, item.message) == (
+            'customer@example.test', 'Chủ quán An', 'Xin lỗi vì sự cố điện'
+        )
+    monkeypatch.setenv('CANCELLATION_EMAIL_ENABLED', 'true')
+    monkeypatch.setenv('DINEVINA_PUBLIC_URL', 'https://dinevina.example')
+    monkeypatch.setenv('SMTP_FROM', 'DineVina <sender@example.test>')
+    messages = []
+
+    def fail(_message: Any) -> None:
+        raise OSError('SMTP unavailable')
+
+    monkeypatch.setattr('app.cancellation_email.send_message', fail)
+    assert process_one()
+    with SessionLocal() as db:
+        item = db.get(CancellationEmailModel, reservation_id)
+        assert item.status == 'pending'
+        assert item.attempts == 1
+        item.next_attempt_at = datetime.now(UTC) - timedelta(seconds=1)
+        db.commit()
+    monkeypatch.setattr('app.cancellation_email.send_message', messages.append)
+    assert process_one()
+    assert messages[0]['To'] == 'customer@example.test'
+    assert 'Chủ quán An' in messages[0].get_content()
+    assert 'Xin lỗi vì sự cố điện' in messages[0].get_content()
+    assert 'https://dinevina.example/' in messages[0].get_content()
+    with SessionLocal() as db:
+        item = db.get(CancellationEmailModel, reservation_id)
+        assert item.status == 'sent'
+        assert item.attempts == 2
+        db.delete(item)
+        db.commit()
+
+
+def test_smtp_uses_starttls_and_shared_sender(monkeypatch: pytest.MonkeyPatch) -> None:
+    from email.message import EmailMessage
+
+    from app.cancellation_email import process_one, send_message
+
+    monkeypatch.delenv('CANCELLATION_EMAIL_ENABLED', raising=False)
+    assert not process_one()
+    monkeypatch.setenv('SMTP_USERNAME', 'sender@example.test')
+    monkeypatch.setenv('SMTP_PASSWORD', 'test-only-password')
+    calls: list[str] = []
+
+    class FakeSMTP:
+        def __init__(self, host: str, port: int, timeout: int) -> None:
+            assert (host, port, timeout) == ('smtp.gmail.com', 587, 20)
+        def __enter__(self):
+            return self
+        def __exit__(self, *args: object) -> None:
+            pass
+        def ehlo(self) -> None:
+            calls.append('ehlo')
+        def starttls(self, *, context: Any) -> None:
+            assert context is not None
+            calls.append('starttls')
+        def login(self, username: str, password: str) -> None:
+            assert (username, password) == ('sender@example.test', 'test-only-password')
+            calls.append('login')
+        def send_message(self, message: EmailMessage) -> None:
+            assert message['To'] == 'guest@example.test'
+            calls.append('send')
+
+    monkeypatch.setattr('app.cancellation_email.smtplib.SMTP', FakeSMTP)
+    message = EmailMessage()
+    message['From'] = 'sender@example.test'
+    message['To'] = 'guest@example.test'
+    message.set_content('test')
+    send_message(message)
+    assert calls == ['ehlo', 'starttls', 'ehlo', 'login', 'send']
+
+
+def test_cancellation_email_requires_partner_session_for_owned_venue() -> None:
+    from app.auth import issue_session_token
+    from app.models import CancellationEmailModel
+
+    booking = _create_booking(reserved_date=_future_date_str(22))
+    with SessionLocal() as db:
+        row = db.get(ReservationModel, booking['id'])
+        row.customer_email = 'signed-session@example.test'
+        db.commit()
+    assert client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
+    ).status_code == 200
+    ensure_test_user('test-cust-1', 'customer')
+    ensure_test_user('test-foreign', 'partner_staff', ['v-hcmc-002'])
+    ensure_test_user('test-owner', 'partner_staff', ['v-hcmc-001'])
+    customer, _ = issue_session_token('test-cust-1', 'customer')
+    foreign, _ = issue_session_token('test-foreign', 'partner_staff', ['v-hcmc-002'])
+    owner, _ = issue_session_token('test-owner', 'partner_staff', ['v-hcmc-001'])
+    url = f"/api/partner/reservations/{booking['id']}/cancel"
+    payload = {'reason': 'Nhà hàng tạm đóng cửa', 'partner_name': 'Chủ quán An'}
+    for token in (customer, foreign):
+        response = client.post(url, json=payload, headers={'Authorization': f'Bearer {token}'})
+        assert response.status_code == 403
+    with SessionLocal() as db:
+        assert db.get(CancellationEmailModel, booking['id']) is None
+    assert client.post(
+        url,
+        json=payload,
+        headers={'X-User-Id': 'spoof', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': 'v-hcmc-001'},
+    ).status_code == 401
+    assert client.post(url, json=payload, headers={'Authorization': f'Bearer {owner}'}).status_code == 200
+    with SessionLocal() as db:
+        queued = db.get(CancellationEmailModel, booking['id'])
+        assert queued is not None
+        assert queued.recipient == 'signed-session@example.test'
+        db.delete(queued)
+        db.commit()
+
+
+def test_concurrent_partner_cancellations_queue_one_email() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.database import engine
+    from app.models import CancellationEmailModel
+
+    if engine.dialect.name != 'postgresql':
+        pytest.skip('PostgreSQL row locking required')
+    booking = _create_booking(reserved_date=_future_date_str(24))
+    with SessionLocal() as db:
+        row = db.get(ReservationModel, booking['id'])
+        row.customer_email = 'concurrent@example.test'
+        db.commit()
+    assert client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
+    ).status_code == 200
+    barrier = Barrier(2)
+
+    def cancel() -> int:
+        with TestClient(app) as concurrent_client:
+            barrier.wait(timeout=10)
+            return concurrent_client.post(
+                f"/api/partner/reservations/{booking['id']}/cancel",
+                json={'reason': 'Bảo trì', 'partner_name': 'Chủ quán'},
+                headers=PARTNER_V1,
+            ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(lambda _: cancel(), range(2))) == [200, 409]
+    with SessionLocal() as db:
+        assert db.query(CancellationEmailModel).filter_by(reservation_id=booking['id']).count() == 1

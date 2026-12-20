@@ -1,18 +1,28 @@
 import json
-from datetime import UTC, date, datetime, time, timedelta
+import os
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from .auth_service import hash_password
 from .models import (
     DishModel,
     EventInquiryModel,
+    PromotionModel,
+    PromotionModerationAuditModel,
+    PromotionRevisionModel,
     ReservationModel,
     ReservationStatusHistoryModel,
+    UserModel,
+    UserVenueMembershipModel,
     VenueAvailabilitySettingsModel,
     VenueBlockedSlotModel,
     VenueModel,
+    VenueModerationAuditModel,
     VenueOperatingHoursModel,
+    VenueRevisionModel,
 )
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "f3_venues_fixture.json"
@@ -206,8 +216,9 @@ def seed_f7_availability_dashboard(
         db.query(VenueAvailabilitySettingsModel).delete()
         db.commit()
 
-    now = datetime.now(UTC)
-    today = date.today()
+    now_vn = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
+    today = now_vn.date()
+    now = now_vn.astimezone(UTC)
     inserted_settings = 0
     inserted_reservations = 0
     inserted_events = 0
@@ -267,8 +278,10 @@ def seed_f7_availability_dashboard(
         reserved_date = today + timedelta(days=item["day_offset"])
         deadline = now + timedelta(minutes=item.get("response_minutes", 30))
         reservation_dt = datetime.combine(
-            reserved_date, time.fromisoformat(item["reserved_time"]), tzinfo=UTC
-        )
+            reserved_date,
+            time.fromisoformat(item["reserved_time"]),
+            tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"),
+        ).astimezone(UTC)
         db.add(
             ReservationModel(
                 id=item["id"],
@@ -335,4 +348,391 @@ def seed_f7_availability_dashboard(
         "inserted_reservations": inserted_reservations,
         "inserted_events": inserted_events,
         "inserted_blocked_slots": inserted_blocks,
+    }
+
+
+F8_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "f8_promotions_fixture.json"
+VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, int]:
+    """Idempotently seed F8 promotion fixtures with sample transparency metadata."""
+    if not F8_FIXTURE_PATH.exists():
+        return {"inserted_promotions": 0, "total_promotions": 0}
+    payload = json.loads(F8_FIXTURE_PATH.read_text(encoding="utf-8"))
+    sample_label = payload.get("sample_label", "Sample Data — PA5 F8 Fixture")
+    if force_refresh:
+        db.query(PromotionModerationAuditModel).delete()
+        db.query(PromotionRevisionModel).delete()
+        db.query(PromotionModel).delete()
+        db.commit()
+
+    now_utc = datetime.now(UTC)
+    today_vn = now_utc.astimezone(VN_TZ).date()
+    inserted = 0
+
+    for item in payload.get("promotions", []):
+        if db.get(PromotionModel, item["id"]) is not None:
+            continue
+        if db.get(VenueModel, item["venue_id"]) is None:
+            continue
+
+        start_date = today_vn + timedelta(days=int(item["start_day_offset"]))
+        end_date = today_vn + timedelta(days=int(item["end_day_offset"]))
+        starts_at = datetime.combine(start_date, time(0, 0), tzinfo=VN_TZ).astimezone(UTC)
+        ends_at = datetime.combine(end_date, time(0, 0), tzinfo=VN_TZ).astimezone(UTC)
+
+        status = item["status"]
+        rev_id = f"{item['id']}-rev-1"
+        created_by = item.get("created_by", "partner-demo")
+        reviewed_by = item.get("reviewed_by")
+        decision_reason = item.get("decision_reason", "")
+        created_at = now_utc - timedelta(hours=3)
+        submitted_at = now_utc - timedelta(hours=2) if status != "draft" else None
+        reviewed_at = now_utc - timedelta(hours=1) if status in ("approved", "rejected") else None
+
+        promo = PromotionModel(
+            id=item["id"],
+            venue_id=item["venue_id"],
+            kind=item.get("kind", "promotion"),
+            lifecycle_status=status,
+            published_revision_id=rev_id if status == "approved" else None,
+            latest_revision_id=rev_id,
+            created_by=created_by,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+            updated_by=reviewed_by or created_by,
+            is_sample=True,
+            sample_label=sample_label,
+        )
+        db.add(promo)
+        db.flush()
+
+        rev = PromotionRevisionModel(
+            id=rev_id,
+            promotion_id=item["id"],
+            revision_number=1,
+            kind=item.get("kind", "promotion"),
+            title=item["title"],
+            description=item.get("description", ""),
+            discount_type=item.get("discount_type", "none"),
+            discount_value=int(item.get("discount_value", 0)),
+            conditions=item.get("conditions", ""),
+            image_url=item.get("image_url", ""),
+            starts_at=starts_at,
+            ends_at=ends_at,
+            status=status,
+            submitted_by=created_by if submitted_at else None,
+            submitted_at=submitted_at,
+            reviewed_by=reviewed_by if reviewed_at else None,
+            reviewed_at=reviewed_at,
+            decision_reason=decision_reason,
+            created_by=created_by,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+        )
+        db.add(rev)
+        db.flush()
+
+        db.add(
+            PromotionModerationAuditModel(
+                id=f"audit-{rev_id}-create",
+                promotion_id=item["id"],
+                revision_id=rev_id,
+                revision_number=1,
+                action="created_draft",
+                from_status=None,
+                to_status="draft",
+                actor_id=created_by,
+                actor_role="partner_staff",
+                reason="Seeded F8 draft",
+                created_at=created_at,
+            )
+        )
+        if submitted_at is not None:
+            db.add(
+                PromotionModerationAuditModel(
+                    id=f"audit-{rev_id}-submit",
+                    promotion_id=item["id"],
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action="submitted",
+                    from_status="draft",
+                    to_status="pending",
+                    actor_id=created_by,
+                    actor_role="partner_staff",
+                    reason="",
+                    created_at=submitted_at,
+                )
+            )
+        if reviewed_at is not None and reviewed_by:
+            db.add(
+                PromotionModerationAuditModel(
+                    id=f"audit-{rev_id}-review",
+                    promotion_id=item["id"],
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action=status,
+                    from_status="pending",
+                    to_status=status,
+                    actor_id=reviewed_by,
+                    actor_role="administrator",
+                    reason=decision_reason,
+                    created_at=reviewed_at,
+                )
+            )
+        inserted += 1
+
+    db.commit()
+    total = db.query(PromotionModel).count()
+    return {"inserted_promotions": inserted, "total_promotions": total}
+
+
+def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, int]:
+    """Idempotently backfill F2 venue revisions and audit logs for existing venues."""
+    if force_refresh:
+        db.query(VenueModerationAuditModel).delete()
+        db.query(VenueRevisionModel).delete()
+        for v in db.query(VenueModel).all():
+            v.latest_revision_id = None
+            v.published_revision_id = None
+        db.commit()
+
+    now_utc = datetime.now(UTC)
+    created_revs = 0
+    venues = db.query(VenueModel).order_by(VenueModel.id.asc()).all()
+
+    default_reasons = {
+        "returned": "Vui lòng bổ sung ảnh bìa rõ nét, cập nhật số điện thoại liên hệ và mô tả không gian chi tiết hơn.",
+        "rejected": "Hồ sơ chưa đáp ứng điều kiện vận hành tại thời điểm kiểm duyệt.",
+    }
+
+    for venue in venues:
+        if venue.latest_revision_id is not None:
+            continue
+        rev_id = f"{venue.id}-rev-1"
+        existing_rev = db.get(VenueRevisionModel, rev_id)
+        if existing_rev is not None:
+            venue.latest_revision_id = rev_id
+            if venue.status == "approved":
+                venue.published_revision_id = rev_id
+            continue
+
+        status = venue.status or "pending"
+        created_at = now_utc - timedelta(hours=4)
+        submitted_at = now_utc - timedelta(hours=3) if status != "draft" else None
+        reviewed_at = (
+            now_utc - timedelta(hours=1)
+            if status in ("approved", "returned", "rejected", "suspended")
+            else None
+        )
+        decision_reason = default_reasons.get(status, "")
+        owner = venue.owner_user_id or "seed"
+        reviewer = "admin-seed" if reviewed_at is not None else None
+
+        rev = VenueRevisionModel(
+            id=rev_id,
+            venue_id=venue.id,
+            revision_number=1,
+            name=venue.name,
+            tagline=venue.tagline,
+            description=venue.description,
+            address=venue.address,
+            district=venue.district,
+            city=venue.city,
+            cuisine=venue.cuisine,
+            price_range=venue.price_range,
+            min_budget_vnd=venue.min_budget_vnd,
+            max_budget_vnd=venue.max_budget_vnd,
+            max_capacity=venue.max_capacity,
+            cover_image=venue.cover_image,
+            gallery_images=list(venue.gallery_images or []),
+            amenities=list(venue.amenities or []),
+            opening_hours=venue.opening_hours,
+            contact_phone=venue.contact_phone,
+            cancellation_policy=venue.cancellation_policy,
+            status=status,
+            submitted_by=owner if submitted_at else None,
+            submitted_at=submitted_at,
+            reviewed_by=reviewer,
+            reviewed_at=reviewed_at,
+            decision_reason=decision_reason,
+            created_by=owner,
+            created_at=created_at,
+            updated_at=reviewed_at or submitted_at or created_at,
+        )
+        db.add(rev)
+        db.flush()
+
+        venue.latest_revision_id = rev_id
+        if status == "approved":
+            venue.published_revision_id = rev_id
+
+        db.add(
+            VenueModerationAuditModel(
+                id=f"vaudit-{rev_id}-create",
+                venue_id=venue.id,
+                revision_id=rev_id,
+                revision_number=1,
+                action="created_draft",
+                from_status=None,
+                to_status="draft",
+                actor_id=owner,
+                actor_role="partner_staff",
+                reason="Khởi tạo hồ sơ nhà hàng",
+                created_at=created_at,
+            )
+        )
+        if submitted_at is not None:
+            db.add(
+                VenueModerationAuditModel(
+                    id=f"vaudit-{rev_id}-submit",
+                    venue_id=venue.id,
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action="submitted",
+                    from_status="draft",
+                    to_status="pending",
+                    actor_id=owner,
+                    actor_role="partner_staff",
+                    reason="",
+                    created_at=submitted_at,
+                )
+            )
+        if reviewed_at is not None and reviewer is not None:
+            db.add(
+                VenueModerationAuditModel(
+                    id=f"vaudit-{rev_id}-review",
+                    venue_id=venue.id,
+                    revision_id=rev_id,
+                    revision_number=1,
+                    action=status,
+                    from_status="pending",
+                    to_status=status,
+                    actor_id=reviewer,
+                    actor_role="administrator",
+                    reason=decision_reason,
+                    created_at=reviewed_at,
+                )
+            )
+        created_revs += 1
+
+    db.commit()
+    return {"backfilled_revisions": created_revs}
+
+
+def seed_f1_accounts(db: Session) -> dict[str, int]:
+    """Idempotently seed accounts for the 3 roles and partner venue memberships.
+
+    In production (`DINEVINA_ENV=production` / `ENVIRONMENT=production`), accounts
+    are only created when their explicit `SEED_*_PASSWORD` environment variable
+    is configured so no default password is ever seeded in production.
+    """
+    env = (os.getenv("DINEVINA_ENV") or os.getenv("ENVIRONMENT") or "").strip().lower()
+    is_prod = env in {"prod", "production"}
+    dev_fallback = None if is_prod else "Demo12345"
+
+    accounts = [
+        {
+            "id": "cust-demo-01",
+            "email": "minhanh@dinevina.vn",
+            "phone": "0901234567",
+            "full_name": "Minh Anh",
+            "role": "customer",
+            "password": os.getenv("SEED_CUSTOMER_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": [],
+            "preferences": {
+                "cuisines": ["Món Việt", "Hải sản"],
+                "area": "Quận 1",
+                "budget": "150K – 300K",
+                "groupSize": "2 người",
+            },
+        },
+        {
+            "id": "seed-partner-001",
+            "email": "partner@dinevina.vn",
+            "phone": "0902345678",
+            "full_name": "Quản lý Nhà hàng Demo",
+            "role": "partner_staff",
+            "password": os.getenv("SEED_PARTNER_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": ["v-hcmc-001", "v-hcmc-002"],
+            "preferences": {},
+        },
+        {
+            "id": "seed-partner-002",
+            "email": "partner2@dinevina.vn",
+            "phone": "0903456789",
+            "full_name": "Quản lý Nhà hàng 02",
+            "role": "partner_staff",
+            "password": os.getenv("SEED_PARTNER2_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": ["v-hcmc-002"],
+            "preferences": {},
+        },
+        {
+            "id": "seed-admin-001",
+            "email": "admin@dinevina.vn",
+            "phone": "0904567890",
+            "full_name": "Quản trị viên DineVina",
+            "role": "administrator",
+            "password": os.getenv("SEED_ADMIN_PASSWORD", "").strip() or dev_fallback,
+            "venue_ids": [],
+            "preferences": {},
+        },
+    ]
+
+    now = datetime.now(UTC)
+    created_users = 0
+    created_memberships = 0
+
+    for spec in accounts:
+        user = db.query(UserModel).filter(UserModel.email == spec["email"]).first()
+        if user is None:
+            if not spec["password"]:
+                continue
+            user = UserModel(
+                id=spec["id"],
+                email=spec["email"],
+                phone=spec["phone"],
+                full_name=spec["full_name"],
+                password_hash=hash_password(spec["password"]),
+                role=spec["role"],
+                status="active",
+                preferences=dict(spec["preferences"]),
+                failed_login_attempts=0,
+                locked_until=None,
+                token_version=1,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(user)
+            db.flush()
+            created_users += 1
+
+        for venue_id in spec["venue_ids"]:
+            if db.get(VenueModel, venue_id) is None:
+                continue
+            exists = (
+                db.query(UserVenueMembershipModel)
+                .filter(
+                    UserVenueMembershipModel.user_id == user.id,
+                    UserVenueMembershipModel.venue_id == venue_id,
+                )
+                .first()
+            )
+            if exists is None:
+                db.add(
+                    UserVenueMembershipModel(
+                        id=f"uvm-{user.id}-{venue_id}"[:64],
+                        user_id=user.id,
+                        venue_id=venue_id,
+                        role="owner",
+                        created_at=now,
+                    )
+                )
+                created_memberships += 1
+
+    db.commit()
+    return {
+        "created_users": created_users,
+        "created_memberships": created_memberships,
     }

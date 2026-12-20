@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
   push:
     branches: [main]
@@ -11,6 +12,18 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: dinevina_test
+          POSTGRES_USER: dinevina_test
+          POSTGRES_PASSWORD: disposabletest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dinevina_test -d dinevina_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,27 +33,137 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: ruff check backend
+      - name: Create isolated migration test database
+        run: |
+          python - <<'PY'
+          import psycopg2
+
+          conn = psycopg2.connect("postgresql://dinevina_test:disposabletest@127.0.0.1:5432/dinevina_test")
+          conn.autocommit = True
+          with conn.cursor() as cur:
+              cur.execute("SELECT 1 FROM pg_database WHERE datname = 'migration_test'")
+              if cur.fetchone() is None:
+                  cur.execute("CREATE DATABASE migration_test")
+          conn.close()
+          PY
       - run: pytest
+        env:
+          DATABASE_URL: postgresql://dinevina_test:disposabletest@127.0.0.1:5432/dinevina_test
+          MIGRATION_TEST_DATABASE_URL: postgresql://dinevina_test:disposabletest@127.0.0.1:5432/migration_test
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
+      - run: npm run check:files
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: dinevina_e2e
+          POSTGRES_USER: dinevina_e2e
+          POSTGRES_PASSWORD: disposabletest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dinevina_e2e -d dinevina_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          DATABASE_URL: postgresql://dinevina_e2e:disposabletest@127.0.0.1:5432/dinevina_e2e
+          E2E_PYTHON: python
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  podman-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Podman Compose
+        run: python -m pip install podman-compose==1.5.0
+      - name: Smoke test with Podman
+        run: python scripts/podman-smoke.py
 
   containers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      - name: Validate SMTP worker Compose configuration
+        env:
+          IMAGE_REPOSITORY: local/dinevina
+          IMAGE_TAG: ci
+          DATABASE_URL: postgresql://test:test@localhost/test
+          SMTP_USERNAME: sender@example.test
+          SMTP_PASSWORD: test-only
+          SMTP_FROM: sender@example.test
+          DINEVINA_PUBLIC_URL: https://example.test
+        run: docker compose -f deployment/compose.smtp.yaml config --quiet
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
-      - run: docker build -f Dockerfile.web -t dinevina-web:ci .
+      - name: Test deployment and rollback logic
+        run: python3 -m unittest discover -s deployment/tests -v
+      - name: Test frontend fallback synchronization
+        run: python3 -m unittest discover -s deployment/frontend-failover -p 'test_*.py' -v
+      - name: Test GCP selective frontend build
+        run: python3 -m unittest discover -s deployment/gcp-frontend -p 'test_*.py' -v
+      - name: Smoke test production Compose stack
+        env:
+          IMAGE_REPOSITORY: local/dinevina
+          IMAGE_TAG: ci
+          POSTGRES_DB: dinevina
+          POSTGRES_USER: dinevina
+          POSTGRES_PASSWORD: testpassword
+          DATABASE_URL: postgresql://dinevina:testpassword@db:5432/dinevina
+          AUTH_SECRET_KEY: disposable-ci-secret-key-at-least-32-chars
+          WEB_PORT: '18080'
+        run: |
+          set -euo pipefail
+          docker tag dinevina-api:ci ghcr.io/local/dinevina-api:ci
+          compose=(docker compose --project-name dinevina-ci -f deployment/compose.prod.yaml -f deployment/tests/compose.postgres.yaml)
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs --no-color; fi
+            "${compose[@]}" down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --wait --wait-timeout 180 db
+          "${compose[@]}" run --rm --no-deps api python -c "from app.database import engine; from app.migrate import create_baseline_schema; exec('with engine.begin() as conn:\n create_baseline_schema(conn)')"
+          "${compose[@]}" run --rm --no-deps api python -m app.migrate
+          "${compose[@]}" run --rm --no-deps api python -m app.migrate
+          "${compose[@]}" up -d --wait --wait-timeout 180
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/health

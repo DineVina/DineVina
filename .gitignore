@@ -12,9 +12,15 @@ htmlcov/
 
 # Node / frontend
 node_modules/
-frontend/dist/
-frontend/coverage/
-frontend/.vite/
+bun.lock
+bun.lockb
+dist/
+apps/*/dist/
+apps/*/coverage/
+apps/*/.vite/
+gcp-dist/
+.gcp-dist/
+.vercel/
 *.tsbuildinfo
 
 # Local configuration and secrets (keep examples tracked)
@@ -51,5 +57,5 @@ Thumbs.db
 #media
 .mp4
 # Playwright artifacts
-frontend/test-results/
-frontend/playwright-report/
+test-results/
+playwright-report/

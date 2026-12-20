@@ -1,0 +1,15 @@
+# F9 — Implementation Plan
+
+1. **Contract & Schema (`backend/app/schemas.py`):** Define `RecommendationRequestIn`, `RecommendationParsedIntentOut`, `RecommendationScoreBreakdownOut`, `RecommendationAvailabilitySnapshotOut`, `RecommendationItemOut`, `RecommendationF3FallbackOut`, `RecommendationResponseOut`, and `RecommendationOptionsOut` with strict Pydantic v2 validation (`consent_granted`, future date/time in `Asia/Ho_Chi_Minh`, `party_size` 1..50, `min_budget_vnd <= max_budget_vnd`).
+2. **Deterministic Eligibility, NLP Parser & Scoring (`backend/app/recommendation_service.py`):**
+   - Normalize VN/EN districts, cuisines, amenities, and occasions across `f3_venues_fixture.json` records.
+   - Parse optional `natural_query` deterministically (extracting district, cuisine, party size, budget, time, date keywords, occasion, amenities, and dish terms).
+   - Enforce hard constraints: `VenueModel.status == "approved"`, `VenueModel.max_capacity >= party_size`, live F7 `calculate_public_availability` check for `reserved_date`/`reserved_time`, and `mandatory_amenities`.
+   - Score with documented weights (`25 + 25 + 20 + 20 + 10 = 100`) and stable tie-breaker; apply explicit soft-constraint relaxation (`AF-1`) and build F3 fallback filters (`AF-2`).
+   - Add optional external LLM explanation enhancer (`F9_LLM_PROVIDER`, `F9_LLM_API_KEY`, `F9_LLM_MODEL`, `F9_LLM_TIMEOUT_SECONDS`) using stdlib `urllib.request`, strict grounding check, and `< 500 ms` rule-based template fallback (`AF-3`).
+3. **API Routes (`backend/app/main.py`) & Config (`.env.example`):** Expose `GET /api/recommendations/options` and `POST /api/recommendations`; document optional `.env` keys without committing secrets.
+4. **Offline Evaluation & Pytest (`backend/app/fixtures/f9_eval_dataset.json`, `backend/tests/test_f9_recommendations.py`):** Author 30 labeled scenarios and verify approved-only isolation, F7 live capacity/blocked-slot exclusion, deterministic tie-breaking, natural-language parsing, soft relaxation, zero-match F3 fallback, simulated LLM error/timeout fallback (`< 500 ms`), no-consent `422`, invalid inputs, Precision@3, and p95 latency.
+5. **Frontend UI (`packages/shared`, `apps/web`):**
+   - Add shared recommendation types & `fetchRecommendations` / `fetchRecommendationOptions` client (`packages/shared/src/api/recommendationApi.ts`, `packages/shared/src/types/recommendation.ts`).
+   - Replace demo `AssistantPanel` with an accessible F9 AI Recommender modal/panel (`apps/web/src/RecommenderModal.tsx` + subcomponents `<= 20 KB` each) supporting structured inputs + 1-sentence prompt, consent checkbox (`PRIV-01`), ranked cards with score/rank/1–2 sentence grounded reasons/snapshot badge, relaxation/fallback banners, F3 filter handoff, and pre-filled F5 `BookingFlow` handoff.
+6. **E2E & Documentation (`tests-e2e/f9-recommendations.spec.ts`, `docs/f9-recommendations.md`, `docs/test-cases/f9-recommendations.md`):** Verify full Customer flow in Playwright on PostgreSQL 17 and document 12 PA5 test cases + operational guide.

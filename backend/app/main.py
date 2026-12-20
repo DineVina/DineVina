@@ -1,13 +1,31 @@
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from .auth import ActorContext, require_roles
+from .auth import (
+    SESSION_COOKIE_NAME,
+    ActorContext,
+    get_current_actor,
+    issue_session_token,
+    require_roles,
+)
+from .auth_service import (
+    DEFAULT_SESSION_TTL_SECONDS,
+    REMEMBER_SESSION_TTL_SECONDS,
+    authenticate_user,
+    get_user_venue_ids,
+    register_customer,
+    register_partner,
+    request_password_reset,
+    reset_password_with_token,
+    update_user_profile,
+)
 from .availability_service import (
     calculate_public_availability,
     cancel_blocked_slot,
@@ -21,7 +39,40 @@ from .availability_service import (
     serialize_settings,
 )
 from .database import Base, SessionLocal, engine, get_db
-from .models import DishModel, VenueModel
+from .menu_service import (
+    create_partner_dish,
+    delete_partner_dish,
+    list_partner_menu,
+    update_partner_dish,
+)
+from .models import DishModel, UserModel, VenueModel
+from .onboarding_service import (
+    admin_approve_venue,
+    admin_get_venue,
+    admin_list_venues,
+    admin_return_venue,
+    admin_suspend_venue,
+    create_partner_venue_draft,
+    get_partner_venue_detail,
+    list_partner_venues,
+    submit_partner_venue,
+    update_partner_venue_draft,
+)
+from .promotions_service import (
+    admin_approve_promotion,
+    admin_get_promotion,
+    admin_list_promotions,
+    admin_reject_promotion,
+    admin_suspend_promotion,
+    create_partner_promotion_draft,
+    get_active_public_promotions_by_venue,
+    list_partner_promotions,
+    list_public_promotions,
+    submit_partner_promotion,
+    update_partner_promotion,
+    withdraw_partner_promotion,
+)
+from .recommendation_service import get_recommendation_options, recommend_venues
 from .reservations_service import (
     admin_get_reservation,
     admin_search_reservations,
@@ -37,54 +88,104 @@ from .reservations_service import (
     partner_no_show,
 )
 from .schemas import (
+    AdminPromotionListResponse,
+    AdminVenueListResponse,
     AppliedFiltersOut,
+    AuthSessionOut,
     AvailabilitySettingsOut,
     AvailabilitySettingsUpdateIn,
     BlockedSlotCreateIn,
     BlockedSlotOut,
+    DishCreateIn,
     DishOut,
+    DishUpdateIn,
     FilterOptionsOut,
+    ForgotPasswordIn,
+    LoginIn,
     MenuCategoryOut,
+    PartnerCancelIn,
     PartnerDashboardOut,
+    PartnerDishOut,
+    PartnerMenuOut,
+    PartnerPromotionListResponse,
+    PartnerVenueListResponse,
+    PromotionApproveIn,
+    PromotionRejectIn,
+    PromotionSubmitIn,
+    PromotionSuspendIn,
+    PromotionUpdateIn,
+    PromotionWithdrawIn,
+    PromotionWriteIn,
+    PublicPromotionListResponse,
+    PublicPromotionOut,
+    RecommendationOptionsOut,
+    RecommendationRequestIn,
+    RecommendationResponseOut,
+    RegisterCustomerIn,
+    RegisterPartnerIn,
+    RegisterPartnerOut,
     ReservationCreateIn,
     ReservationListResponse,
     ReservationNoShowIn,
     ReservationOut,
     ReservationReasonIn,
+    ResetPasswordIn,
+    ResetPasswordOut,
+    StaffPromotionOut,
+    StaffVenueOut,
     TimeSlotInfo,
+    UserProfileOut,
+    UserProfileUpdateIn,
+    VenueApproveIn,
     VenueAvailabilityOut,
     VenueDetailOut,
     VenueListResponse,
+    VenueReturnIn,
+    VenueSubmitIn,
     VenueSummaryOut,
+    VenueSuspendIn,
+    VenueUpdateIn,
+    VenueWriteIn,
+)
+from .security import (
+    classify_portal_origin,
+    get_cors_allow_origin_regex,
+    get_cors_allow_origins,
+    portal_boundary_enabled,
+    portal_origin_middleware,
 )
 from .seed import (
+    seed_f1_accounts,
+    seed_f2_onboarding,
     seed_f3_database,
     seed_f5_database,
     seed_f7_availability_dashboard,
+    seed_f8_promotions,
 )
-from .supabase_sync import get_supabase_status, sync_f3_to_supabase
 
 _DB_INITIALIZED = False
 _DB_DEPENDENCY = Depends(get_db)
+_ANY_ACTOR = Depends(get_current_actor)
 _CUSTOMER_ACTOR = Depends(require_roles("customer"))
 _PARTNER_ACTOR = Depends(require_roles("partner_staff"))
 _ADMIN_ACTOR = Depends(require_roles("administrator"))
 _PARTNER_DEPENDENCY = Depends(require_roles("partner_staff", "administrator"))
+_PARTNER_WRITE_DEPENDENCY = Depends(require_roles("partner_staff"))
 
 
 def ensure_db_seeded() -> None:
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
-    Base.metadata.create_all(bind=engine)
+    if os.getenv("AUTO_CREATE_SCHEMA", "true").lower() == "true":
+        Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:
         seed_f3_database(session, force_refresh=False)
+        seed_f1_accounts(session)
+        seed_f2_onboarding(session, force_refresh=False)
         seed_f5_database(session, force_refresh=False)
         seed_f7_availability_dashboard(session, force_refresh=False)
-    try:
-        sync_f3_to_supabase()
-    except (OSError, RuntimeError, ValueError) as exc:
-        print(f"[SupabaseSync] Non-fatal sync fallback: {exc}")
+        seed_f8_promotions(session, force_refresh=False)
     _DB_INITIALIZED = True
 
 
@@ -104,18 +205,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.middleware("http")(portal_origin_middleware)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=get_cors_allow_origins(),
+    allow_origin_regex=get_cors_allow_origin_regex(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+    ],
 )
 
 
-def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
+def _build_venue_summary(
+    venue: VenueModel,
+    active_promotions: list[PublicPromotionOut] | None = None,
+) -> VenueSummaryOut:
     venue_any: Any = venue
-    dishes_list: list[Any] = list(venue_any.dishes or [])
+    dishes_list: list[Any] = [
+        d for d in (venue_any.dishes or []) if getattr(d, "deleted_at", None) is None
+    ]
     signature_names = [
         str(d.name) for d in dishes_list if d.is_signature and d.is_available
     ]
@@ -127,6 +239,7 @@ def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
         update={
             "amenities": list(base_summary.amenities or []),
             "signature_dishes_preview": signature_names[:4],
+            "active_promotions": list(active_promotions or []),
         }
     )
 
@@ -176,10 +289,222 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _set_session_cookie(
+    request: Request, response: Response, token: str, max_age: int
+) -> None:
+    is_https = (
+        request.headers.get("x-forwarded-proto", "").lower() == "https"
+        or request.url.scheme == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        secure=is_https,
+        samesite="lax",
+        max_age=max_age,
+        path="/",
+    )
+
+
+def _issue_user_session(
+    request: Request,
+    response: Response,
+    user: UserModel,
+    venue_ids: list[str],
+    remember: bool = False,
+) -> AuthSessionOut:
+    ttl = REMEMBER_SESSION_TTL_SECONDS if remember else DEFAULT_SESSION_TTL_SECONDS
+    token, expires_at = issue_session_token(
+        user.id,
+        user.role,
+        venue_ids,
+        ttl_seconds=ttl,
+        token_version=user.token_version or 1,
+    )
+    _set_session_cookie(request, response, token, ttl)
+    return AuthSessionOut(
+        user_id=user.id,
+        role=user.role,
+        owned_venue_ids=venue_ids,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        preferences=dict(user.preferences or {}),
+        access_token=token,
+        expires_at=expires_at,
+    )
+
+
+def _serialize_user_profile(user: UserModel, venue_ids: list[str]) -> UserProfileOut:
+    return UserProfileOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        role=user.role,
+        owned_venue_ids=venue_ids,
+        preferences=dict(user.preferences or {}),
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+@app.post("/api/auth/register", response_model=AuthSessionOut, status_code=201)
+def register_customer_endpoint(
+    payload: RegisterCustomerIn,
+    request: Request,
+    response: Response,
+    db: Session = _DB_DEPENDENCY,
+) -> AuthSessionOut:
+    ensure_db_seeded()
+    user = register_customer(
+        db,
+        name=payload.name,
+        email=payload.email,
+        phone=payload.phone,
+        password=payload.password,
+    )
+    return _issue_user_session(request, response, user, [])
+
+
+@app.post(
+    "/api/auth/partner/register",
+    response_model=RegisterPartnerOut,
+    status_code=201,
+)
+def register_partner_endpoint(
+    payload: RegisterPartnerIn,
+    db: Session = _DB_DEPENDENCY,
+) -> RegisterPartnerOut:
+    ensure_db_seeded()
+    user, venue = register_partner(
+        db,
+        venue_name=payload.venue_name,
+        contact_name=payload.contact_name,
+        phone=payload.phone,
+        email=payload.email,
+        password=payload.password,
+    )
+    return RegisterPartnerOut(
+        status="ok",
+        user_id=user.id,
+        email=user.email,
+        venue_id=venue.id,
+    )
+
+
+@app.post("/api/auth/login", response_model=AuthSessionOut)
+def login_endpoint(
+    payload: LoginIn,
+    request: Request,
+    response: Response,
+    db: Session = _DB_DEPENDENCY,
+) -> AuthSessionOut:
+    ensure_db_seeded()
+    portal = payload.portal
+    if portal_boundary_enabled():
+        origin_portal = classify_portal_origin(request.headers.get("origin"))
+        if origin_portal:
+            portal = origin_portal
+    user, venue_ids = authenticate_user(
+        db,
+        identifier=payload.identifier,
+        password=payload.password,
+        portal=portal,
+    )
+    return _issue_user_session(
+        request, response, user, venue_ids, remember=payload.remember
+    )
+
+
+@app.get("/api/auth/session", response_model=AuthSessionOut)
+def read_auth_session(
+    actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> AuthSessionOut:
+    user = db.get(UserModel, actor.user_id)
+    return AuthSessionOut(
+        user_id=actor.user_id,
+        role=actor.role,
+        owned_venue_ids=sorted(actor.owned_venue_ids),
+        email=user.email if user else None,
+        full_name=user.full_name if user else None,
+        phone=user.phone if user else None,
+        preferences=dict(user.preferences or {}) if user else {},
+    )
+
+
+@app.delete("/api/auth/session")
+def delete_auth_session(response: Response) -> dict[str, str]:
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"status": "signed_out"}
+
+
+@app.post("/api/auth/forgot-password")
+def forgot_password_endpoint(
+    payload: ForgotPasswordIn,
+    db: Session = _DB_DEPENDENCY,
+) -> dict[str, str]:
+    ensure_db_seeded()
+    request_password_reset(db, payload.email)
+    return {
+        "status": "ok",
+        "message": "Nếu email tồn tại, chúng tôi đã gửi liên kết đặt lại mật khẩu.",
+    }
+
+
+@app.post("/api/auth/reset-password", response_model=ResetPasswordOut)
+def reset_password_endpoint(
+    payload: ResetPasswordIn,
+    db: Session = _DB_DEPENDENCY,
+) -> ResetPasswordOut:
+    ensure_db_seeded()
+    user = reset_password_with_token(
+        db,
+        raw_token=payload.token,
+        new_password=payload.password,
+    )
+    return ResetPasswordOut(status="ok", email=user.email)
+
+
+@app.get("/api/me", response_model=UserProfileOut)
+def get_my_profile(
+    actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> UserProfileOut:
+    user = db.get(UserModel, actor.user_id)
+    if user is None or user.status != "active":
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "AUTH_REQUIRED",
+                "message": "Tài khoản không tồn tại hoặc đã bị khóa.",
+            },
+        )
+    return _serialize_user_profile(user, get_user_venue_ids(db, user.id))
+
+
+@app.put("/api/me", response_model=UserProfileOut)
+def update_my_profile(
+    payload: UserProfileUpdateIn,
+    actor: ActorContext = _ANY_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> UserProfileOut:
+    user = update_user_profile(
+        db,
+        user_id=actor.user_id,
+        full_name=payload.full_name,
+        phone=payload.phone,
+        preferences=payload.preferences,
+    )
+    return _serialize_user_profile(user, get_user_venue_ids(db, user.id))
+
+
 @app.get("/api/supabase-status")
 def supabase_status() -> dict[str, Any]:
     ensure_db_seeded()
-    return get_supabase_status()
+    return {"enabled": False, "reason": "isolated"}
 
 
 @app.get("/api/venues/filters", response_model=FilterOptionsOut)
@@ -190,6 +515,25 @@ def get_venue_filter_options(db: Session = _DB_DEPENDENCY) -> FilterOptionsOut:
     """
     ensure_db_seeded()
     return _compute_filter_options(db)
+
+
+@app.get("/api/recommendations/options", response_model=RecommendationOptionsOut)
+def get_f9_recommendation_options(
+    db: Session = _DB_DEPENDENCY,
+) -> RecommendationOptionsOut:
+    """F9: Return approved-only preference facets for the AI Recommender."""
+    ensure_db_seeded()
+    return get_recommendation_options(db)
+
+
+@app.post("/api/recommendations", response_model=RecommendationResponseOut)
+def create_f9_recommendations(
+    payload: RecommendationRequestIn,
+    db: Session = _DB_DEPENDENCY,
+) -> RecommendationResponseOut:
+    """UC-AI01: Explainable deterministic restaurant recommendations with fallback."""
+    ensure_db_seeded()
+    return recommend_venues(db, payload)
 
 
 @app.get("/api/venues", response_model=VenueListResponse)
@@ -313,11 +657,12 @@ def list_approved_venues(
         matching_dish_venue_ids = (
             select(DishModel.venue_id)
             .where(
+                DishModel.deleted_at.is_(None),
                 or_(
                     DishModel.name.ilike(like_pattern),
                     DishModel.description.ilike(like_pattern),
                     DishModel.category_name.ilike(like_pattern),
-                )
+                ),
             )
             .distinct()
         )
@@ -365,7 +710,13 @@ def list_approved_venues(
     end_idx = start_idx + page_size
     paged_venues = candidates[start_idx:end_idx]
 
-    items = [_build_venue_summary(v) for v in paged_venues]
+    promos_by_venue = get_active_public_promotions_by_venue(
+        db, [v.id for v in paged_venues]
+    )
+    items = [
+        _build_venue_summary(v, promos_by_venue.get(v.id, []))
+        for v in paged_venues
+    ]
 
     return VenueListResponse(
         total=total,
@@ -415,8 +766,11 @@ def get_approved_venue_detail(
             detail="Không tìm thấy nhà hàng đã được duyệt hoặc nhà hàng chưa được công bố.",
         )
 
-    summary = _build_venue_summary(venue)
-    dishes_out = [DishOut.model_validate(d) for d in venue.dishes]
+    promos_by_venue = get_active_public_promotions_by_venue(db, [venue.id])
+    summary = _build_venue_summary(venue, promos_by_venue.get(venue.id, []))
+    dishes_out = [
+        DishOut.model_validate(d) for d in venue.dishes if d.deleted_at is None
+    ]
 
     category_map: dict[str, list[DishOut]] = {}
     for dish in dishes_out:
@@ -552,13 +906,13 @@ def partner_decline_reservation(
 )
 def partner_cancel_reservation(
     reservation_id: str,
-    payload: ReservationReasonIn,
+    payload: PartnerCancelIn,
     actor: ActorContext = _PARTNER_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationOut:
     """UC-P11: Partner operationally cancels a Confirmed booking with reason."""
     ensure_db_seeded()
-    return partner_cancel(db, actor, reservation_id, payload.reason)
+    return partner_cancel(db, actor, reservation_id, payload.reason, partner_name=payload.partner_name)
 
 
 @app.post(
@@ -645,7 +999,7 @@ def partner_get_availability_settings(
 def partner_put_availability_settings(
     venue_id: str,
     payload: AvailabilitySettingsUpdateIn,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> AvailabilitySettingsOut:
     ensure_db_seeded()
@@ -674,7 +1028,7 @@ def partner_list_blocked_slots(
 def partner_create_blocked_slot(
     venue_id: str,
     payload: BlockedSlotCreateIn,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> BlockedSlotOut:
     ensure_db_seeded()
@@ -688,7 +1042,7 @@ def partner_create_blocked_slot(
 def partner_cancel_blocked_slot(
     venue_id: str,
     blocked_slot_id: str,
-    actor: ActorContext = _PARTNER_DEPENDENCY,
+    actor: ActorContext = _PARTNER_WRITE_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> BlockedSlotOut:
     ensure_db_seeded()
@@ -716,7 +1070,7 @@ def partner_dashboard(
     date: str | None = Query(default=None),
     query: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=20, ge=1, le=50),
     actor: ActorContext = _PARTNER_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> PartnerDashboardOut:
@@ -731,3 +1085,361 @@ def partner_dashboard(
         page=page,
         page_size=page_size,
     )
+
+
+@app.get(
+    "/api/partner/venues/{venue_id}/dishes",
+    response_model=PartnerMenuOut,
+)
+def partner_list_dishes(
+    venue_id: str,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerMenuOut:
+    ensure_db_seeded()
+    return list_partner_menu(db, actor, venue_id)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/dishes",
+    response_model=PartnerDishOut,
+    status_code=201,
+)
+def partner_create_dish(
+    venue_id: str,
+    payload: DishCreateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return create_partner_dish(db, actor, venue_id, payload)
+
+
+@app.put(
+    "/api/partner/venues/{venue_id}/dishes/{dish_id}",
+    response_model=PartnerDishOut,
+)
+def partner_update_dish(
+    venue_id: str,
+    dish_id: str,
+    payload: DishUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return update_partner_dish(db, actor, venue_id, dish_id, payload)
+
+
+@app.delete(
+    "/api/partner/venues/{venue_id}/dishes/{dish_id}",
+    response_model=PartnerDishOut,
+)
+def partner_delete_dish(
+    venue_id: str,
+    dish_id: str,
+    expected_revision: int | None = Query(default=None, ge=1),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerDishOut:
+    ensure_db_seeded()
+    return delete_partner_dish(db, actor, venue_id, dish_id, expected_revision)
+
+
+@app.get("/api/promotions", response_model=PublicPromotionListResponse)
+def public_list_promotions(
+    venue_id: str | None = Query(default=None),
+    kind: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    db: Session = _DB_DEPENDENCY,
+) -> PublicPromotionListResponse:
+    """UC-C07: Public list of approved, non-suspended, currently valid offers."""
+    ensure_db_seeded()
+    return list_public_promotions(
+        db, venue_id=venue_id, kind=kind, page=page, page_size=page_size
+    )
+
+
+@app.get(
+    "/api/partner/venues/{venue_id}/promotions",
+    response_model=PartnerPromotionListResponse,
+)
+def partner_get_promotions(
+    venue_id: str,
+    status: str | None = Query(default=None),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerPromotionListResponse:
+    """UC-P10: List promotions and revision status for an owned partner venue."""
+    ensure_db_seeded()
+    return list_partner_promotions(db, actor, venue_id, status_filter=status)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions",
+    response_model=StaffPromotionOut,
+    status_code=201,
+)
+def partner_create_promotion(
+    venue_id: str,
+    payload: PromotionWriteIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner creates a promotion draft before submitting for moderation."""
+    ensure_db_seeded()
+    return create_partner_promotion_draft(db, actor, venue_id, payload)
+
+
+@app.put(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}",
+    response_model=StaffPromotionOut,
+)
+def partner_edit_promotion(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner edits draft or creates new draft revision preserving published version."""
+    ensure_db_seeded()
+    return update_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}/submit",
+    response_model=StaffPromotionOut,
+)
+def partner_submit_promotion_endpoint(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionSubmitIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner submits a draft revision for administrator approval."""
+    ensure_db_seeded()
+    return submit_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.post(
+    "/api/partner/venues/{venue_id}/promotions/{promotion_id}/withdraw",
+    response_model=StaffPromotionOut,
+)
+def partner_withdraw_promotion_endpoint(
+    venue_id: str,
+    promotion_id: str,
+    payload: PromotionWithdrawIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-P10: Partner withdraws a promotion and removes it from public view."""
+    ensure_db_seeded()
+    return withdraw_partner_promotion(db, actor, venue_id, promotion_id, payload)
+
+
+@app.get("/api/admin/promotions", response_model=AdminPromotionListResponse)
+def admin_promotions_queue(
+    status: str | None = Query(default=None),
+    venue_id: str | None = Query(default=None),
+    kind: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> AdminPromotionListResponse:
+    """UC-A03: Administrator lists promotion moderation queue and history."""
+    ensure_db_seeded()
+    return admin_list_promotions(
+        db,
+        status_filter=status,
+        venue_id=venue_id,
+        kind=kind,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@app.get("/api/admin/promotions/{promotion_id}", response_model=StaffPromotionOut)
+def admin_promotion_detail(
+    promotion_id: str,
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator inspects promotion revisions and audit log."""
+    ensure_db_seeded()
+    return admin_get_promotion(db, promotion_id)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/approve",
+    response_model=StaffPromotionOut,
+)
+def admin_approve_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionApproveIn | None = None,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator atomically approves an exact pending revision."""
+    ensure_db_seeded()
+    return admin_approve_promotion(db, actor, promotion_id, payload)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/reject",
+    response_model=StaffPromotionOut,
+)
+def admin_reject_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionRejectIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator rejects a pending revision with required reason."""
+    ensure_db_seeded()
+    return admin_reject_promotion(db, actor, promotion_id, payload)
+
+
+@app.post(
+    "/api/admin/promotions/{promotion_id}/suspend",
+    response_model=StaffPromotionOut,
+)
+def admin_suspend_promotion_endpoint(
+    promotion_id: str,
+    payload: PromotionSuspendIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffPromotionOut:
+    """UC-A03: Administrator suspends a promotion immediately with reason."""
+    ensure_db_seeded()
+    return admin_suspend_promotion(db, actor, promotion_id, payload)
+
+
+@app.get("/api/partner/venues", response_model=PartnerVenueListResponse)
+def partner_list_venues_endpoint(
+    status: str | None = Query(default=None),
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> PartnerVenueListResponse:
+    """UC-P02: List partner-owned venue onboarding profiles."""
+    ensure_db_seeded()
+    return list_partner_venues(db, actor, status_filter=status)
+
+
+@app.post("/api/partner/venues", response_model=StaffVenueOut, status_code=201)
+def partner_create_venue_endpoint(
+    payload: VenueWriteIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner creates a venue onboarding draft."""
+    ensure_db_seeded()
+    return create_partner_venue_draft(db, actor, payload)
+
+
+@app.get("/api/partner/venues/{venue_id}", response_model=StaffVenueOut)
+def partner_get_venue_endpoint(
+    venue_id: str,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner inspects an owned venue profile, revisions, and audit history."""
+    ensure_db_seeded()
+    return get_partner_venue_detail(db, actor, venue_id)
+
+
+@app.put("/api/partner/venues/{venue_id}", response_model=StaffVenueOut)
+def partner_update_venue_endpoint(
+    venue_id: str,
+    payload: VenueUpdateIn,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner edits draft or creates new draft revision for an owned venue."""
+    ensure_db_seeded()
+    return update_partner_venue_draft(db, actor, venue_id, payload)
+
+
+@app.post("/api/partner/venues/{venue_id}/submit", response_model=StaffVenueOut)
+def partner_submit_venue_endpoint(
+    venue_id: str,
+    payload: VenueSubmitIn | None = None,
+    actor: ActorContext = _PARTNER_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-P02: Partner submits a complete venue profile for administrator review."""
+    ensure_db_seeded()
+    return submit_partner_venue(db, actor, venue_id, payload)
+
+
+@app.get("/api/admin/venues", response_model=AdminVenueListResponse)
+def admin_list_venues_endpoint(
+    status: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> AdminVenueListResponse:
+    """UC-A01: Administrator lists venue onboarding queue and moderation history."""
+    ensure_db_seeded()
+    return admin_list_venues(
+        db,
+        status_filter=status,
+        district=district,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@app.get("/api/admin/venues/{venue_id}", response_model=StaffVenueOut)
+def admin_get_venue_endpoint(
+    venue_id: str,
+    _actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A01: Administrator views full venue onboarding details and audit history."""
+    ensure_db_seeded()
+    return admin_get_venue(db, venue_id)
+
+
+@app.post("/api/admin/venues/{venue_id}/approve", response_model=StaffVenueOut)
+def admin_approve_venue_endpoint(
+    venue_id: str,
+    payload: VenueApproveIn | None = None,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A01: Administrator approves a pending venue revision and publishes it to F3."""
+    ensure_db_seeded()
+    return admin_approve_venue(db, actor, venue_id, payload)
+
+
+@app.post("/api/admin/venues/{venue_id}/return", response_model=StaffVenueOut)
+def admin_return_venue_endpoint(
+    venue_id: str,
+    payload: VenueReturnIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A02: Administrator returns a pending venue revision with mandatory correction reason."""
+    ensure_db_seeded()
+    return admin_return_venue(db, actor, venue_id, payload)
+
+
+@app.post("/api/admin/venues/{venue_id}/suspend", response_model=StaffVenueOut)
+def admin_suspend_venue_endpoint(
+    venue_id: str,
+    payload: VenueSuspendIn,
+    actor: ActorContext = _ADMIN_ACTOR,
+    db: Session = _DB_DEPENDENCY,
+) -> StaffVenueOut:
+    """UC-A02: Administrator suspends a venue immediately with mandatory reason."""
+    ensure_db_seeded()
+    return admin_suspend_venue(db, actor, venue_id, payload)

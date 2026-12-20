@@ -14,12 +14,57 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | 24127475 | Lương Thiện Nhân | Data Engineer | ltnhan2433@clc.fitus.edu.vn |
 | 24127068 | Nguyễn Trung Kiên | Backend Engineer | ntkien2418@clc.fitus.edu.vn |
 | 24127160 | Trương Khánh Duy | AI Engineer | tkduy2414@clc.fitus.edu.vn |
+
+## Role-separated web portals
+
+| Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |
+| --- | --- | --- | --- | --- |
+| Customer | <https://dinevina-demo.duckdns.org> | <http://127.0.0.1:5173> | `apps/web` | Discovery, booking flow, customer reservations (`/api/venues`, `/api/reservations`) |
+| Partner (`partner_staff`) | <https://dinevina-partner.duckdns.org> | <http://127.0.0.1:5174> | `apps/partner` | Reservation queue F5, availability & dashboard F7 (`/api/partner/*`) |
+| Admin (`administrator`) | <https://dinevina-admin.duckdns.org> | <http://127.0.0.1:5175> | `apps/admin` | Cross-venue support lookup, immutable audit logs, RBAC probe (`/api/admin/*`) |
+
+See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
+
+## Account authentication & local seed accounts (F1)
+
+Demo header/login bypasses (`X-User-*`, `POST /api/auth/session`) have been removed. All portals authenticate with real PostgreSQL-backed accounts, `scrypt` password hashes, and DB-derived `user_venue_memberships` — see [docs/f1-account-auth.md](docs/f1-account-auth.md), [ADR 0005](docs/adr/0005-f1-real-authentication-and-venue-memberships.md), and [docs/test-cases/f1-account-auth.md](docs/test-cases/f1-account-auth.md).
+
+Seeded accounts created automatically in local/dev (override via `SEED_CUSTOMER_PASSWORD`, `SEED_PARTNER_PASSWORD`, `SEED_PARTNER2_PASSWORD`, `SEED_ADMIN_PASSWORD`; skipped in production when unset):
+
+| Role | Email | Venue scope |
+| --- | --- | --- |
+| `customer` | `minhanh@dinevina.vn` | — |
+| `partner_staff` | `partner@dinevina.vn` | `v-hcmc-001`, `v-hcmc-002` |
+| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-002` |
+| `administrator` | `admin@dinevina.vn` | — |
+
+In non-production environments, the local dev seed password defaults to `Demo12345` unless overridden via the `SEED_*_PASSWORD` environment variables. Never use this default in production.
+
+## Environment variables (Infisical)
+
+Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](deployment/infisical-env-sync.md) for onboarding, access and troubleshooting.
+
+```bash
+# 1. First-time setup (isolated from any other Infisical profile you use)
+infisical login --domain https://app.infisical.com --save-as dinevina
+infisical profile bind dinevina
+
+# 2. Pull / validate / push .env (dev or prod)
+./scripts/sync-env.sh              # pull 'dev' -> .env (chmod 600, backs up previous .env)
+./scripts/sync-env.sh -e prod      # pull 'prod' -> .env
+./scripts/sync-env.sh --check      # verify local .env keys against .env.example
+./scripts/sync-env.sh --push       # only after confirmation; writes non-empty keys to 'dev'
+
+# 3. Or inject in memory without writing .env
+infisical run --env=dev -- env PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload
+```
+
 ## Start with Docker
 
 Requirements: Docker and Docker Compose.
 
 ```bash
-cp .env.example .env
+./scripts/sync-env.sh   # or: cp .env.example .env
 docker compose up --build
 ```
 
@@ -50,38 +95,71 @@ uv run uvicorn app.main:app --app-dir backend --reload
 `uv sync` creates or updates `.venv` from `pyproject.toml` and the committed `uv.lock` file. The `requirements*.txt` files remain available for the pip and Docker workflows.
 
 ```bash
-cd frontend
-npm ci
-npm run dev
+./scripts/frontend.sh install
+./scripts/frontend.sh dev:web      # http://127.0.0.1:5173
+./scripts/frontend.sh dev:partner  # http://127.0.0.1:5174
+./scripts/frontend.sh dev:admin    # http://127.0.0.1:5175
 ```
 
-The Vite development server is at <http://localhost:5173> and proxies `/api` to the local backend. Run checks from the repository root:
+Each portal proxies `/api` to the local backend (`127.0.0.1:8000`).
+
+### Localhost fullstack with PostgreSQL (without full Compose)
+
+To run PostgreSQL 17 in a local container (`127.0.0.1:5432`) alongside hot-reloading FastAPI (`127.0.0.1:8000`) and Vite (`localhost:5173`) — for example across separate git worktrees — follow [the localhost fullstack setup skill](.devin/skills/localhost-fullstack-setup/SKILL.md):
+
+1. Start `postgres:17-alpine` via `podman` or `docker` exposing `127.0.0.1:5432:5432` with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env`.
+2. Start Uvicorn with `DATABASE_URL` pointing to `127.0.0.1:5432` (do not use `@db:5432` from Compose `.env` when running on the host), then hit `/api/health` and apply `backend/migrations/001_f5_reservations.sql` and `backend/migrations/002_f7_availability_dashboard.sql`.
+3. Start the portals via `./scripts/frontend.sh dev:web` (and `dev:partner`, `dev:admin`).
+
+Run checks from the repository root:
 
 ```bash
-ruff check backend       # pip environment
+ruff check backend       # pip environment (uses SQLite fallback when DATABASE_URL is unset)
 pytest
 # or, without activating .venv:
 uv run ruff check backend
 uv run pytest
-cd frontend && npm run build
+./scripts/frontend.sh check:files
+./scripts/frontend.sh build
+./scripts/frontend.sh test:e2e
 ```
+
+When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + all 3 Vite portals) run against disposable `postgres:17-alpine` service containers.
+
+Notes on backend test isolation and skipped tests:
+
+- **F7 dashboard pending tests:** `backend/tests/test_f7_availability_dashboard.py` isolates `f7-test-*` rows (`_isolate_f7_test_data`) and freezes `availability_service._now` (`monkeypatch`) so `test_dashboard_summary_filters_and_admin_access` and `test_dashboard_pending_expiration_boundary` pass deterministically on both clean databases and long-lived/reused databases where seeded 10/25-minute demo reservations have already expired.
+- **Skipped tests by environment:**
+  - `test_f3_discovery.py` (2 Supabase rollout tests) and `test_f5_reservations.py::test_supabase_reservations_table_reachability` (1 test) skip when `SUPABASE_URL` / Supabase keys are not configured in `.env` (or Supabase is unreachable).
+  - `test_migration_runner.py` (10 tests) skips when `MIGRATION_TEST_DATABASE_URL` is not set to a disposable PostgreSQL database (expected on local SQLite runs; executed in PostgreSQL CI).
 
 ## Repository map
 
 ```text
-backend/app/              FastAPI endpoints and future domain modules
-backend/tests/            Backend tests
-frontend/src/             React/TypeScript client
-docs/product-scope.md     Actors, functional groups, AI stages, MVP
-docs/architecture.md      Planned architecture and data boundaries
-docs/roadmap.md           Suggested delivery slices
-docs/weekly-reports/      Weekly report source and evidence links
-docs/adr/                 Architecture decision records
-.github/workflows/        CI and container publishing
+apps/web/                 Customer SPA (https://dinevina-demo.duckdns.org)
+apps/partner/             Partner Portal SPA (https://dinevina-partner.duckdns.org)
+apps/admin/               Admin Portal SPA (https://dinevina-admin.duckdns.org)
+packages/shared/          Shared types, API clients, components, and styles
+backend/app/              FastAPI endpoints, auth/CORS security, domain services
+backend/tests/            Backend unit, RBAC, and integration tests
+tests-e2e/                Cross-portal Playwright E2E suite
+deployment/gcp-frontend/  GCP Nginx multi-domain config and selective build tests
+docs/adr/                 Architecture decision records (tracked in Git; /docs/ itself is gitignored)
+.github/workflows/        CI, backend CD, and selective GCP frontend deployment
 ```
 
 See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Project reports and PDFs belong in `docs/`; screenshots used as evidence may be committed there if they contain no secrets or personal customer data.
 
+## Documentation archive
+
+The public [Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts) contains a copy of `docs/`. To upload updates, join the DineVina organization with write access, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with your own write-enabled token, and run:
+
+```bash
+bash scripts/upload-docs-hf.sh
+```
+
+Review files before uploading: the dataset is public. The script excludes local drafts in `docs/ans/`, dependencies, and common secret and database file names. It uploads new and changed files but does not delete files removed locally.
+
 ## Delivery status
 
-The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). Deployment needs a hosting target and environment configuration; none is configured yet.
+The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). A push to `dev` can also deploy to a configured AWS VPS after CI passes; see the [deployment guide](deployment/README.md) for setup, limitations, and rollback.

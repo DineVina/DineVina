@@ -13,8 +13,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://dinevina:change-me-for-local-development@db:5432/dinevina}
+      F9_LLM_ENABLED: ${F9_LLM_ENABLED:-false}
+      F9_LLM_PROVIDER: ${F9_LLM_PROVIDER:-gemini}
+      F9_LLM_MODEL: ${F9_LLM_MODEL:-gemini-3.5-flash-lite}
+      F9_LLM_API_KEY: ${F9_LLM_API_KEY:-}
+      F9_LLM_BASE_URL: ${F9_LLM_BASE_URL:-}
+      F9_LLM_TIMEOUT_SECONDS: ${F9_LLM_TIMEOUT_SECONDS:-2.0}
     ports:
       - "8000:8000"
     healthcheck:

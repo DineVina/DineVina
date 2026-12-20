@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
 from sqlalchemy import (
     JSON,
@@ -49,6 +49,23 @@ class VenueModel(Base):
     )
     available_slots: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
     status: Mapped[str] = mapped_column(String(40), nullable=False, index=True, default="pending")
+    owner_user_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="seed", index=True
+    )
+    published_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    latest_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="seed")
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="seed")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
     is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     sample_label: Mapped[str] = mapped_column(
         String(160),
@@ -61,6 +78,110 @@ class VenueModel(Base):
         back_populates="venue",
         cascade="all, delete-orphan",
         order_by="DishModel.id",
+    )
+    revisions: Mapped[list["VenueRevisionModel"]] = relationship(
+        "VenueRevisionModel",
+        back_populates="venue",
+        cascade="all, delete-orphan",
+        order_by="VenueRevisionModel.revision_number",
+    )
+    onboarding_audits: Mapped[list["VenueModerationAuditModel"]] = relationship(
+        "VenueModerationAuditModel",
+        back_populates="venue",
+        cascade="all, delete-orphan",
+        order_by="VenueModerationAuditModel.created_at",
+    )
+
+
+class VenueRevisionModel(Base):
+    __tablename__ = "venue_revisions"
+    __table_args__ = (
+        UniqueConstraint("venue_id", "revision_number", name="uq_venue_revision_number"),
+        Index("ix_venue_rev_lookup", "venue_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    tagline: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    address: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    district: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    city: Mapped[str] = mapped_column(String(100), nullable=False, default="TP. Hồ Chí Minh")
+    cuisine: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    price_range: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    min_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    cover_image: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    gallery_images: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    amenities: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    opening_hours: Mapped[str] = mapped_column(String(120), nullable=False, default="10:00 - 22:00")
+    contact_phone: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    cancellation_policy: Mapped[str] = mapped_column(
+        String(300),
+        nullable=False,
+        default="Hủy miễn phí trước giờ hẹn ít nhất 2 tiếng.",
+    )
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="draft", index=True)
+    submitted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    decision_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    venue: Mapped["VenueModel"] = relationship("VenueModel", back_populates="revisions")
+
+
+class VenueModerationAuditModel(Base):
+    __tablename__ = "venue_moderation_audits"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venue_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(UTC),
+    )
+
+    venue: Mapped["VenueModel"] = relationship(
+        "VenueModel", back_populates="onboarding_audits"
     )
 
 
@@ -82,6 +203,19 @@ class DishModel(Base):
     dietary_tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     is_signature: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_by: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="seed"
+    )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel", back_populates="dishes")
 
@@ -210,6 +344,7 @@ class ReservationModel(Base):
     customer_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    customer_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     reserved_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
     reserved_time: Mapped[str] = mapped_column(String(5), nullable=False, index=True)
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -300,3 +435,265 @@ class EventInquiryModel(Base):
 
     venue: Mapped["VenueModel"] = relationship("VenueModel")
 
+
+
+class CancellationEmailModel(Base):
+    __tablename__ = "cancellation_emails"
+
+    reservation_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
+    )
+    recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    partner_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PromotionModel(Base):
+    __tablename__ = "promotions"
+    __table_args__ = (
+        Index("ix_promotions_venue_status", "venue_id", "lifecycle_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="promotion", index=True
+    )
+    lifecycle_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="draft", index=True
+    )
+    published_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    latest_revision_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sample_label: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+
+    venue: Mapped["VenueModel"] = relationship("VenueModel")
+    revisions: Mapped[list["PromotionRevisionModel"]] = relationship(
+        "PromotionRevisionModel",
+        back_populates="promotion",
+        cascade="all, delete-orphan",
+        order_by="PromotionRevisionModel.revision_number",
+    )
+    audits: Mapped[list["PromotionModerationAuditModel"]] = relationship(
+        "PromotionModerationAuditModel",
+        back_populates="promotion",
+        cascade="all, delete-orphan",
+        order_by="PromotionModerationAuditModel.created_at",
+    )
+
+
+class PromotionRevisionModel(Base):
+    __tablename__ = "promotion_revisions"
+    __table_args__ = (
+        UniqueConstraint(
+            "promotion_id", "revision_number", name="uq_promotion_revision_number"
+        ),
+        Index("ix_promo_rev_lookup", "promotion_id", "status"),
+        Index("ix_promo_rev_window", "status", "starts_at", "ends_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    promotion_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="promotion")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    discount_type: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="none"
+    )
+    discount_value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    conditions: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    image_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    starts_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    ends_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="draft", index=True
+    )
+    submitted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    decision_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    promotion: Mapped["PromotionModel"] = relationship(
+        "PromotionModel", back_populates="revisions"
+    )
+
+
+class PromotionModerationAuditModel(Base):
+    __tablename__ = "promotion_moderation_audits"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    promotion_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("promotion_revisions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(UTC),
+    )
+
+    promotion: Mapped["PromotionModel"] = relationship(
+        "PromotionModel", back_populates="audits"
+    )
+
+
+class UserModel(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(
+        String(254), unique=True, nullable=False, index=True
+    )
+    phone: Mapped[str | None] = mapped_column(
+        String(32), unique=True, nullable=True, index=True
+    )
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="customer", index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="active", index=True
+    )
+    preferences: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    failed_login_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    venue_memberships: Mapped[list["UserVenueMembershipModel"]] = relationship(
+        "UserVenueMembershipModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    password_reset_tokens: Mapped[list["PasswordResetTokenModel"]] = relationship(
+        "PasswordResetTokenModel",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
+
+class UserVenueMembershipModel(Base):
+    __tablename__ = "user_venue_memberships"
+    __table_args__ = (
+        UniqueConstraint("user_id", "venue_id", name="uq_user_venue_membership"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="owner")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    user: Mapped["UserModel"] = relationship(
+        "UserModel", back_populates="venue_memberships"
+    )
+    venue: Mapped["VenueModel"] = relationship("VenueModel")
+
+
+class PasswordResetTokenModel(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+    user: Mapped["UserModel"] = relationship(
+        "UserModel", back_populates="password_reset_tokens"
+    )
