@@ -1157,6 +1157,15 @@ def _decide_cancellation(
     _check_expected_version(row, payload.expected_version)
     if row.status != STATUS_CONFIRMED or row.cancellation_requested_at is None:
         _err(409, "NO_CANCELLATION_REQUEST", "Không có yêu cầu hủy đang chờ xử lý.")
+    if actor.role == "partner_staff" and (
+        row.cancellation_requested_role == "partner_staff"
+        or row.cancellation_requested_by == actor.user_id
+    ):
+        _err(
+            403,
+            "SELF_APPROVAL_FORBIDDEN",
+            "Đối tác không thể tự xử lý yêu cầu hủy do phía đối tác tạo. Vui lòng chờ quản trị viên phê duyệt.",
+        )
 
     now = _now_utc()
     prev = row.status
