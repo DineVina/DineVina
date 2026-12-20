@@ -8,6 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .auth import ActorContext
+from .event_capacity import (
+    active_event_seats_by_date,
+    future_active_event_allocations,
+)
 from .models import (
     EventInquiryModel,
     ReservationModel,
@@ -35,7 +39,16 @@ from .schemas import (
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 ACTIVE_HOLD_STATES = {"Pending confirmation", "Confirmed"}
-OPEN_EVENT_STATUSES = {"New", "In discussion"}
+OPEN_EVENT_STATUSES = {
+    "New",
+    "In discussion",
+    "Submitted",
+    "Under review",
+    "Clarification requested",
+    "Proposal sent",
+    "Revision requested",
+    "Proposal accepted",
+}
 SLOT_STEP = timedelta(minutes=30)
 
 
@@ -360,12 +373,14 @@ def save_availability_settings(
         per_slot[(reservation.reserved_date, reservation.reserved_time)] += (
             reservation.party_size
         )
+    for alloc in future_active_event_allocations(db, venue_id, now_vn.date().isoformat()):
+        per_slot[(alloc.slot_date, alloc.slot_time)] += alloc.seats_reserved
     for (reserved_date, reserved_time), seats in sorted(per_slot.items()):
         if seats > payload.default_slot_capacity:
             _api_error(
                 409,
                 "CAPACITY_REDUCTION_CONFLICT",
-                "Capacity reduction conflicts with existing active reservations.",
+                "Capacity reduction conflicts with existing active reservations or confirmed events.",
                 conflict={
                     "date": reserved_date,
                     "time": reserved_time,
@@ -499,6 +514,24 @@ def create_blocked_slot(
             conflicting_reservation_codes=confirmed_codes,
         )
 
+    event_conflicts = []
+    for alloc in future_active_event_allocations(db, venue_id, payload.blocked_date):
+        if alloc.slot_date != payload.blocked_date:
+            continue
+        alloc_start = _parse_time(alloc.slot_time, "slot_time")
+        alloc_start_m = _minutes(alloc_start)
+        if _overlaps_minutes(
+            _minutes(start_time), _minutes(end_time), alloc_start_m, alloc_start_m + 30
+        ):
+            event_conflicts.append(alloc.inquiry_id)
+    if event_conflicts:
+        _api_error(
+            409,
+            "CONFIRMED_EVENT_CONFLICT",
+            "Cannot block a slot that overlaps confirmed event allocations.",
+            conflicting_inquiry_ids=sorted(set(event_conflicts)),
+        )
+
     now_utc = _to_utc(now_vn)
     row = VenueBlockedSlotModel(
         id=f"block-{uuid4().hex[:12]}",
@@ -602,6 +635,8 @@ def calculate_public_availability(
     occupied_by_time: dict[str, int] = defaultdict(int)
     for reservation in reservations:
         occupied_by_time[reservation.reserved_time] += reservation.party_size
+    for slot_key, event_seats in active_event_seats_by_date(db, venue_id, date_value).items():
+        occupied_by_time[slot_key] += event_seats
 
     discount_map: dict[str, int] = {}
     for row in venue.available_slots or []:
@@ -756,6 +791,10 @@ def get_partner_dashboard(
         if row.response_deadline is not None
     ]
 
+    event_seats_today = sum(
+        active_event_seats_by_date(db, venue_id, today).values()
+    )
+
     return PartnerDashboardOut(
         venue_id=venue_id,
         venue_name=venue.name,
@@ -764,7 +803,9 @@ def get_partner_dashboard(
             pending_reservations=len(pending),
             confirmed_today=len(confirmed_today_rows),
             open_event_inquiries=len(inquiry_rows),
-            seats_reserved_today=sum(row.party_size for row in confirmed_today_rows),
+            seats_reserved_today=(
+                sum(row.party_size for row in confirmed_today_rows) + event_seats_today
+            ),
             active_blocked_slots_next_7_days=blocked_next_7,
             nearest_response_deadline=min(deadlines) if deadlines else None,
         ),
