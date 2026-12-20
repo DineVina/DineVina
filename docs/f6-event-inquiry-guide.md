@@ -45,3 +45,5 @@ bun run build
 ./scripts/frontend.sh check:files
 bun run test:e2e
 ```
+
+Trên PostgreSQL, yêu cầu và báo giá được ghi trước bản ghi lịch sử tham chiếu đến chúng trong cùng transaction; nếu thao tác thất bại, toàn bộ thay đổi vẫn được rollback. Các kiểm thử F6 và migration nên chạy với PostgreSQL để kiểm tra ràng buộc khóa ngoại và nâng cấp từ dữ liệu cũ.

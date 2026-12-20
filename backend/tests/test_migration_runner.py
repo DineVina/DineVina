@@ -232,7 +232,7 @@ def test_verification_upgrade_keeps_existing_accounts_active(db, tmp_path):
     with db.begin() as conn:
         conn.execute(text("INSERT INTO users (id, email, full_name, password_hash) VALUES ('legacy-user', 'legacy@example.test', 'Legacy User', 'hash')"))
     with db.connect() as conn:
-        assert apply_migrations(conn, VERSIONS) == 1
+        assert apply_migrations(conn, VERSIONS) == len(list(VERSIONS.glob('*.sql'))) - 5
         assert apply_migrations(conn, VERSIONS) == 0
         assert inspect(conn).has_table('email_verification_tokens')
         assert conn.execute(text("SELECT status FROM users WHERE id = 'legacy-user'")).scalar_one() == 'active'
