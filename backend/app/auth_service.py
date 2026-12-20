@@ -561,6 +561,10 @@ def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -
         logger.warning("Password reset email delivery failed.")
 
 
+def _is_postgresql(db: Session) -> bool:
+    return db.bind is not None and db.bind.dialect.name == "postgresql"
+
+
 def request_password_reset(db: Session, email_raw: str) -> str | None:
     """Create a single-use password reset token if the account exists.
 
@@ -570,19 +574,24 @@ def request_password_reset(db: Session, email_raw: str) -> str | None:
     email = normalize_email(email_raw)
     if not email or not EMAIL_RE.match(email):
         return None
-    user = db.scalar(
-        select(UserModel).where(UserModel.email == email, UserModel.status == "active")
+    use_for_update = _is_postgresql(db)
+    user_stmt = select(UserModel).where(
+        UserModel.email == email, UserModel.status == "active"
     )
+    if use_for_update:
+        user_stmt = user_stmt.with_for_update()
+    user = db.scalar(user_stmt)
     if user is None:
         return None
 
     now = datetime.now(UTC)
-    existing = db.scalars(
-        select(PasswordResetTokenModel).where(
-            PasswordResetTokenModel.user_id == user.id,
-            PasswordResetTokenModel.used_at.is_(None),
-        )
-    ).all()
+    existing_stmt = select(PasswordResetTokenModel).where(
+        PasswordResetTokenModel.user_id == user.id,
+        PasswordResetTokenModel.used_at.is_(None),
+    )
+    if use_for_update:
+        existing_stmt = existing_stmt.with_for_update()
+    existing = db.scalars(existing_stmt).all()
     for row in existing:
         row.used_at = now
 
@@ -616,27 +625,36 @@ def reset_password_with_token(
             },
         )
     token_hash = _hash_reset_token(cleaned)
-    record = db.scalar(
-        select(PasswordResetTokenModel).where(
+    user_id = db.scalar(
+        select(PasswordResetTokenModel.user_id).where(
             PasswordResetTokenModel.token_hash == token_hash
         )
     )
+    use_for_update = _is_postgresql(db)
+    # Lock the user row first, matching request_password_reset's lock order.
+    user: UserModel | None = None
+    record: PasswordResetTokenModel | None = None
+    if user_id:
+        user_stmt = select(UserModel).where(UserModel.id == user_id)
+        if use_for_update:
+            user_stmt = user_stmt.with_for_update()
+        user = db.scalar(user_stmt)
+        if user is not None:
+            record_stmt = select(PasswordResetTokenModel).where(
+                PasswordResetTokenModel.token_hash == token_hash
+            )
+            if use_for_update:
+                record_stmt = record_stmt.with_for_update()
+            record = db.scalar(record_stmt)
+
     now = datetime.now(UTC)
     if (
         record is None
         or record.used_at is not None
         or _ensure_utc(record.expires_at) <= now
+        or user is None
+        or user.status != "active"
     ):
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "INVALID_RESET_TOKEN",
-                "message": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
-            },
-        )
-
-    user = db.get(UserModel, record.user_id)
-    if user is None or user.status != "active":
         raise HTTPException(
             status_code=400,
             detail={
