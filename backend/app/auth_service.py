@@ -245,7 +245,7 @@ def register_customer(
         full_name=clean_name,
         password_hash=hash_password(password),
         role="customer",
-        status="active",
+        status="pending_verification",
         preferences={},
         failed_login_attempts=0,
         locked_until=None,
@@ -254,7 +254,7 @@ def register_customer(
         updated_at=now,
     )
     db.add(user)
-    db.commit()
+    db.flush()
     db.refresh(user)
     return user
 
@@ -314,7 +314,7 @@ def register_partner(
         full_name=clean_name,
         password_hash=hash_password(password),
         role="partner_staff",
-        status="active",
+        status="pending_verification",
         preferences={},
         failed_login_attempts=0,
         locked_until=None,
@@ -410,7 +410,7 @@ def register_partner(
     db.flush()
     db.add(membership)
     db.add(audit)
-    db.commit()
+    db.flush()
     db.refresh(user)
     db.refresh(venue)
     return user, venue
