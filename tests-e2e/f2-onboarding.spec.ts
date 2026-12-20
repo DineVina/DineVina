@@ -7,7 +7,7 @@ const PARTNER_URL = process.env.E2E_PARTNER_URL ?? 'http://127.0.0.1:5174'
 const ADMIN_URL = process.env.E2E_ADMIN_URL ?? 'http://127.0.0.1:5175'
 
 test.describe('F2 Venue Onboarding & Moderation Flow', () => {
-  test('partner creates draft, fails submit if incomplete, submits full profile, admin returns with reason, partner fixes & resubmits, admin approves, customer sees in F3', async ({ page }) => {
+  test('partner creates draft, fails submit if incomplete, submits full profile, admin returns with reason, partner fixes & resubmits, admin approves, customer sees in F3', async ({ page }, testInfo) => {
     const suffix = randomUUID().slice(0, 6)
     const partnerId = `partner-f2-${suffix}`
     const venueV1 = `Nhà Hàng Cốm Xanh ${suffix}`
@@ -57,7 +57,13 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
 
     // Pending venue must NOT appear on Customer Portal F3
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    const pendingSearch = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/venues' && url.searchParams.get('q') === venueV1 && response.ok()
+    })
     await page.getByPlaceholder('Tên nhà hàng, món ăn (VD: Phở bò Wagyu, Dimsum)...').fill(venueV1)
+    await pendingSearch
+    await expect(page.getByRole('heading', { name: 'Chưa tìm thấy lựa chọn phù hợp' })).toBeVisible()
     await expect(page.locator('.venue-card', { hasText: venueV1 })).toHaveCount(0)
 
     // 3. Admin signs in, inspects detail, and returns with mandatory reason
@@ -84,6 +90,10 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     const returnedCard = page.locator('article.onboard-card', { hasText: venueV1 })
     await expect(returnedCard).toContainText('Cần sửa')
     await expect(returnedCard).toContainText(returnReason)
+    await expect(returnedCard).toContainText('200K – 450K')
+    const returnedCardEvidence = testInfo.outputPath('f2-returned-with-reason.png')
+    await returnedCard.screenshot({ path: returnedCardEvidence })
+    await testInfo.attach('f2-returned-with-reason', { path: returnedCardEvidence, contentType: 'image/png' })
 
     await returnedCard.getByRole('button', { name: 'Sửa hồ sơ' }).click()
     await page.getByLabel('Tên nhà hàng *').fill(venueV2)
@@ -114,5 +124,9 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(detailDialog).toBeVisible()
     await expect(detailDialog).toContainText('68 Hai Bà Trưng')
     await expect(detailDialog).toContainText('028 3822 7766')
+    await expect(detailDialog).toContainText('200K – 450K')
+    const detailDialogEvidence = testInfo.outputPath('f2-approved-in-discovery.png')
+    await detailDialog.screenshot({ path: detailDialogEvidence })
+    await testInfo.attach('f2-approved-in-discovery', { path: detailDialogEvidence, contentType: 'image/png' })
   })
 })
