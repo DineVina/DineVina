@@ -20,7 +20,8 @@ if len(sys.argv) == 1 and not source.exists():
     source = ROOT / "compose.yaml"
 project = "dinevina-smoke-" + uuid.uuid4().hex[:12]
 env = dict(os.environ, POSTGRES_DB="dinevina", POSTGRES_USER="dinevina",
-           POSTGRES_PASSWORD="disposabletest", DATABASE_URL="postgresql://dinevina:disposabletest@db:5432/dinevina")
+           POSTGRES_PASSWORD="disposabletest", DATABASE_URL="postgresql://dinevina:disposabletest@db:5432/dinevina",
+           AUTH_SECRET_KEY="disposable-smoke-secret-key-at-least-32-chars")
 
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))

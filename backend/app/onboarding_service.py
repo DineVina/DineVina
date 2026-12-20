@@ -11,7 +11,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
-from .models import VenueModel, VenueModerationAuditModel, VenueRevisionModel
+from .models import (
+    UserVenueMembershipModel,
+    VenueModel,
+    VenueModerationAuditModel,
+    VenueRevisionModel,
+)
 from .schemas import (
     AdminVenueListResponse,
     PartnerVenueListResponse,
@@ -510,6 +515,15 @@ def create_partner_venue_draft(
     db.flush()
     db.add(rev)
     db.flush()
+    db.add(
+        UserVenueMembershipModel(
+            id=f"uvm-{actor.user_id}-{venue_id}"[:64],
+            user_id=actor.user_id,
+            venue_id=venue_id,
+            role="owner",
+            created_at=now_utc,
+        )
+    )
     _record_audit(
         db,
         venue_id=venue_id,

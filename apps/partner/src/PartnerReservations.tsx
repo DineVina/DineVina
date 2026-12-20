@@ -23,7 +23,6 @@ type PartnerReservationsProps = {
   staffName: string
   initialActor?: PartnerActor
   venues: StaffVenueOption[]
-  onActorChange?: (next: PartnerActor) => void
   onNotify?: (title: string, message: string) => void
 }
 
@@ -31,7 +30,6 @@ export default function PartnerReservations({
   staffName,
   initialActor,
   venues,
-  onActorChange,
   onNotify,
 }: PartnerReservationsProps) {
   const venueOptions = useMemo(() => (venues.length > 0 ? venues : FALLBACK_DEMO_VENUES), [venues])
@@ -110,21 +108,11 @@ export default function PartnerReservations({
   }, [actor, venueFilter, statusFilter, dateFilter, page, reloadTick])
 
   function toggleOwnedVenue(venueId: string) {
-    const next = ownedVenues.includes(venueId)
-      ? ownedVenues.filter((id) => id !== venueId)
-      : [...ownedVenues, venueId]
     setPage(1)
     setActionTarget(null)
-    setOwnedVenues(next)
-    onActorChange?.({ userId: staffId.trim() || 'partner-demo', venueIds: next })
-  }
-
-  function commitStaffId() {
-    const cleanId = staffId.trim()
-    if (!cleanId) return
-    setPage(1)
-    setActionTarget(null)
-    onActorChange?.({ userId: cleanId, venueIds: ownedVenues })
+    setOwnedVenues((current) =>
+      current.includes(venueId) ? current.filter((id) => id !== venueId) : [...current, venueId],
+    )
   }
 
   function applyUpdatedReservation(updated: StaffReservation, successText: string) {
@@ -201,9 +189,8 @@ export default function PartnerReservations({
       if (kind === 'customer-role') {
         setRbacProbe(
           await probeRbacAccess({
-            endpoint: '/api/partner/reservations',
-            role: 'customer',
-            userId: 'cust-probe-01',
+            endpoint: '/api/admin/reservations/support',
+            role: 'partner_staff',
           }),
         )
       } else {
@@ -212,8 +199,6 @@ export default function PartnerReservations({
           await probeRbacAccess({
             endpoint: `/api/partner/reservations?venue_id=${encodeURIComponent(unownedVenue)}`,
             role: 'partner_staff',
-            userId: staffId,
-            partnerVenues: ownedVenues,
           }),
         )
       }
@@ -255,7 +240,6 @@ export default function PartnerReservations({
           setStaffId(value)
           setPage(1)
         }}
-        onStaffIdCommit={commitStaffId}
         venueOptions={venueOptions}
         ownedVenues={ownedVenues}
         onToggleVenue={toggleOwnedVenue}

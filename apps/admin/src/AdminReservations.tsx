@@ -18,14 +18,12 @@ type AdminReservationsProps = {
   adminName: string
   initialAdminId?: string
   venues: StaffVenueOption[]
-  onAdminIdApply?: (adminId: string) => void
 }
 
 export default function AdminReservations({
   adminName,
   initialAdminId,
   venues,
-  onAdminIdApply,
 }: AdminReservationsProps) {
   const venueOptions = useMemo(
     () => (venues.length > 0 ? venues : FALLBACK_DEMO_VENUES),
@@ -140,10 +138,8 @@ export default function AdminReservations({
       if (kind === 'partner-role') {
         setRbacProbe(
           await probeRbacAccess({
-            endpoint: '/api/admin/reservations/support',
-            role: 'partner_staff',
-            userId: 'partner-001',
-            partnerVenues: ['v-hcmc-001'],
+            endpoint: '/api/partner/reservations',
+            role: 'administrator',
           }),
         )
       } else {
@@ -192,10 +188,6 @@ export default function AdminReservations({
         onAdminIdChange={(value) => {
           setAdminId(value)
           setPage(1)
-        }}
-        onAdminIdCommit={() => {
-          const clean = adminId.trim()
-          if (clean) onAdminIdApply?.(clean)
         }}
         probing={probing}
         rbacProbe={rbacProbe}

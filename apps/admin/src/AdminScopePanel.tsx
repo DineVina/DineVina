@@ -3,14 +3,12 @@ import type { RbacProbeResult } from '@dinevina/shared'
 export default function AdminScopePanel({
   adminId,
   onAdminIdChange,
-  onAdminIdCommit,
   probing,
   rbacProbe,
   onRunProbe,
 }: {
   adminId: string
   onAdminIdChange: (value: string) => void
-  onAdminIdCommit?: () => void
   probing: boolean
   rbacProbe: RbacProbeResult | null
   onRunProbe: (kind: 'partner-role' | 'unauthenticated') => void
@@ -23,13 +21,6 @@ export default function AdminScopePanel({
           <input
             value={adminId}
             onChange={(event) => onAdminIdChange(event.target.value)}
-            onBlur={() => onAdminIdCommit?.()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                onAdminIdCommit?.()
-              }
-            }}
             placeholder="admin-001"
           />
         </label>
@@ -47,7 +38,7 @@ export default function AdminScopePanel({
             disabled={probing}
             onClick={() => onRunProbe('partner-role')}
           >
-            Thử bằng quyền Đối tác (403)
+            Thử gọi Partner API (403)
           </button>
           <button
             type="button"

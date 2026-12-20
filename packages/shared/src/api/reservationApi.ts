@@ -93,11 +93,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
-function customerHeaders(customerId: string): Record<string, string> {
+function customerHeaders(_customerId?: string): Record<string, string> {
   return {
     ...buildBearerHeader(),
-    'X-User-Id': customerId,
-    'X-User-Role': 'customer',
   }
 }
 
@@ -144,22 +142,6 @@ export function cancelReservation(customerId: string, id: string, reason: string
 
 export function reservationKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-const demoIds = new Map<string, string>()
-
-export function demoCustomerId(email: string) {
-  const key = `dinevina:demo-customer:${email.trim().toLowerCase()}`
-  let id = demoIds.get(key)
-  if (id) return id
-  try {
-    id = localStorage.getItem(key) ?? `demo-customer-${reservationKey()}`
-    localStorage.setItem(key, id)
-  } catch {
-    id ??= `demo-customer-${reservationKey()}`
-  }
-  demoIds.set(key, id)
-  return id
 }
 
 const timeZone = 'Asia/Ho_Chi_Minh'
@@ -212,6 +194,12 @@ export function reservationError(error: unknown, fallback: string) {
       return 'Khung giờ không còn hợp lệ. Hãy kiểm tra lại các giờ còn chỗ.'
     case 'SLOT_FULL':
       return 'Khung giờ vừa chọn đã hết chỗ cho nhóm của bạn.'
+    case 'SLOT_BLOCKED':
+      return 'Khung giờ vừa chọn đang tạm khóa nhận bàn. Hãy chọn khung giờ khác.'
+    case 'VENUE_CLOSED':
+      return 'Nhà hàng đóng cửa vào ngày bạn đã chọn.'
+    case 'INSUFFICIENT_CAPACITY':
+      return 'Sức chứa khung giờ không đủ cho yêu cầu này.'
     case 'CANCELLATION_CUTOFF_PASSED':
       return 'Đã qua hạn hủy trực tuyến. Bạn có thể liên hệ trực tiếp với nhà hàng.'
     case 'INVALID_STATE_TRANSITION':

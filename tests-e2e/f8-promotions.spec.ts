@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { signInAdmin, signInPartner } from './support/auth'
 
 const WEB_URL = 'http://127.0.0.1:5173'
 const PARTNER_URL = 'http://127.0.0.1:5174'
@@ -16,8 +17,7 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
 
     // 1. Partner signs in and creates a draft promotion on v-hcmc-001
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Mã nhân viên đối tác').fill('partner-f8-e2e')
-    await page.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await signInPartner(page, 'partner-f8-e2e')
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Khuyến mãi' }).click()
@@ -48,8 +48,7 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
 
     // 3. Admin signs in and rejects V1 with required reason
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
-    await page.getByLabel('Mã quản trị viên').fill('admin-f8-e2e')
-    await page.getByRole('button', { name: 'Đăng nhập cổng quản trị' }).click()
+    await signInAdmin(page, 'admin-f8-e2e')
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt khuyến mãi' }).click()

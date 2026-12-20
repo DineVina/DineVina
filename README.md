@@ -25,6 +25,21 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 
 See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
 
+## Account authentication & local seed accounts (F1)
+
+Demo header/login bypasses (`X-User-*`, `POST /api/auth/session`) have been removed. All portals authenticate with real PostgreSQL-backed accounts, `scrypt` password hashes, and DB-derived `user_venue_memberships` — see [docs/f1-account-auth.md](docs/f1-account-auth.md), [ADR 0005](docs/adr/0005-f1-real-authentication-and-venue-memberships.md), and [docs/test-cases/f1-account-auth.md](docs/test-cases/f1-account-auth.md).
+
+Seeded accounts created automatically in local/dev (override via `SEED_CUSTOMER_PASSWORD`, `SEED_PARTNER_PASSWORD`, `SEED_PARTNER2_PASSWORD`, `SEED_ADMIN_PASSWORD`; skipped in production when unset):
+
+| Role | Email | Venue scope |
+| --- | --- | --- |
+| `customer` | `minhanh@dinevina.vn` | — |
+| `partner_staff` | `partner@dinevina.vn` | `v-hcmc-001`, `v-hcmc-002` |
+| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-002` |
+| `administrator` | `admin@dinevina.vn` | — |
+
+In non-production environments, the local dev seed password defaults to `Demo12345` unless overridden via the `SEED_*_PASSWORD` environment variables. Never use this default in production.
+
 ## Environment variables (Infisical)
 
 Team secrets and `.env` configuration are synced through **Infisical Cloud** (`https://app.infisical.com`, organization `DineVina`, linked via `.infisical.yaml`). See [the Infisical sync guide](deployment/infisical-env-sync.md) for onboarding, access and troubleshooting.
