@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .availability_service import calculate_public_availability, get_or_create_settings
+from .event_capacity import active_event_seats_for_slot
 from .models import (
     CancellationEmailModel,
     ReservationModel,
@@ -268,9 +269,11 @@ def _occupied_seats(
         )
         .all()
     )
-    return sum(
+    f5_seats = sum(
         int(r.party_size) for r in rows if str(r.id) != exclude_reservation_id
     )
+    f6_seats = active_event_seats_for_slot(db, venue_id, reserved_date, reserved_time)
+    return f5_seats + f6_seats
 
 
 def _get_approved_venue(

@@ -2,6 +2,8 @@
 
 Status: Accepted and deployed on 2026-12-15
 
+Historical hostname: the customer portal now uses `dinevina.duckdns.org`; the original decision below is retained as a record of the deployment at that time.
+
 The deployment-triggered sync and previous-index retention below are proposed
 in this change and require the VM and GitHub configuration in the runbook.
 

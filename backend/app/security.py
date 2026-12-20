@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 DEFAULT_CORS_ORIGINS = (
+    "https://dinevina.duckdns.org",
     "https://dinevina-demo.duckdns.org",
     "https://dinevina-partner.duckdns.org",
     "https://dinevina-admin.duckdns.org",
@@ -17,6 +18,7 @@ DEFAULT_CORS_ORIGINS = (
 )
 
 DEFAULT_WEB_ORIGINS = (
+    "https://dinevina.duckdns.org",
     "https://dinevina-demo.duckdns.org",
     "http://localhost:5173",
     "http://127.0.0.1:5173",

@@ -1,4 +1,4 @@
-import { formatBookingDate, getStatusMeta } from '@dinevina/shared'
+import { eventStatusLabel, eventStatusTone, formatBookingDate, getStatusMeta } from '@dinevina/shared'
 import type { PartnerDashboard } from '@dinevina/shared'
 
 export default function PartnerDashboardTab({
@@ -173,7 +173,9 @@ export default function PartnerDashboardTab({
                     <h4>
                       {item.occasion} · {item.party_size} khách
                     </h4>
-                    <span className="status-chip confirmed">{item.status}</span>
+                    <span className={`staff-badge ${eventStatusTone(item.status)}`}>
+                      {eventStatusLabel(item.status)}
+                    </span>
                   </div>
                   <p>
                     {item.customer_name} · {formatBookingDate(item.preferred_date)} · Ngân sách{' '}

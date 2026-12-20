@@ -401,6 +401,11 @@ class EventInquiryModel(Base):
     __tablename__ = "event_inquiries"
     __table_args__ = (
         Index("ix_event_inquiries_dashboard", "venue_id", "status", "preferred_date"),
+        UniqueConstraint(
+            "customer_id",
+            "idempotency_key",
+            name="uq_event_inquiry_customer_idempotency",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
@@ -418,11 +423,28 @@ class EventInquiryModel(Base):
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     occasion: Mapped[str] = mapped_column(String(160), nullable=False)
     preferred_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    preferred_time: Mapped[str] = mapped_column(String(5), nullable=False, default="19:00")
     party_size: Mapped[int] = mapped_column(Integer, nullable=False)
     budget_min_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     budget_max_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     special_needs: Mapped[str] = mapped_column(Text, nullable=False, default="")
     status: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    accepted_proposal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    confirmed_proposal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    closed_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    cancellation_requested_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cancellation_requested_role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cancellation_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    cancellation_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancellation_decision_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    cancellation_decided_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cancellation_decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     last_message_preview: Mapped[str] = mapped_column(
         String(300), nullable=False, default=""
     )
@@ -434,6 +456,103 @@ class EventInquiryModel(Base):
     )
 
     venue: Mapped["VenueModel"] = relationship("VenueModel")
+
+
+class EventProposalModel(Base):
+    __tablename__ = "event_proposals"
+    __table_args__ = (
+        UniqueConstraint("inquiry_id", "version", name="uq_event_proposal_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    inquiry_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("event_inquiries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    menu_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    area: Mapped[str] = mapped_column(String(200), nullable=False)
+    price_vnd: Mapped[int] = mapped_column(Integer, nullable=False)
+    terms: Mapped[str] = mapped_column(Text, nullable=False)
+    event_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    start_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    end_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    seats_to_reserve: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class EventAllocationModel(Base):
+    __tablename__ = "event_allocations"
+    __table_args__ = (
+        UniqueConstraint(
+            "inquiry_id",
+            "slot_date",
+            "slot_time",
+            name="uq_event_allocation_slot",
+        ),
+        Index(
+            "ix_event_allocations_slot_lookup",
+            "venue_id",
+            "slot_date",
+            "slot_time",
+            "status",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    inquiry_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("event_inquiries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    proposal_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("event_proposals.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    venue_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("venues.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    slot_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    slot_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    seats_reserved: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="Active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    released_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    released_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class EventActivityModel(Base):
+    __tablename__ = "event_activities"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    inquiry_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("event_inquiries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    action: Mapped[str] = mapped_column(String(48), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    proposal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
 
 
 
@@ -697,3 +816,16 @@ class PasswordResetTokenModel(Base):
     user: Mapped["UserModel"] = relationship(
         "UserModel", back_populates="password_reset_tokens"
     )
+
+
+class EmailVerificationTokenModel(Base):
+    __tablename__ = "email_verification_tokens"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

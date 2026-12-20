@@ -39,6 +39,8 @@ from .availability_service import (
     serialize_settings,
 )
 from .database import Base, SessionLocal, engine, get_db
+from .email_verification import issue_verification, resend_verification, verify_email
+from .event_service import router as event_router
 from .menu_service import (
     create_partner_dish,
     delete_partner_dish,
@@ -146,6 +148,7 @@ from .schemas import (
     VenueSuspendIn,
     VenueUpdateIn,
     VenueWriteIn,
+    VerifyEmailIn,
 )
 from .security import (
     classify_portal_origin,
@@ -216,8 +219,11 @@ app.add_middleware(
     allow_headers=[
         "Authorization",
         "Content-Type",
+        "Idempotency-Key",
     ],
 )
+
+app.include_router(event_router)
 
 
 def _build_venue_summary(
@@ -350,13 +356,11 @@ def _serialize_user_profile(user: UserModel, venue_ids: list[str]) -> UserProfil
     )
 
 
-@app.post("/api/auth/register", response_model=AuthSessionOut, status_code=201)
+@app.post("/api/auth/register", status_code=201)
 def register_customer_endpoint(
     payload: RegisterCustomerIn,
-    request: Request,
-    response: Response,
     db: Session = _DB_DEPENDENCY,
-) -> AuthSessionOut:
+) -> dict[str, str]:
     ensure_db_seeded()
     user = register_customer(
         db,
@@ -365,7 +369,9 @@ def register_customer_endpoint(
         phone=payload.phone,
         password=payload.password,
     )
-    return _issue_user_session(request, response, user, [])
+    issue_verification(db, user)
+    db.commit()
+    return {"status": "verification_required", "email": user.email}
 
 
 @app.post(
@@ -386,12 +392,26 @@ def register_partner_endpoint(
         email=payload.email,
         password=payload.password,
     )
+    issue_verification(db, user)
+    db.commit()
     return RegisterPartnerOut(
-        status="ok",
+        status="verification_required",
         user_id=user.id,
         email=user.email,
         venue_id=venue.id,
     )
+
+
+@app.post("/api/auth/resend-verification")
+def resend_verification_endpoint(payload: ForgotPasswordIn, db: Session = _DB_DEPENDENCY) -> dict[str, str]:
+    resend_verification(db, payload.email)
+    return {"status": "ok"}
+
+
+@app.post("/api/auth/verify-email")
+def verify_email_endpoint(payload: VerifyEmailIn, db: Session = _DB_DEPENDENCY) -> dict[str, str]:
+    verify_email(db, payload.token)
+    return {"status": "verified"}
 
 
 @app.post("/api/auth/login", response_model=AuthSessionOut)

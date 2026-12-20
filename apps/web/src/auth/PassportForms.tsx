@@ -74,9 +74,10 @@ export function LoginForm({ onSuccess, onForgot }: { onSuccess: (account: Custom
 
 type RegisterKey = 'name' | 'email' | 'phone' | 'password' | 'confirm'
 
-export function RegisterForm({ onSuccess }: { onSuccess: (account: CustomerAccount) => void }) {
+export function RegisterForm() {
   const [errors, setErrors] = useState<FieldErrors<RegisterKey>>({})
   const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -94,10 +95,11 @@ export function RegisterForm({ onSuccess }: { onSuccess: (account: CustomerAccou
     setBusy(true)
     const result = await registerCustomer({ name: value(form, 'name'), email: value(form, 'email'), phone: value(form, 'phone'), password })
     setBusy(false)
-    if (result.ok) return onSuccess(result.account)
+    if (result.ok) return setSent(true)
     setErrors(result.reason === 'email_taken' ? { email: failureMessage(result) } : { confirm: failureMessage(result) })
   }
 
+  if (sent) return <div role="status"><p>Hãy kiểm tra email và mở liên kết xác minh trước khi đăng nhập.</p><a href="/xac-minh-email">Gửi lại liên kết xác minh</a></div>
   return (
     <form className="passport-body" onSubmit={submit} noValidate>
       <AuthField label="Họ và tên" name="name" autoComplete="name" placeholder="Nguyễn Minh Anh" error={errors.name} />

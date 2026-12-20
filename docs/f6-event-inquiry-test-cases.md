@@ -1,0 +1,21 @@
+# Test Cases — F6: Đặt tiệc, báo giá đa phiên bản và giữ chỗ đa khung
+
+Nguồn đặc tả: `src/specs/009-f6-event-inquiries/spec.md`, issue #106, [ADR 0006](adr/0006-f6-event-inquiries-and-slot-allocations.md).
+
+| ID | Nhóm | Tiền điều kiện | Bước thực hiện | Kết quả mong đợi | Trạng thái |
+|---|---|---|---|---|---|
+| TC-F6-01 | Tạo yêu cầu | Khách đã đăng nhập, nhà hàng `v-hcmc-001` đã duyệt | Gửi `POST /api/event-inquiries` với ngày tương lai, `party_size=10`, `budget_min<=budget_max`, `idempotency_key` | Trả `201`, có mã `EV-...`, `status=Submitted`, `allocations=[]`; gửi lại cùng `idempotency_key` trả đúng bản ghi cũ, không tạo trùng | Automated (pytest) |
+| TC-F6-02 | Validation | Khách đã đăng nhập | Gửi ngày quá khứ / `budget_min > budget_max` / `party_size > max_capacity` | Tất cả bị từ chối với HTTP `422` và không lưu DB | Automated (pytest) |
+| TC-F6-03 | Xác thực | Chưa đăng nhập | Gửi `POST /api/event-inquiries` không có Bearer token/cookie | Trả `401 AUTH_REQUIRED` | Automated (pytest) |
+| TC-F6-04 | RBAC | Có khách A, khách B, đối tác 1 (`v-hcmc-001`), đối tác 2 (`v-hcmc-002`) | Khách B xem/phản hồi yêu cầu của khách A; đối tác 2 xem/xử lý yêu cầu của `v-hcmc-001` | Đều trả `403 EVENT_FORBIDDEN` | Automated (pytest) |
+| TC-F6-05 | Dashboard F7 | Đã tạo yêu cầu mới ở `v-hcmc-001` | Đối tác 1 gọi `GET /api/partner/venues/v-hcmc-001/dashboard` | `event_queue.items` chứa yêu cầu thật mới tạo và `open_event_inquiries` tăng | Automated (pytest) |
+| TC-F6-06 | Làm rõ thông tin | Yêu cầu ở trạng thái `Submitted` | Đối tác gửi `clarify`; khách sở hữu gửi `reply` | Trạng thái lần lượt `Clarification requested` → `Under review`, lịch sử `activities` đầy đủ theo thời gian | Automated (pytest) |
+| TC-F6-07 | Báo giá v1 → chỉnh sửa → v2 | Yêu cầu ở `Under review` | Đối tác gửi v1 (`18:00–20:00`, `12` ghế > `10` khách); thử ghi đè khi v1 còn hạn; khách gửi `revise`; đối tác gửi v2 | Ghi đè khi còn hạn trả `409 INVALID_TRANSITION`; sau `revise`, v2 tạo mới và vẫn giữ nguyên v1 trong `proposals` | Automated (pytest) |
+| TC-F6-08 | Stale version / đề xuất cũ | Đã có v1 và v2 | Khách gọi `accept` với `proposal_id` của v1 hoặc `expected_version` cũ | Trả `409 STALE_VERSION`, không đổi trạng thái | Automated (pytest) |
+| TC-F6-09 | Đề xuất hết hạn | Đã có đề xuất `expires_at` ở quá khứ | Khách gọi `accept`; sau đó đối tác gửi đề xuất mới v2 | `accept` trả `409 PROPOSAL_EXPIRED`; đối tác gửi được phiên bản mới v2 | Automated (pytest) |
+| TC-F6-10 | Từ chối đề xuất | Yêu cầu ở `Proposal sent` | Khách gọi `decline` kèm lý do | Trạng thái chuyển `Closed`, lưu `closed_reason` và lịch sử | Automated (pytest) |
+| TC-F6-11 | Chấp nhận chưa giữ chỗ | Yêu cầu ở `Proposal sent`, v2 còn hạn | Khách gọi `accept` v2; kiểm tra `GET /api/venues/v-hcmc-001/availability` | Trạng thái `Proposal accepted`, `allocations=[]`, số ghế trống F7 **chưa** thay đổi | Automated (pytest) |
+| TC-F6-12 | Xác nhận giữ chỗ đa slot | Yêu cầu ở `Proposal accepted` (`18:00–20:00`, `12` ghế) | Đối tác gọi `confirm`; kiểm tra availability F7/F5 và thử khóa slot `18:30–19:30` | Tạo đúng 4 dòng `event_allocations` (`18:00, 18:30, 19:00, 19:30`) `Active`; slot `20:00` không đổi; khóa slot F7 trùng trả `409 CONFIRMED_EVENT_CONFLICT` | Automated (pytest) |
+| TC-F6-13 | Rollback nguyên tử đa slot | Đã khóa slot giữa `19:00–19:30` trước khi xác nhận tiệc `18:00–20:00` | Đối tác gọi `confirm` | Trả `409 CAPACITY_CONFLICT`, `event_allocations` rỗng (không giữ một phần), trạng thái vẫn `Proposal accepted` | Automated (pytest) |
+| TC-F6-14 | Hủy tiệc & từ chối/duyệt | Tiệc đã `Event confirmed` với 4 slot `Active` | Khách gửi yêu cầu hủy (slot vẫn giữ); thử gửi trùng; Admin `reject` (slot vẫn giữ); Đối tác gửi lại và `approve`; thử `approve` lần 2 | Gửi trùng trả `409 CANCELLATION_PENDING`; `reject` giữ nguyên chỗ; `approve` chuyển `Cancelled` và nhả toàn bộ 4 slot (`Released`), capacity F7 phục hồi đủ; duyệt lần 2 trả `409 NO_CANCELLATION_REQUEST` | Automated (pytest) |
+| TC-F6-15 | Admin audit (UC-A04) | Có yêu cầu tiệc đầy đủ lịch sử | Admin gọi `GET /api/admin/event-inquiries/{id}` và mở tab **Yêu cầu tiệc** trên Admin Portal | Thấy đầy đủ báo giá các phiên bản, `allocations`, và `activities` theo thời gian | Automated (pytest + E2E) |

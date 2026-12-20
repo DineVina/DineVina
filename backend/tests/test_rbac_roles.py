@@ -214,7 +214,7 @@ def test_bearer_role_mismatch_with_portal_origin_rejected_and_demo_post_removed(
         "/api/auth/session",
         headers={
             **partner_token,
-            "Origin": "https://dinevina-demo.duckdns.org",
+            "Origin": "https://dinevina.duckdns.org",
         },
     )
     assert res.status_code == 403

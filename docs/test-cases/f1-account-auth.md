@@ -18,3 +18,16 @@
 | **TC-F1-12** | Thu hồi `user_venue_memberships` có hiệu lực ngay lập tức | Đối tác | Đối tác có token hợp lệ chứa quán `V`. | 1. Xác nhận đối tác gọi `GET /api/partner/venues/{V}` được `200`.<br>2. Xóa dòng `(user_id, V)` trong `user_venue_memberships`.<br>3. Dùng lại chính token cũ gọi `/api/partner/venues/{V}/dishes`. | Trả `403 VENUE_ACCESS_DENIED` ngay lập tức dù token cũ vẫn còn hạn chữ ký. |
 | **TC-F1-13** | Chặn hoàn toàn header giả lập `X-User-*` và `POST /api/auth/session` | Guest | Backend chạy ở cấu hình mặc định (đã gỡ demo mode). | 1. Gọi `GET /api/reservations` với header `X-User-Id`/`X-User-Role`.<br>2. Gọi `POST /api/auth/session` với body giả `role: "administrator"`. | (1) `401 AUTH_REQUIRED`.<br>(2) `405 Method Not Allowed`. |
 | **TC-F1-14** | Đăng xuất xóa phiên và cách ly cross-origin giữa 3 portal | Cả 3 vai trò | Chạy cả 3 portal (`:5173`, `:5174`, `:5175`). | 1. Đăng nhập trên `apps/partner` hoặc `apps/admin` → bấm `Đăng xuất`.<br>2. Gửi request chéo portal từ origin `apps/web` vào `/api/partner/*` và `/api/admin/*`. | (1) Xóa `sessionStorage` token và cookie `dinevina_session`, quay về màn đăng nhập.<br>(2) Trả `403 FORBIDDEN_PORTAL_ORIGIN`. |
+
+## Email verification regression cases
+
+| Case | Action | Expected |
+| --- | --- | --- |
+| New customer | Register, then sign in before verifying | No session is issued; login is rejected |
+| New partner | Register, then sign in before verifying | Login is rejected and venue remains a draft |
+| Verification | Open a valid verification link and confirm | Account activates and password login succeeds |
+| Invalid link | Submit a modified, expired or already-used token | Verification is rejected |
+| Resend | Request two links within one minute | Generic response, at most one new email |
+| SMTP failure | Register while SMTP is unavailable | Registration rolls back and can be retried |
+| Existing account | Apply the migration and sign in | Existing active account stays active; it is not marked as verified |
+| Concurrent confirmation | Submit the same link simultaneously | One activation succeeds and the other is rejected |
