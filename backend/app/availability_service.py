@@ -643,6 +643,9 @@ def calculate_public_availability(
         if row.get("date") == date_value:
             discount_map[row.get("time", "")] = int(row.get("discount_percent") or 0)
 
+    effective_capacity = min(
+        int(venue.max_capacity), int(settings.default_slot_capacity)
+    )
     slots: list[SlotAvailabilityItemOut] = []
     cursor = datetime.combine(target_date, hour_row.open_time)
     close = datetime.combine(target_date, hour_row.close_time)
@@ -664,7 +667,7 @@ def calculate_public_availability(
             for row in active_blocks
         )
         occupied = occupied_by_time.get(slot_key, 0)
-        remaining = max(0, settings.default_slot_capacity - occupied)
+        remaining = max(0, effective_capacity - occupied)
         fits_party = remaining >= party_size
         if is_past:
             status = "Past"
@@ -679,7 +682,7 @@ def calculate_public_availability(
                 time=slot_key,
                 status=status,
                 remaining_capacity=remaining,
-                total_capacity=settings.default_slot_capacity,
+                total_capacity=effective_capacity,
                 is_blocked=is_blocked,
                 discount_percent=discount_map.get(slot_key, 0),
             )
@@ -705,6 +708,8 @@ def get_partner_dashboard(
     query: str | None = None,
     page: int = 1,
     page_size: int = 20,
+    event_page: int = 1,
+    event_page_size: int | None = None,
 ) -> PartnerDashboardOut:
     venue = get_venue_or_404(db, venue_id)
     ensure_partner_access(actor, venue_id)
@@ -777,7 +782,13 @@ def get_partner_dashboard(
         ]
     inquiry_rows.sort(key=lambda row: (_ensure_aware(row.updated_at), row.id), reverse=True)
     event_total = len(inquiry_rows)
-    event_page_rows = inquiry_rows[start : start + page_size]
+    resolved_event_page_size = (
+        event_page_size if event_page_size is not None else page_size
+    )
+    event_start = (event_page - 1) * resolved_event_page_size
+    event_page_rows = inquiry_rows[
+        event_start : event_start + resolved_event_page_size
+    ]
 
     week_end = today_date + timedelta(days=7)
     blocked_next_7 = sum(
@@ -840,8 +851,8 @@ def get_partner_dashboard(
         ),
         event_queue=DashboardEventQueue(
             total=event_total,
-            page=page,
-            page_size=page_size,
+            page=event_page,
+            page_size=resolved_event_page_size,
             items=[
                 DashboardEventOut(
                     id=row.id,

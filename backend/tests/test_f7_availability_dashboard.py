@@ -11,6 +11,7 @@ from app.models import (
     ReservationModel,
     ReservationStatusHistoryModel,
     VenueBlockedSlotModel,
+    VenueModel,
 )
 from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
@@ -380,7 +381,7 @@ def test_blocked_slot_rejects_past_range_and_warns_pending(
 
 def test_confirmed_reservation_prevents_blocking() -> None:
     _reset_settings()
-    blocked_date = _future_iso(14)
+    blocked_date = _open_future_date(14).isoformat()
     reservation_id = "f7-test-confirmed-conflict"
     now = datetime.now(VN_TZ).replace(microsecond=0)
     _insert_reservation(
@@ -742,6 +743,110 @@ def test_dashboard_pending_expiration_boundary(
             h.from_state == "Pending confirmation" and h.to_state == "Expired"
             for h in active_history
         )
+
+
+def test_public_availability_clamps_capacity_to_venue_max_capacity() -> None:
+    _reset_settings()
+    open_date = _open_future_date(16).isoformat()
+    with SessionLocal() as db:
+        venue = db.get(VenueModel, VENUE_ID)
+        assert venue is not None
+        original_max_capacity = venue.max_capacity
+        venue.max_capacity = 8
+        db.commit()
+
+    try:
+        sold_out_res = client.get(
+            f"/api/venues/{VENUE_ID}/availability?date={open_date}&party_size=10"
+        )
+        assert sold_out_res.status_code == 200, sold_out_res.text
+        slots = sold_out_res.json()["slots"]
+        assert slots
+        assert all(row["total_capacity"] == 8 for row in slots)
+        assert all(row["remaining_capacity"] <= 8 for row in slots)
+        non_blocked = [row for row in slots if row["status"] != "Blocked"]
+        assert non_blocked
+        assert all(row["status"] == "Sold out" for row in non_blocked)
+
+        fit_res = client.get(
+            f"/api/venues/{VENUE_ID}/availability?date={open_date}&party_size=6"
+        )
+        assert fit_res.status_code == 200, fit_res.text
+        fit_slots = fit_res.json()["slots"]
+        assert all(row["total_capacity"] == 8 for row in fit_slots)
+        assert any(row["status"] == "Available" for row in fit_slots)
+    finally:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, VENUE_ID)
+            if venue is not None:
+                venue.max_capacity = original_max_capacity
+                db.commit()
+        _reset_settings()
+
+
+def test_partner_dashboard_paginates_event_queue_independently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixed_now = datetime.now(VN_TZ).replace(microsecond=0)
+    monkeypatch.setattr(availability_service, "_now", lambda: fixed_now)
+
+    future_date = _open_future_date(17).isoformat()
+    _insert_reservation(
+        reservation_id="f7-test-page-res-1",
+        reservation_code="DVF7PG01",
+        status="Pending confirmation",
+        reserved_date=future_date,
+        reserved_time="18:00",
+        response_deadline=fixed_now + timedelta(minutes=15),
+        now=fixed_now,
+        customer_name="Page Test Guest 1",
+    )
+    _insert_reservation(
+        reservation_id="f7-test-page-res-2",
+        reservation_code="DVF7PG02",
+        status="Confirmed",
+        reserved_date=future_date,
+        reserved_time="19:00",
+        response_deadline=fixed_now + timedelta(hours=1),
+        now=fixed_now,
+        customer_name="Page Test Guest 2",
+    )
+
+    res_page2 = client.get(
+        f"/api/partner/venues/{VENUE_ID}/dashboard?page=2&page_size=1",
+        headers=PARTNER_HEADERS,
+    )
+    assert res_page2.status_code == 200, res_page2.text
+    data_page2 = res_page2.json()
+    assert data_page2["reservation_queue"]["page"] == 2
+    assert data_page2["reservation_queue"]["page_size"] == 1
+    assert len(data_page2["reservation_queue"]["items"]) == 1
+
+    event_q1 = data_page2["event_queue"]
+    assert event_q1["page"] == 1
+    assert event_q1["page_size"] == 1
+    assert event_q1["total"] >= 2
+    assert len(event_q1["items"]) == 1
+
+    ev_page2 = client.get(
+        f"/api/partner/venues/{VENUE_ID}/dashboard"
+        "?page=1&page_size=1&event_page=2&event_page_size=1",
+        headers=PARTNER_HEADERS,
+    )
+    assert ev_page2.status_code == 200, ev_page2.text
+    data_ev2 = ev_page2.json()
+    assert data_ev2["reservation_queue"]["page"] == 1
+    event_q2 = data_ev2["event_queue"]
+    assert event_q2["page"] == 2
+    assert event_q2["page_size"] == 1
+    assert len(event_q2["items"]) == 1
+    assert event_q2["items"][0]["id"] != event_q1["items"][0]["id"]
+
+    over_event_page = client.get(
+        f"/api/partner/venues/{VENUE_ID}/dashboard?event_page_size=51",
+        headers=PARTNER_HEADERS,
+    )
+    assert over_event_page.status_code == 422
 
 
 def test_dashboard_invalid_auth_and_not_found_are_structured() -> None:

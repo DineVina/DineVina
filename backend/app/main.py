@@ -1125,6 +1125,8 @@ def partner_dashboard(
     query: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=50),
+    event_page: int = Query(default=1, ge=1),
+    event_page_size: int | None = Query(default=None, ge=1, le=50),
     actor: ActorContext = _PARTNER_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> PartnerDashboardOut:
@@ -1138,6 +1140,8 @@ def partner_dashboard(
         query=query,
         page=page,
         page_size=page_size,
+        event_page=event_page,
+        event_page_size=event_page_size,
     )
 
 
