@@ -1,15 +1,57 @@
 import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 
-// Sign-in helpers for the F1 account screens (#103). Until the real account
-// backend lands, the UI keeps the demo session: the part of the email before
-// "@" becomes the user id, and any password that passes form validation works.
-export const DEMO_PASSWORD = 'Demo12345'
+export const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:8000'
+export const SEED_PASSWORD = process.env.E2E_SEED_PASSWORD ?? 'Demo12345'
+export const SEED_CUSTOMER_EMAIL = 'minhanh@dinevina.vn'
+export const SEED_PARTNER_EMAIL = 'partner@dinevina.vn'
+export const SEED_PARTNER2_EMAIL = 'partner2@dinevina.vn'
+export const SEED_ADMIN_EMAIL = 'admin@dinevina.vn'
 
-export async function signInCustomer(page: Page, email: string) {
+function randomVnPhone(): string {
+  const num = Math.floor(100000000 + Math.random() * 899999999)
+  return `0${num}`
+}
+
+export async function apiLogin(
+  request: APIRequestContext,
+  identifier: string,
+  password = SEED_PASSWORD,
+  portal?: 'web' | 'partner' | 'admin',
+): Promise<{ access_token: string; user_id: string; role: string; owned_venue_ids: string[] }> {
+  const res = await request.post(`${API_URL}/api/auth/login`, {
+    data: { identifier, password, portal },
+  })
+  expect(res.ok(), `login failed for ${identifier}: ${res.status()} ${await res.text()}`).toBeTruthy()
+  return await res.json()
+}
+
+export async function apiRegisterCustomer(
+  request: APIRequestContext,
+  email: string,
+  options?: { name?: string; phone?: string; password?: string },
+): Promise<{ access_token: string; user_id: string; email: string }> {
+  const res = await request.post(`${API_URL}/api/auth/register`, {
+    data: {
+      name: options?.name ?? 'Khách E2E',
+      email,
+      phone: options?.phone ?? randomVnPhone(),
+      password: options?.password ?? SEED_PASSWORD,
+    },
+  })
+  if (res.status() === 409) {
+    const loggedIn = await apiLogin(request, email, options?.password ?? SEED_PASSWORD, 'web')
+    return { access_token: loggedIn.access_token, user_id: loggedIn.user_id, email }
+  }
+  expect(res.status(), `register failed for ${email}: ${await res.text()}`).toBe(201)
+  const body = await res.json()
+  return { access_token: body.access_token, user_id: body.user_id, email: body.email }
+}
+
+export async function signInCustomer(page: Page, email: string, password = SEED_PASSWORD) {
   const dialog = page.getByRole('dialog', { name: /DineVina Passport/ })
   await dialog.getByLabel('Email', { exact: true }).fill(email)
-  await dialog.getByLabel('Mật khẩu', { exact: true }).fill(DEMO_PASSWORD)
+  await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await dialog.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
 }
 
@@ -17,36 +59,30 @@ export async function expectPartnerSignIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Đăng nhập Partner Portal' })).toBeVisible()
 }
 
-export async function signInPartner(page: Page, userId: string) {
+export async function signInPartner(
+  page: Page,
+  email = SEED_PARTNER_EMAIL,
+  password = SEED_PASSWORD,
+) {
   await expectPartnerSignIn(page)
-  await page.getByLabel('Email hoặc số điện thoại').fill(`${userId}@dinevina.test`)
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(DEMO_PASSWORD)
+  const targetEmail = email.includes('@') ? email : SEED_PARTNER_EMAIL
+  await page.getByLabel('Email hoặc số điện thoại').fill(targetEmail)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-}
-
-/** Creates a partner session limited to the given venues, then reloads so the portal restores it. */
-export async function signInPartnerWithVenues(page: Page, userId: string, venueIds: string[]) {
-  await expectPartnerSignIn(page)
-  await page.evaluate(async ({ userId, venueIds }) => {
-    const response = await fetch('/api/auth/session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ user_id: userId, role: 'partner_staff', venue_ids: venueIds }),
-    })
-    const session = (await response.json()) as { access_token?: string }
-    if (session.access_token) window.sessionStorage.setItem('dinevina:access-token', session.access_token)
-  }, { userId, venueIds })
-  await page.reload({ waitUntil: 'domcontentloaded' })
 }
 
 export async function expectAdminSignIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Đăng nhập quản trị' })).toBeVisible()
 }
 
-export async function signInAdmin(page: Page, userId: string) {
+export async function signInAdmin(
+  page: Page,
+  email = SEED_ADMIN_EMAIL,
+  password = SEED_PASSWORD,
+) {
   await expectAdminSignIn(page)
-  await page.getByLabel('Email quản trị').fill(`${userId}@dinevina.test`)
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(DEMO_PASSWORD)
+  const targetEmail = email.includes('@') ? email : SEED_ADMIN_EMAIL
+  await page.getByLabel('Email quản trị').fill(targetEmail)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
 }
