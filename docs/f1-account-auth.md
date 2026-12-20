@@ -51,7 +51,7 @@ DINEVINA_ENV=production
 AUTH_SECRET_KEY=<chuỗi ngẫu nhiên >= 32 byte>
 ENFORCE_PORTAL_ORIGIN_BOUNDARY=true
 PASSWORD_RESET_EMAIL_ENABLED=false
-DINEVINA_PUBLIC_URL=https://dinevina-demo.duckdns.org
+DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
 
 ## 5. Kiểm tra nhanh
