@@ -530,17 +530,23 @@ def create_reservation(
 
 
 def _load_reservation_or_404(
-    db: Session, reservation_id: str
+    db: Session, reservation_id: str, *, lock_row: bool = False
 ) -> ReservationModel:
-    row = (
+    query = (
         db.query(ReservationModel)
         .options(
             selectinload(ReservationModel.status_history),
             selectinload(ReservationModel.venue),
         )
         .filter(ReservationModel.id == reservation_id)
-        .first()
     )
+    if (
+        lock_row
+        and db.bind is not None
+        and db.bind.dialect.name == "postgresql"
+    ):
+        query = query.with_for_update()
+    row = query.first()
     if row is None:
         raise _raise_api_error(
             404,
@@ -618,7 +624,7 @@ def cancel_by_customer(
     now: datetime | None = None,
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = _load_reservation_or_404(db, reservation_id)
+    row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
     if row.customer_id != actor.user_id:
         raise _raise_api_error(
             403,
@@ -847,7 +853,7 @@ def partner_decline(
     now: datetime | None = None,
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = _load_reservation_or_404(db, reservation_id)
+    row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
     _enforce_partner_ownership(actor, row.venue_id)
 
     if _expire_if_stale(db, row, ref_now):
@@ -892,9 +898,7 @@ def partner_cancel(
     partner_name: str = "",
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = (db.query(ReservationModel).filter(ReservationModel.id == reservation_id).with_for_update().first())
-    if row is None:
-        raise _raise_api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
+    row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
     _enforce_partner_ownership(actor, row.venue_id)
 
     if row.status != STATE_CONFIRMED:
@@ -902,6 +906,15 @@ def partner_cancel(
             409,
             "INVALID_STATE_TRANSITION",
             f"Cannot operationally cancel reservation in state '{row.status}'.",
+        )
+
+    reserved_dt = _reserved_datetime(row.reserved_date, row.reserved_time)
+    grace_end = reserved_dt + timedelta(minutes=30)
+    if _ensure_aware(ref_now) > grace_end:
+        raise _raise_api_error(
+            409,
+            "PARTNER_CANCEL_WINDOW_PASSED",
+            "Cannot operationally cancel reservation after the 30-minute arrival grace period. Mark as no-show instead.",
         )
 
     prev = row.status
@@ -935,7 +948,7 @@ def partner_check_in(
     now: datetime | None = None,
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = _load_reservation_or_404(db, reservation_id)
+    row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
     _enforce_partner_ownership(actor, row.venue_id)
 
     if row.status != STATE_CONFIRMED:
@@ -981,7 +994,7 @@ def partner_no_show(
     now: datetime | None = None,
 ) -> ReservationOut:
     ref_now = now or current_vn_time()
-    row: Any = _load_reservation_or_404(db, reservation_id)
+    row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
     _enforce_partner_ownership(actor, row.venue_id)
 
     if row.status != STATE_CONFIRMED:
