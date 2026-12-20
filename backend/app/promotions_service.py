@@ -636,6 +636,14 @@ def withdraw_partner_promotion(
             "Khuyến mãi đã được rút trước đó.",
             promotion_id=promotion_id,
         )
+    if promo.lifecycle_status == "suspended":
+        _api_error(
+            409,
+            "INVALID_STATE_TRANSITION",
+            "Khuyến mãi đang bị quản trị viên tạm ngưng; đối tác không thể rút.",
+            promotion_id=promotion_id,
+            current_status=promo.lifecycle_status,
+        )
 
     revisions = sorted(promo.revisions, key=lambda r: r.revision_number)
     latest = revisions[-1]

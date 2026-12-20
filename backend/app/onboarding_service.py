@@ -847,6 +847,14 @@ def _resolve_target_pending_revision(
     revision_id: str | None,
     expected_revision: int | None,
 ) -> VenueRevisionModel:
+    if venue.status in ("suspended", "rejected"):
+        _api_error(
+            409,
+            "REVISION_CONFLICT",
+            "Nhà hàng đã bị tạm ngưng hoặc từ chối; không thể duyệt/trả lại hồ sơ này.",
+            venue_id=venue.id,
+            status=venue.status,
+        )
     revisions = sorted(venue.revisions, key=lambda r: r.revision_number)
     latest = revisions[-1]
 
@@ -1046,6 +1054,8 @@ def admin_suspend_venue(
     venue.updated_by = actor.user_id
     venue.updated_at = now_utc
 
+    if latest.status in ("draft", "pending"):
+        latest.status = "superseded"
     latest.reviewed_by = actor.user_id
     latest.reviewed_at = now_utc
     latest.decision_reason = payload.reason
