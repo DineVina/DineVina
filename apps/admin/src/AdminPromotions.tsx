@@ -24,6 +24,7 @@ export default function AdminPromotions({
   const [venueFilter, setVenueFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [items, setItems] = useState<StaffPromotion[]>([])
   const [total, setTotal] = useState(0)
   const [pendingCount, setPendingCount] = useState(0)
@@ -34,6 +35,7 @@ export default function AdminPromotions({
   const [actionMode, setActionMode] = useState<{ id: string; type: 'reject' | 'suspend' } | null>(null)
   const [reasonInput, setReasonInput] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  const pageSize = 20
 
   const refresh = useCallback(() => setReloadTick((v) => v + 1), [])
 
@@ -47,7 +49,8 @@ export default function AdminPromotions({
         status: statusFilter,
         venueId: venueFilter || undefined,
         q: appliedQuery || undefined,
-        pageSize: 30,
+        page,
+        pageSize,
       },
       controller.signal,
     )
@@ -66,10 +69,12 @@ export default function AdminPromotions({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [actor, statusFilter, venueFilter, appliedQuery, reloadTick])
+  }, [actor, statusFilter, venueFilter, appliedQuery, page, reloadTick])
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setPage(1)
+    setActionMode(null)
     setAppliedQuery(searchInput.trim())
   }
 
@@ -153,7 +158,7 @@ export default function AdminPromotions({
         </label>
         <label>
           <span>Trạng thái</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); setActionMode(null) }}>
             <option value="all">Tất cả</option>
             <option value="pending">Chờ duyệt ({pendingCount})</option>
             <option value="approved">Đã duyệt</option>
@@ -165,7 +170,7 @@ export default function AdminPromotions({
         </label>
         <label>
           <span>Nhà hàng</span>
-          <select value={venueFilter} onChange={(e) => setVenueFilter(e.target.value)}>
+          <select value={venueFilter} onChange={(e) => { setVenueFilter(e.target.value); setPage(1); setActionMode(null) }}>
             <option value="">Tất cả nhà hàng</option>
             {venues.map((v) => (
               <option key={v.id} value={v.id}>{v.name}</option>
@@ -285,6 +290,14 @@ export default function AdminPromotions({
             )
           })}
         </div>
+      )}
+
+      {total > pageSize && (
+        <nav className="staff-pagination" aria-label="Phân trang duyệt khuyến mãi">
+          <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
+          <span>Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}</span>
+          <button type="button" className="outline-button" disabled={page * pageSize >= total} onClick={() => setPage((p) => p + 1)}>Trang sau</button>
+        </nav>
       )}
     </section>
   )

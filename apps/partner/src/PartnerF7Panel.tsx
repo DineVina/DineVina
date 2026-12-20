@@ -3,10 +3,12 @@ import {
   cancelPartnerBlockedSlot,
   createPartnerBlockedSlot,
   formatBookingDate,
+  formatStaffApiError,
   getPartnerAvailabilitySettings,
   getPartnerDashboard,
   getStatusMeta,
   savePartnerAvailabilitySettings,
+  todayInVietnam,
 } from '@dinevina/shared'
 import type {
   AvailabilitySettings,
@@ -36,13 +38,10 @@ export default function PartnerF7Panel({
   venues: StaffVenueOption[]
   onBackToQueue?: () => void
 }) {
-  const managedVenueIds = useMemo(
-    () => (actor.venueIds.length > 0 ? actor.venueIds : ['v-hcmc-001', 'v-hcmc-002']),
-    [actor.venueIds],
-  )
+  const managedVenueIds = useMemo(() => actor.venueIds, [actor.venueIds])
   const venueLabelMap = useMemo(() => new Map(venues.map((v) => [v.id, v.name])), [venues])
 
-  const [venueId, setVenueId] = useState(managedVenueIds[0])
+  const [venueId, setVenueId] = useState(managedVenueIds[0] ?? '')
   const [tab, setTab] = useState<'dashboard' | 'availability'>('dashboard')
   const [settings, setSettings] = useState<AvailabilitySettings | null>(null)
   const [dashboard, setDashboard] = useState<PartnerDashboard | null>(null)
@@ -50,53 +49,93 @@ export default function PartnerF7Panel({
   const [hours, setHours] = useState<OperatingHour[]>([])
   const [statusFilter, setStatusFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [reloadTick, setReloadTick] = useState(0)
+  const [settingsTick, setSettingsTick] = useState(0)
+  const [dashboardTick, setDashboardTick] = useState(0)
   const [blockDate, setBlockDate] = useState('')
   const [blockStart, setBlockStart] = useState('18:00')
   const [blockEnd, setBlockEnd] = useState('19:00')
   const [blockReason, setBlockReason] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadingSettings, setLoadingSettings] = useState(true)
+  const [loadingDashboard, setLoadingDashboard] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const today = todayInVietnam()
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 200)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (managedVenueIds.length === 0) {
+      setVenueId('')
+      setSettings(null)
+      setDashboard(null)
+      setLoadingSettings(false)
+      setLoadingDashboard(false)
+      return
+    }
     if (!managedVenueIds.includes(venueId)) {
       setVenueId(managedVenueIds[0])
     }
   }, [managedVenueIds, venueId])
 
   useEffect(() => {
+    if (!venueId) return
     const controller = new AbortController()
-    async function load() {
-      setLoading(true)
-      setError('')
-      try {
-        const [settingsBody, dashboardBody] = await Promise.all([
-          getPartnerAvailabilitySettings(actor, venueId, controller.signal),
-          getPartnerDashboard(actor, venueId, { page, pageSize: 8, status: statusFilter, query }, controller.signal),
-        ])
+    setLoadingSettings(true)
+    setError('')
+    getPartnerAvailabilitySettings(actor, venueId, controller.signal)
+      .then((settingsBody) => {
         if (controller.signal.aborted) return
         setSettings(settingsBody)
         setCapacity(settingsBody.default_slot_capacity)
         setHours(settingsBody.operating_hours)
-        setDashboard(dashboardBody)
-      } catch (err) {
+      })
+      .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : 'Không tải được dữ liệu vận hành')
+          setError(formatStaffApiError(err, 'Không tải được cấu hình giờ mở cửa & sức chứa.'))
         }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }
-    void load()
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingSettings(false)
+      })
     return () => controller.abort()
-  }, [actor, venueId, statusFilter, query, page, reloadTick])
+  }, [actor, venueId, settingsTick])
+
+  useEffect(() => {
+    if (!venueId) return
+    const controller = new AbortController()
+    setLoadingDashboard(true)
+    setError('')
+    getPartnerDashboard(
+      actor,
+      venueId,
+      { page, pageSize: 8, status: statusFilter, query: debouncedQuery },
+      controller.signal,
+    )
+      .then((dashboardBody) => {
+        if (controller.signal.aborted) return
+        setDashboard(dashboardBody)
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setError(formatStaffApiError(err, 'Không tải được dữ liệu tổng quan vận hành.'))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDashboard(false)
+      })
+    return () => controller.abort()
+  }, [actor, venueId, statusFilter, debouncedQuery, page, dashboardTick])
 
   function refreshAll() {
     setPage(1)
-    setReloadTick((v) => v + 1)
+    setSettingsTick((v) => v + 1)
+    setDashboardTick((v) => v + 1)
   }
 
   function updateHour(day: number, patch: Partial<OperatingHour>) {
@@ -105,7 +144,7 @@ export default function PartnerF7Panel({
 
   async function saveSettings(event: FormEvent) {
     event.preventDefault()
-    if (!settings) return
+    if (!settings || !venueId) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -120,7 +159,7 @@ export default function PartnerF7Panel({
       setHours(body.operating_hours)
       setNotice('Đã lưu cấu hình giờ mở cửa và sức chứa.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không lưu được cấu hình')
+      setError(formatStaffApiError(err, 'Không lưu được cấu hình'))
     } finally {
       setSaving(false)
     }
@@ -128,6 +167,11 @@ export default function PartnerF7Panel({
 
   async function createBlock(event: FormEvent) {
     event.preventDefault()
+    if (!venueId) return
+    if (blockEnd <= blockStart) {
+      setError('Giờ kết thúc phải sau giờ bắt đầu.')
+      return
+    }
     setSaving(true)
     setError('')
     setNotice('')
@@ -146,26 +190,33 @@ export default function PartnerF7Panel({
       setBlockReason('')
       refreshAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tạo được khung giờ khóa')
+      setError(formatStaffApiError(err, 'Không tạo được khung giờ khóa'))
     } finally {
       setSaving(false)
     }
   }
 
   async function cancelBlock(id: string) {
+    if (!venueId || saving) return
+    setSaving(true)
     setError('')
+    setNotice('')
     try {
       await cancelPartnerBlockedSlot(actor, venueId, id)
       setNotice('Đã hủy khung giờ khóa.')
       refreshAll()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không hủy được khung giờ khóa')
+      setError(formatStaffApiError(err, 'Không hủy được khung giờ khóa'))
+    } finally {
+      setSaving(false)
     }
   }
 
   const reservationItems = dashboard?.reservation_queue.items || []
+  const reservationTotal = dashboard?.reservation_queue.total ?? 0
   const eventItems = dashboard?.event_queue.items || []
   const activeBlocks = (settings?.blocked_slots || []).filter((item) => item.status === 'Active')
+  const loadingInitial = tab === 'dashboard' ? !dashboard && loadingDashboard : !settings && loadingSettings
 
   return (
     <section className="staff-panel" aria-labelledby="f7-title">
@@ -201,7 +252,9 @@ export default function PartnerF7Panel({
       )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
 
-      {loading ? (
+      {managedVenueIds.length === 0 ? (
+        <div className="f7-empty">Tài khoản chưa được phân quyền quản lý nhà hàng nào. Hãy chọn nhà hàng trong mục phân quyền.</div>
+      ) : loadingInitial ? (
         <div className="f7-empty" role="status">Đang tải dữ liệu vận hành…</div>
       ) : error && !dashboard && !settings ? (
         <div className="f7-empty">Không có dữ liệu hiển thị. Hãy kiểm tra kết nối và nhấn Thử lại.</div>
@@ -221,32 +274,38 @@ export default function PartnerF7Panel({
               <option value="Confirmed">Đã xác nhận</option>
             </select>
             <input aria-label="Tìm mã, tên hoặc số điện thoại" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Tìm mã, tên hoặc SĐT" />
-            <button type="button" className="outline-button" onClick={refreshAll}>Làm mới</button>
+            <button type="button" className="outline-button" onClick={refreshAll} disabled={loadingDashboard}>Làm mới</button>
           </form>
           <section>
-            <div className="detail-section-heading"><div><h3>Yêu cầu đặt bàn</h3><p>Ưu tiên các yêu cầu chờ xác nhận sắp đến hạn phản hồi.</p></div><span>{dashboard?.reservation_queue.total ?? 0} yêu cầu</span></div>
-            <div className="record-list compact f7-list">
-              {reservationItems.length === 0 ? <div className="empty-inline">Không có yêu cầu phù hợp.</div> : reservationItems.map((item) => {
-                const statusMeta = getStatusMeta(item.status)
-                return (
-                  <article key={item.id}>
-                    <div className="record-main">
-                      <div className="record-title">
-                        <h4>{item.customer_name} · {item.party_size} khách</h4>
-                        <span className={`staff-badge ${statusMeta.tone}`}>{statusMeta.label}</span>
+            <div className="detail-section-heading"><div><h3>Yêu cầu đặt bàn</h3><p>Ưu tiên các yêu cầu chờ xác nhận sắp đến hạn phản hồi.</p></div><span>{reservationTotal} yêu cầu</span></div>
+            <div className="record-list compact f7-list" aria-busy={loadingDashboard}>
+              {loadingDashboard ? (
+                <div className="empty-inline" role="status">Đang lọc danh sách đặt bàn…</div>
+              ) : reservationItems.length === 0 ? (
+                <div className="empty-inline">Không có yêu cầu phù hợp.</div>
+              ) : (
+                reservationItems.map((item) => {
+                  const statusMeta = getStatusMeta(item.status)
+                  return (
+                    <article key={item.id}>
+                      <div className="record-main">
+                        <div className="record-title">
+                          <h4>{item.customer_name} · {item.party_size} khách</h4>
+                          <span className={`staff-badge ${statusMeta.tone}`}>{statusMeta.label}</span>
+                        </div>
+                        <p>{formatBookingDate(item.reserved_date)} · {item.reserved_time} · Mã {item.reservation_code} · {item.customer_phone}</p>
+                        <p>{item.special_requests || 'Không có ghi chú đặc biệt'}</p>
                       </div>
-                      <p>{formatBookingDate(item.reserved_date)} · {item.reserved_time} · Mã {item.reservation_code} · {item.customer_phone}</p>
-                      <p>{item.special_requests || 'Không có ghi chú đặc biệt'}</p>
-                    </div>
-                    <small>{item.response_deadline ? new Date(item.response_deadline).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}</small>
-                  </article>
-                )
-              })}
+                      <small>{item.response_deadline ? new Date(item.response_deadline).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) : ''}</small>
+                    </article>
+                  )
+                })
+              )}
             </div>
             <div className="f7-pagination">
-              <button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>← Trước</button>
+              <button type="button" disabled={page <= 1 || loadingDashboard} onClick={() => setPage((value) => Math.max(1, value - 1))}>← Trước</button>
               <span>Trang {dashboard?.reservation_queue.page ?? page}</span>
-              <button type="button" disabled={reservationItems.length < 8} onClick={() => setPage((value) => value + 1)}>Sau →</button>
+              <button type="button" disabled={page * 8 >= reservationTotal || loadingDashboard} onClick={() => setPage((value) => value + 1)}>Sau →</button>
             </div>
           </section>
           <section>
@@ -275,13 +334,13 @@ export default function PartnerF7Panel({
           <div className="f7-panel">
             <div className="detail-section-heading"><div><h3>Khung giờ khóa</h3><p>Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận.</p></div><span>{activeBlocks.length} đang hoạt động</span></div>
             <form className="f7-block-form" onSubmit={createBlock}>
-              <input required type="date" aria-label="Ngày khóa" value={blockDate} onChange={(event) => setBlockDate(event.target.value)} />
+              <input required type="date" min={today} aria-label="Ngày khóa" value={blockDate} onChange={(event) => setBlockDate(event.target.value)} />
               <select aria-label="Giờ bắt đầu" value={blockStart} onChange={(event) => setBlockStart(event.target.value)}>{timeOptionsFor(blockStart).map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select>
               <select aria-label="Giờ kết thúc" value={blockEnd} onChange={(event) => setBlockEnd(event.target.value)}>{timeOptionsFor(blockEnd).map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select>
               <input required value={blockReason} onChange={(event) => setBlockReason(event.target.value)} placeholder="Lý do khóa" />
               <button type="submit" className="primary-button small" disabled={saving}>Khóa khung giờ</button>
             </form>
-            <div className="f7-block-list">{activeBlocks.length === 0 ? <div className="empty-inline">Chưa có khung giờ bị khóa.</div> : activeBlocks.map((item) => <article key={item.id}><div><b>{formatBookingDate(item.blocked_date)} · {item.start_time}–{item.end_time}</b><p>{item.reason}</p></div><button type="button" className="outline-button" onClick={() => void cancelBlock(item.id)}>Hủy khóa</button></article>)}</div>
+            <div className="f7-block-list">{activeBlocks.length === 0 ? <div className="empty-inline">Chưa có khung giờ bị khóa.</div> : activeBlocks.map((item) => <article key={item.id}><div><b>{formatBookingDate(item.blocked_date)} · {item.start_time}–{item.end_time}</b><p>{item.reason}</p></div><button type="button" className="outline-button" disabled={saving} onClick={() => void cancelBlock(item.id)}>Hủy khóa</button></article>)}</div>
           </div>
         </div>
       )}
