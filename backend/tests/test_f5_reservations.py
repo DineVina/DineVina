@@ -15,11 +15,15 @@ from app.main import app, ensure_db_seeded
 from app.models import ReservationModel
 from app.reservations_service import (
     VN_TZ,
+    _load_reservation_or_404,
     cancel_by_customer,
+    create_reservation,
+    partner_cancel,
     partner_check_in,
     partner_confirm,
     partner_no_show,
 )
+from app.schemas import ReservationCreateIn
 from auth_helpers import bearer_headers, ensure_test_user
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -749,3 +753,159 @@ def test_concurrent_partner_cancellations_queue_one_email() -> None:
         assert sorted(pool.map(lambda _: cancel(), range(2))) == [200, 409]
     with SessionLocal() as db:
         assert db.query(CancellationEmailModel).filter_by(reservation_id=booking['id']).count() == 1
+
+
+def test_create_reservation_recovers_from_idempotency_integrity_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target_date = _future_date_str(15)
+    idem_key = f"idem-race-{uuid4().hex[:8]}"
+    original = _create_booking(
+        reserved_date=target_date,
+        reserved_time="19:00",
+        party_size=2,
+        idempotency_key=idem_key,
+    )
+
+    cust_actor = ActorContext("test-cust-1", "customer", frozenset())
+    payload = ReservationCreateIn(
+        venue_id="v-hcmc-001",
+        reserved_date=target_date,
+        reserved_time="19:00",
+        party_size=2,
+        customer_name="Nguyễn Test",
+        customer_phone="0909888777",
+        special_requests="Gần cửa sổ",
+        idempotency_key=idem_key,
+    )
+
+    with SessionLocal() as db:
+        orig_query = db.query
+        skipped_first_lookup = False
+
+        class _MissFirstQuery:
+            def __init__(self, inner: Any) -> None:
+                self._inner = inner
+
+            def options(self, *args: Any, **kwargs: Any) -> "_MissFirstQuery":
+                self._inner = self._inner.options(*args, **kwargs)
+                return self
+
+            def filter(self, *args: Any, **kwargs: Any) -> "_MissFirstQuery":
+                self._inner = self._inner.filter(*args, **kwargs)
+                return self
+
+            def first(self) -> Any:
+                nonlocal skipped_first_lookup
+                if not skipped_first_lookup:
+                    skipped_first_lookup = True
+                    return None
+                return self._inner.first()
+
+        def _racing_query(*entities: Any, **kwargs: Any) -> Any:
+            q = orig_query(*entities, **kwargs)
+            if not skipped_first_lookup and entities == (ReservationModel,):
+                return _MissFirstQuery(q)
+            return q
+
+        monkeypatch.setattr(db, "query", _racing_query)
+
+        recovered, created = create_reservation(db, cust_actor, payload)
+        assert skipped_first_lookup is True
+        assert created is False
+        assert recovered.id == original["id"]
+        assert recovered.reservation_code == original["reservation_code"]
+
+        count = (
+            db.query(ReservationModel)
+            .filter(
+                ReservationModel.customer_id == "test-cust-1",
+                ReservationModel.idempotency_key == idem_key,
+            )
+            .count()
+        )
+        assert count == 1
+
+
+def test_partner_cancel_rejected_after_arrival_grace_period() -> None:
+    target_date = _future_date_str(16)
+    booking = _create_booking(
+        reserved_date=target_date,
+        reserved_time="19:00",
+        party_size=2,
+    )
+    confirm_res = client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm",
+        headers=PARTNER_V1,
+    )
+    assert confirm_res.status_code == 200
+
+    partner_actor = ActorContext(
+        "test-partner-1", "partner_staff", frozenset({"v-hcmc-001"})
+    )
+    reserved_dt = datetime.fromisoformat(f"{target_date}T19:00:00+07:00")
+
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as exc_info:
+            partner_cancel(
+                db,
+                partner_actor,
+                booking["id"],
+                "Late operational cancellation",
+                now=reserved_dt + timedelta(minutes=31),
+            )
+        assert exc_info.value.status_code == 409
+        assert exc_info.value.detail["code"] == "PARTNER_CANCEL_WINDOW_PASSED"
+
+        still_confirmed = db.get(ReservationModel, booking["id"])
+        assert still_confirmed is not None
+        assert still_confirmed.status == "Confirmed"
+
+        cancelled = partner_cancel(
+            db,
+            partner_actor,
+            booking["id"],
+            "Operational cancel at grace boundary",
+            now=reserved_dt + timedelta(minutes=30),
+        )
+        assert cancelled.status == "Cancelled by restaurant"
+
+
+def test_load_reservation_lock_row_applies_for_update_on_postgresql() -> None:
+    from types import SimpleNamespace
+
+    booking = _create_booking(reserved_date=_future_date_str(17))
+
+    # Real SQLite session: lock_row=True works cleanly without dialect error
+    with SessionLocal() as db:
+        loaded = _load_reservation_or_404(db, booking["id"], lock_row=True)
+        assert loaded.id == booking["id"]
+
+    # Simulated PostgreSQL session: verifies with_for_update() is applied iff lock_row=True
+    for_update_calls: list[bool] = []
+    sentinel = SimpleNamespace(id=booking["id"])
+
+    class _FakeQuery:
+        def options(self, *_args: Any, **_kwargs: Any) -> "_FakeQuery":
+            return self
+
+        def filter(self, *_args: Any, **_kwargs: Any) -> "_FakeQuery":
+            return self
+
+        def with_for_update(self) -> "_FakeQuery":
+            for_update_calls.append(True)
+            return self
+
+        def first(self) -> Any:
+            return sentinel
+
+    fake_pg_db: Any = SimpleNamespace(
+        bind=SimpleNamespace(dialect=SimpleNamespace(name="postgresql")),
+        query=lambda *_args, **_kwargs: _FakeQuery(),
+    )
+
+    assert _load_reservation_or_404(fake_pg_db, booking["id"], lock_row=False) is sentinel
+    assert for_update_calls == []
+
+    assert _load_reservation_or_404(fake_pg_db, booking["id"], lock_row=True) is sentinel
+    assert for_update_calls == [True]
