@@ -525,3 +525,83 @@ def test_f9_empty_env_base_url_falls_back_to_default_gemini_url(monkeypatch) -> 
     assert "key=" not in str(captured["url"])
     assert captured["timeout"] == 2.0
     assert resp.json()["explanation_mode"] == "llm_grounded"
+
+
+def test_f9_llm_fallback_logs_structured_fields_without_secrets(
+    monkeypatch,
+    caplog,
+) -> None:
+    import logging
+
+    ensure_db_seeded()
+    secret_key = "super-secret-do-not-log-123"
+    private_query = "Tối 19:00 đi ăn Quận 1 riêng tư tên khách test"
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("F9_LLM_MODEL", "gemini-test-model")
+    monkeypatch.setenv("F9_LLM_API_KEY", secret_key)
+
+    def _fail_http(*_args, **_kwargs):
+        raise urllib.error.HTTPError(
+            url="https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model:generateContent",
+            code=404,
+            msg="Not Found",
+            hdrs=None,  # type: ignore[arg-type]
+            fp=None,
+        )
+
+    monkeypatch.setattr(recommendation_service, "_call_llm_provider", _fail_http)
+    with caplog.at_level(logging.WARNING, logger="app.recommendation_service"):
+        resp = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "district": "Quận 1",
+                "natural_query": private_query,
+                "limit": 1,
+            },
+        )
+    assert resp.status_code == 200
+    assert resp.json()["fallback_reason"] == "llm_provider_unavailable"
+    log_text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "reason=llm_provider_unavailable" in log_text
+    assert "provider=gemini" in log_text
+    assert "model=gemini-test-model" in log_text
+    assert "error_type=HTTPError" in log_text
+    assert "http_status=404" in log_text
+    assert "db_latency_ms=" in log_text
+    assert "llm_latency_ms=" in log_text
+    assert secret_key not in log_text
+    assert private_query not in log_text
+
+    # Also verify ungrounded output warning logs without secrets or raw query
+    caplog.clear()
+    monkeypatch.setattr(
+        recommendation_service,
+        "_call_llm_provider",
+        lambda candidates, _intent: {c.venue.id: f"{c.venue.name} giảm 99%." for c in candidates},
+    )
+    with caplog.at_level(logging.WARNING, logger="app.recommendation_service"):
+        resp_ug = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "district": "Quận 1",
+                "natural_query": private_query,
+                "limit": 1,
+            },
+        )
+    assert resp_ug.status_code == 200
+    assert resp_ug.json()["fallback_reason"] == "llm_ungrounded_output"
+    ug_log = "\n".join(r.getMessage() for r in caplog.records)
+    assert "reason=llm_ungrounded_output" in ug_log
+    assert "db_latency_ms=" in ug_log
+    assert "llm_latency_ms=" in ug_log
+    assert secret_key not in ug_log
+    assert private_query not in ug_log
