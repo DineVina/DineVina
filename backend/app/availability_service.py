@@ -643,6 +643,9 @@ def calculate_public_availability(
         if row.get("date") == date_value:
             discount_map[row.get("time", "")] = int(row.get("discount_percent") or 0)
 
+    effective_capacity = min(
+        int(venue.max_capacity), int(settings.default_slot_capacity)
+    )
     slots: list[SlotAvailabilityItemOut] = []
     cursor = datetime.combine(target_date, hour_row.open_time)
     close = datetime.combine(target_date, hour_row.close_time)
@@ -664,7 +667,7 @@ def calculate_public_availability(
             for row in active_blocks
         )
         occupied = occupied_by_time.get(slot_key, 0)
-        remaining = max(0, settings.default_slot_capacity - occupied)
+        remaining = max(0, effective_capacity - occupied)
         fits_party = remaining >= party_size
         if is_past:
             status = "Past"
@@ -679,7 +682,7 @@ def calculate_public_availability(
                 time=slot_key,
                 status=status,
                 remaining_capacity=remaining,
-                total_capacity=settings.default_slot_capacity,
+                total_capacity=effective_capacity,
                 is_blocked=is_blocked,
                 discount_percent=discount_map.get(slot_key, 0),
             )
