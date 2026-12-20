@@ -31,7 +31,7 @@ export default function PartnerPromotions({
     return actor.venueIds.map((id) => ({ id, name: id }))
   }, [actor.venueIds, venues])
 
-  const [venueId, setVenueId] = useState(ownedVenues[0]?.id || 'v-hcmc-001')
+  const [venueId, setVenueId] = useState(ownedVenues[0]?.id || '')
   const [statusFilter, setStatusFilter] = useState('all')
   const [items, setItems] = useState<StaffPromotion[]>([])
   const [venueStatus, setVenueStatus] = useState('')
@@ -60,7 +60,14 @@ export default function PartnerPromotions({
   })
 
   useEffect(() => {
-    if (ownedVenues.length > 0 && !ownedVenues.some((v) => v.id === venueId)) {
+    if (ownedVenues.length === 0) {
+      setVenueId('')
+      setItems([])
+      setVenueStatus('')
+      setLoading(false)
+      return
+    }
+    if (!ownedVenues.some((v) => v.id === venueId)) {
       setVenueId(ownedVenues[0].id)
     }
   }, [ownedVenues, venueId])
@@ -227,7 +234,7 @@ export default function PartnerPromotions({
           <button type="button" className="outline-button" onClick={refresh} disabled={loading || saving}>
             Làm mới
           </button>
-          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving}>
+          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving || !venueId}>
             + Tạo khuyến mãi nháp
           </button>
         </div>
@@ -236,7 +243,15 @@ export default function PartnerPromotions({
       <div className="staff-filter-bar">
         <label>
           <span>Nhà hàng quản lý</span>
-          <select value={venueId} onChange={(e) => { setVenueId(e.target.value); setFormOpen(false) }}>
+          <select
+            value={venueId}
+            onChange={(e) => {
+              setVenueId(e.target.value)
+              setFormOpen(false)
+              setEditingPromo(null)
+              setConfirmWithdrawId(null)
+            }}
+          >
             {ownedVenues.map((v) => (
               <option key={v.id} value={v.id}>{v.name}</option>
             ))}
@@ -244,7 +259,13 @@ export default function PartnerPromotions({
         </label>
         <label>
           <span>Trạng thái</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value)
+              setConfirmWithdrawId(null)
+            }}
+          >
             <option value="all">Tất cả</option>
             <option value="draft">Bản nháp</option>
             <option value="pending">Chờ duyệt</option>

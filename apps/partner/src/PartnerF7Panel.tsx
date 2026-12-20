@@ -29,13 +29,10 @@ export default function PartnerF7Panel({
   venues: StaffVenueOption[]
   onBackToQueue?: () => void
 }) {
-  const managedVenueIds = useMemo(
-    () => (actor.venueIds.length > 0 ? actor.venueIds : ['v-hcmc-001', 'v-hcmc-002']),
-    [actor.venueIds],
-  )
+  const managedVenueIds = useMemo(() => actor.venueIds, [actor.venueIds])
   const venueLabelMap = useMemo(() => new Map(venues.map((v) => [v.id, v.name])), [venues])
 
-  const [venueId, setVenueId] = useState(managedVenueIds[0])
+  const [venueId, setVenueId] = useState(managedVenueIds[0] ?? '')
   const [tab, setTab] = useState<'dashboard' | 'availability'>('dashboard')
   const [settings, setSettings] = useState<AvailabilitySettings | null>(null)
   const [dashboard, setDashboard] = useState<PartnerDashboard | null>(null)
@@ -44,13 +41,16 @@ export default function PartnerF7Panel({
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [reloadTick, setReloadTick] = useState(0)
+  const [settingsTick, setSettingsTick] = useState(0)
+  const [dashboardTick, setDashboardTick] = useState(0)
   const [blockDate, setBlockDate] = useState('')
   const [blockStart, setBlockStart] = useState('18:00')
   const [blockEnd, setBlockEnd] = useState('19:00')
   const [blockReason, setBlockReason] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadingSettings, setLoadingSettings] = useState(true)
+  const [loadingDashboard, setLoadingDashboard] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -58,49 +58,80 @@ export default function PartnerF7Panel({
   const [blockConflict, setBlockConflict] = useState<BlockConflictInfo | null>(null)
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 200)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    if (managedVenueIds.length === 0) {
+      setVenueId('')
+      setSettings(null)
+      setDashboard(null)
+      setLoadingSettings(false)
+      setLoadingDashboard(false)
+      return
+    }
     if (!managedVenueIds.includes(venueId)) {
       setVenueId(managedVenueIds[0])
     }
   }, [managedVenueIds, venueId])
 
   useEffect(() => {
+    if (!venueId) return
     const controller = new AbortController()
-    async function load() {
-      setLoading(true)
-      setError('')
-      try {
-        const [settingsBody, dashboardBody] = await Promise.all([
-          getPartnerAvailabilitySettings(actor, venueId, controller.signal),
-          getPartnerDashboard(
-            actor,
-            venueId,
-            { page, pageSize: 8, status: statusFilter, date: dateFilter, query },
-            controller.signal,
-          ),
-        ])
+    setLoadingSettings(true)
+    setError('')
+    getPartnerAvailabilitySettings(actor, venueId, controller.signal)
+      .then((settingsBody) => {
         if (controller.signal.aborted) return
         setSettings(settingsBody)
         setCapacity(settingsBody.default_slot_capacity)
         setHours(settingsBody.operating_hours)
-        setDashboard(dashboardBody)
         setStaleRevision(null)
-      } catch (err) {
+      })
+      .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(formatStaffApiError(err, 'Không tải được dữ liệu vận hành'))
+          setError(formatStaffApiError(err, 'Không tải được cấu hình giờ mở cửa & sức chứa.'))
         }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    }
-    void load()
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingSettings(false)
+      })
     return () => controller.abort()
-  }, [actor, venueId, statusFilter, dateFilter, query, page, reloadTick])
+  }, [actor, venueId, settingsTick])
+
+  useEffect(() => {
+    if (!venueId) return
+    const controller = new AbortController()
+    setLoadingDashboard(true)
+    setError('')
+    getPartnerDashboard(
+      actor,
+      venueId,
+      { page, pageSize: 8, status: statusFilter, date: dateFilter, query: debouncedQuery },
+      controller.signal,
+    )
+      .then((dashboardBody) => {
+        if (controller.signal.aborted) return
+        setDashboard(dashboardBody)
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setError(formatStaffApiError(err, 'Không tải được dữ liệu tổng quan vận hành.'))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDashboard(false)
+      })
+    return () => controller.abort()
+  }, [actor, venueId, statusFilter, dateFilter, debouncedQuery, page, dashboardTick])
 
   function refreshAll() {
     setPage(1)
     setStaleRevision(null)
     setBlockConflict(null)
-    setReloadTick((v) => v + 1)
+    setSettingsTick((v) => v + 1)
+    setDashboardTick((v) => v + 1)
   }
 
   function updateHour(day: number, patch: Partial<OperatingHour>) {
@@ -111,7 +142,7 @@ export default function PartnerF7Panel({
 
   async function saveSettings(event: FormEvent) {
     event.preventDefault()
-    if (!settings) return
+    if (!settings || !venueId) return
     setSaving(true)
     setError('')
     setNotice('')
@@ -149,6 +180,11 @@ export default function PartnerF7Panel({
 
   async function createBlock(event: FormEvent) {
     event.preventDefault()
+    if (!venueId) return
+    if (blockEnd <= blockStart) {
+      setError('Giờ kết thúc phải sau giờ bắt đầu.')
+      return
+    }
     setSaving(true)
     setError('')
     setNotice('')
@@ -166,7 +202,8 @@ export default function PartnerF7Panel({
           : 'Đã khóa khung giờ.',
       )
       setBlockReason('')
-      setReloadTick((v) => v + 1)
+      setSettingsTick((v) => v + 1)
+      setDashboardTick((v) => v + 1)
     } catch (err) {
       const message = formatStaffApiError(err, 'Không tạo được khung giờ khóa')
       if (
@@ -186,16 +223,25 @@ export default function PartnerF7Panel({
   }
 
   async function cancelBlock(id: string) {
+    if (!venueId || saving) return
+    setSaving(true)
     setError('')
+    setNotice('')
     setBlockConflict(null)
     try {
       await cancelPartnerBlockedSlot(actor, venueId, id)
       setNotice('Đã hủy khung giờ khóa.')
-      setReloadTick((v) => v + 1)
+      setSettingsTick((v) => v + 1)
+      setDashboardTick((v) => v + 1)
     } catch (err) {
       setError(formatStaffApiError(err, 'Không hủy được khung giờ khóa'))
+    } finally {
+      setSaving(false)
     }
   }
+
+  const loadingInitial =
+    tab === 'dashboard' ? !dashboard && loadingDashboard : !settings && loadingSettings
 
   return (
     <section className="staff-panel" aria-labelledby="f7-title">
@@ -263,7 +309,11 @@ export default function PartnerF7Panel({
         </div>
       )}
 
-      {loading ? (
+      {managedVenueIds.length === 0 ? (
+        <div className="f7-empty">
+          Tài khoản chưa được phân quyền quản lý nhà hàng nào.
+        </div>
+      ) : loadingInitial ? (
         <div className="f7-empty" role="status">
           Đang tải dữ liệu vận hành…
         </div>
@@ -274,6 +324,7 @@ export default function PartnerF7Panel({
       ) : tab === 'dashboard' ? (
         <PartnerDashboardTab
           dashboard={dashboard}
+          loading={loadingDashboard}
           statusFilter={statusFilter}
           dateFilter={dateFilter}
           query={query}
