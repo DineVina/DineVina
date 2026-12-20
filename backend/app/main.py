@@ -29,6 +29,7 @@ from .availability_service import (
     serialize_settings,
 )
 from .database import Base, SessionLocal, engine, get_db
+from .event_service import router as event_router
 from .menu_service import (
     create_partner_dish,
     delete_partner_dish,
@@ -186,6 +187,8 @@ app = FastAPI(
 )
 
 app.middleware("http")(portal_origin_middleware)
+
+app.include_router(event_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -403,6 +406,10 @@ def list_approved_venues(
         le=1000,
         description="Số lượng khách dự kiến",
     ),
+    offer: str | None = Query(default=None, pattern="^(any|percent_15)$"),
+    private_room: bool = Query(default=False),
+    exclude_demo: bool = Query(default=False),
+    exclude_venue_id: str | None = Query(default=None, max_length=64),
     amenity: str | None = Query(
         default=None,
         description="Tiện ích yêu cầu (ví dụ: Phòng riêng VIP, Bãi đỗ xe ô tô)",
@@ -441,6 +448,11 @@ def list_approved_venues(
         .filter(VenueModel.status == "approved")
     )
 
+    if exclude_demo:
+        query = query.filter(VenueModel.sample_label != "F5 branch selection demo")
+    if exclude_venue_id:
+        query = query.filter(VenueModel.id != exclude_venue_id)
+
     clean_district = (
         district.strip()
         if district and district.strip().lower() not in ("", "all", "tat-ca")
@@ -473,11 +485,19 @@ def list_approved_venues(
     }
 
     if clean_district:
-        query = query.filter(VenueModel.district.ilike(f"%{clean_district}%"))
+        district_aliases = {f"quận {n}": f"District {n}" for n in range(1, 13)}
+        district_aliases.update({"bình thạnh": "Binh Thanh", "phú nhuận": "Phu Nhuan", "tân bình": "Tan Binh", "thủ đức": "Thu Duc"})
+        alias = district_aliases.get(clean_district.lower())
+        if alias:
+            query = query.filter(or_(VenueModel.district.ilike(clean_district), VenueModel.district.ilike(alias)))
+        else:
+            query = query.filter(VenueModel.district.ilike(f"%{clean_district}%"))
 
     if clean_cuisine:
         effective_cuisine = CUISINE_SYNONYMS.get(clean_cuisine.lower(), clean_cuisine)
-        query = query.filter(VenueModel.cuisine.ilike(f"%{effective_cuisine}%"))
+        cuisine_aliases = {"món việt": "Vietnamese", "món nhật": "Japanese", "món chay": "Vegetarian", "hải sản": "Seafood", "nướng": "BBQ", "lẩu": "Hotpot"}
+        alias = cuisine_aliases.get(clean_cuisine.lower(), effective_cuisine)
+        query = query.filter(or_(VenueModel.cuisine.ilike(f"%{effective_cuisine}%"), VenueModel.cuisine.ilike(f"%{alias}%")))
 
     if min_budget is not None:
         query = query.filter(VenueModel.max_budget_vnd >= min_budget)
@@ -529,6 +549,19 @@ def list_approved_venues(
                 for needle in amenity_needles
             )
         ]
+
+    if private_room:
+        candidates = [venue for venue in candidates if any(
+            "phòng riêng" in value.lower() or "vip" in value.lower()
+            or "private room" in value.lower() for value in (venue.amenities or [])
+        )]
+
+    if offer:
+        promotions = get_active_public_promotions_by_venue(db, [venue.id for venue in candidates])
+        candidates = [venue for venue in candidates if any(
+            promo.kind == "promotion" and (offer == "any" or (promo.discount_type == "percent" and promo.discount_value >= 15))
+            for promo in promotions.get(venue.id, [])
+        )]
 
     if sort == "price_asc":
         candidates.sort(key=lambda v: (v.min_budget_vnd, -v.rating, v.name))

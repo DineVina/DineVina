@@ -33,7 +33,7 @@ from .schemas import (
 )
 
 ACTIVE_HOLD_STATES = {"Pending confirmation", "Confirmed"}
-OPEN_EVENT_STATUSES = {"New", "In discussion"}
+OPEN_EVENT_STATUSES = {"New", "In discussion", "Clarification requested", "Revision requested", "Proposal sent", "Customer accepted"}
 SLOT_STEP = timedelta(minutes=30)
 
 
@@ -80,6 +80,11 @@ def get_venue_or_404(db: Session, venue_id: str) -> VenueModel:
     if venue is None:
         _api_error(404, "VENUE_NOT_FOUND", "Venue not found.", venue_id=venue_id)
     return venue
+
+
+def _lock_venue(db: Session, venue_id: str) -> None:
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        db.execute(select(VenueModel.id).where(VenueModel.id == venue_id).with_for_update()).first()
 
 
 def ensure_partner_access(actor: ActorContext, venue_id: str) -> None:
@@ -241,6 +246,8 @@ def save_availability_settings(
     ensure_partner_access(actor, venue_id)
     expire_due_reservations(db, venue_id)
     settings = get_or_create_settings(db, venue)
+    _lock_venue(db, venue_id)
+    db.refresh(settings)
 
     if (
         payload.expected_revision is not None
@@ -357,6 +364,8 @@ def create_blocked_slot(
     ensure_partner_access(actor, venue_id)
     expire_due_reservations(db, venue_id)
     settings = get_or_create_settings(db, venue)
+    _lock_venue(db, venue_id)
+    db.refresh(settings)
     blocked_date = _parse_date(payload.blocked_date, "blocked_date")
     start_time = _parse_time(payload.start_time, "start_time")
     end_time = _parse_time(payload.end_time, "end_time")
@@ -438,6 +447,8 @@ def cancel_blocked_slot(
     venue = get_venue_or_404(db, venue_id)
     ensure_partner_access(actor, venue_id)
     settings = get_or_create_settings(db, venue)
+    _lock_venue(db, venue_id)
+    db.refresh(settings)
     row = next(
         (item for item in settings.blocked_slots if item.id == blocked_slot_id), None
     )

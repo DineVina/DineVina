@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from app.auth import SESSION_COOKIE_NAME, issue_session_token
-from app.main import app
+from app.main import app, ensure_db_seeded
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -38,6 +38,7 @@ def test_cors_allows_configured_portal_origins_and_rejects_unknown_origin() -> N
 
 
 def test_signed_session_roundtrip_bearer_cookie_and_logout() -> None:
+    ensure_db_seeded()
     login = client.post(
         "/api/auth/session",
         json={

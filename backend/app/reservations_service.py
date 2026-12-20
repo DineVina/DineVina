@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from .auth import ActorContext
 from .models import (
     CancellationEmailModel,
+    EventActivityModel,
     ReservationModel,
     ReservationStatusHistoryModel,
     VenueAvailabilitySettingsModel,
@@ -244,6 +245,11 @@ def _get_approved_venue(
     return venue
 
 
+def _slot_capacity(db: Session, venue: VenueModel) -> int:
+    settings = db.get(VenueAvailabilitySettingsModel, venue.id)
+    return min(venue.max_capacity, settings.default_slot_capacity) if settings else venue.max_capacity
+
+
 def _to_reservation_out(
     reservation_obj: ReservationModel,
     venue_obj: VenueModel | None = None,
@@ -312,12 +318,13 @@ def get_venue_availability(
             f"Party size must be between 1 and {min(50, venue.max_capacity)}.",
         )
 
+    capacity = _slot_capacity(db, venue)
     slots_cfg = _generate_venue_slots(venue)
     slot_items: list[SlotAvailabilityItemOut] = []
     for slot_time, discount in slots_cfg:
         _expire_slot_pending(db, venue.id, reserved_date, slot_time, ref_now)
         used = _occupied_seats(db, venue.id, reserved_date, slot_time)
-        remaining = max(0, venue.max_capacity - used)
+        remaining = max(0, capacity - used)
         slot_dt = _reserved_datetime(reserved_date, slot_time)
         is_past_slot = target_date == ref_now.date() and slot_dt <= ref_now
         is_available = (not is_past_slot) and remaining >= party_size
@@ -326,7 +333,7 @@ def get_venue_availability(
                 time=slot_time,
                 status="Available" if is_available else "Sold out",
                 remaining_capacity=remaining,
-                total_capacity=venue.max_capacity,
+                total_capacity=capacity,
                 is_blocked=False,
                 discount_percent=discount,
             )
@@ -417,7 +424,8 @@ def create_reservation(
     used = _occupied_seats(
         db, venue.id, payload.reserved_date, payload.reserved_time
     )
-    remaining = venue.max_capacity - used
+    capacity = _slot_capacity(db, venue)
+    remaining = capacity - used
     if remaining < payload.party_size:
         idx = valid_slots.index(payload.reserved_time)
         adjacent: list[str] = []
@@ -428,7 +436,7 @@ def create_reservation(
                 _expire_slot_pending(
                     db, venue.id, payload.reserved_date, adj_time, ref_now
                 )
-                adj_rem = venue.max_capacity - _occupied_seats(
+                adj_rem = capacity - _occupied_seats(
                     db, venue.id, payload.reserved_date, adj_time
                 )
                 if adj_rem >= payload.party_size:
@@ -562,6 +570,14 @@ def get_customer_reservation(
     return _to_reservation_out(row)
 
 
+
+def _reject_event_reservation_changes(db: Session, reservation_id: str) -> None:
+    linked = db.query(EventActivityModel.id).filter(
+        EventActivityModel.action == "confirmed", EventActivityModel.message == reservation_id
+    ).first()
+    if linked:
+        raise _raise_api_error(409, "EVENT_RESERVATION_LOCKED", "Liên hệ nhà hàng để thay đổi tiệc đã xác nhận.")
+
 def cancel_by_customer(
     db: Session,
     actor: ActorContext,
@@ -577,6 +593,8 @@ def cancel_by_customer(
             "FORBIDDEN_RESERVATION",
             "You can only cancel your own reservations.",
         )
+
+    _reject_event_reservation_changes(db, reservation_id)
 
     if _expire_if_stale(db, row, ref_now):
         db.commit()
@@ -721,7 +739,7 @@ def partner_confirm(
         row.reserved_time,
         exclude_reservation_id=row.id,
     )
-    if venue.max_capacity - used_other < row.party_size:
+    if _slot_capacity(db, venue) - used_other < row.party_size:
         raise _raise_api_error(
             409,
             "INSUFFICIENT_CAPACITY",
@@ -803,6 +821,7 @@ def partner_cancel(
     if row is None:
         raise _raise_api_error(404, "RESERVATION_NOT_FOUND", "Reservation not found.")
     _enforce_partner_ownership(actor, row.venue_id)
+    _reject_event_reservation_changes(db, reservation_id)
 
     if row.status != STATE_CONFIRMED:
         raise _raise_api_error(
@@ -844,6 +863,7 @@ def partner_check_in(
     ref_now = now or current_vn_time()
     row: Any = _load_reservation_or_404(db, reservation_id)
     _enforce_partner_ownership(actor, row.venue_id)
+    _reject_event_reservation_changes(db, reservation_id)
 
     if row.status != STATE_CONFIRMED:
         raise _raise_api_error(
@@ -890,6 +910,7 @@ def partner_no_show(
     ref_now = now or current_vn_time()
     row: Any = _load_reservation_or_404(db, reservation_id)
     _enforce_partner_ownership(actor, row.venue_id)
+    _reject_event_reservation_changes(db, reservation_id)
 
     if row.status != STATE_CONFIRMED:
         raise _raise_api_error(

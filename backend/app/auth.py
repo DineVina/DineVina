@@ -8,12 +8,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from .database import get_db
+from .models import VenueModel
 from .security import (
     classify_portal_origin,
     is_role_allowed_for_portal,
     portal_boundary_enabled,
 )
+
+_DB_DEPENDENCY = Depends(get_db)
 
 SESSION_COOKIE_NAME = "dinevina_session"
 DEFAULT_DEV_SECRET = "dinevina-dev-only-secret-change-in-production"
@@ -183,6 +189,13 @@ def _enforce_actor_portal(request: Request, actor: ActorContext) -> ActorContext
     return actor
 
 
+def _resolve_owned_venues(actor: ActorContext, db: Session) -> ActorContext:
+    if actor.role != "partner_staff":
+        return actor
+    owned = db.scalars(select(VenueModel.id).where(VenueModel.owner_user_id == actor.user_id)).all()
+    return ActorContext(actor.user_id, actor.role, actor.owned_venue_ids.union(owned))
+
+
 def get_current_actor(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
@@ -190,6 +203,7 @@ def get_current_actor(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
     x_user_role: str | None = Header(default=None, alias="X-User-Role"),
     x_partner_venues: str | None = Header(default=None, alias="X-Partner-Venues"),
+    db: Session = _DB_DEPENDENCY,
 ) -> ActorContext:
     """Resolve authenticated actor from Bearer token, HttpOnly cookie, or demo headers."""
     if authorization:
@@ -202,10 +216,10 @@ def get_current_actor(
                     "message": "Authorization header must use Bearer token.",
                 },
             )
-        return _enforce_actor_portal(request, verify_session_token(token))
+        return _resolve_owned_venues(_enforce_actor_portal(request, verify_session_token(token)), db)
 
     if session_cookie:
-        return _enforce_actor_portal(request, verify_session_token(session_cookie))
+        return _resolve_owned_venues(_enforce_actor_portal(request, verify_session_token(session_cookie)), db)
 
     if not allow_demo_headers():
         raise HTTPException(
@@ -240,7 +254,7 @@ def get_current_actor(
         role=role,
         owned_venue_ids=_parse_owned_venues(x_partner_venues),
     )
-    return _enforce_actor_portal(request, actor)
+    return _resolve_owned_venues(_enforce_actor_portal(request, actor), db)
 
 
 _ACTOR_DEPENDENCY = Depends(get_current_actor)

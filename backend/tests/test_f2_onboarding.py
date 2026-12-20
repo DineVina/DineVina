@@ -402,3 +402,22 @@ def test_f2_rbac_ownership_and_portal_origin_isolation() -> None:
         assert cross_admin.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
     finally:
         _cleanup_venue(venue_id)
+
+
+def test_new_owner_scope_is_refreshed_without_reissuing_session() -> None:
+    owner = f"owner-f2-{uuid4().hex[:8]}"
+    owner_headers = _bearer(owner, "partner_staff")
+    stranger_headers = _bearer(f"other-{uuid4().hex[:8]}", "partner_staff")
+    created = client.post("/api/partner/venues", json=_full_venue_payload(f"Owner {uuid4().hex[:6]}"), headers=owner_headers)
+    assert created.status_code == 201, created.text
+    venue_id = created.json()["id"]
+    try:
+        session = client.get("/api/auth/session", headers=owner_headers)
+        assert venue_id in session.json()["owned_venue_ids"]
+        for path in (f"/api/partner/venues/{venue_id}/dishes", f"/api/partner/venues/{venue_id}/dashboard", f"/api/partner/venues/{venue_id}/availability-settings", f"/api/partner/venues/{venue_id}/promotions"):
+            assert client.get(path, headers=owner_headers).status_code == 200, path
+            assert client.get(path, headers=stranger_headers).status_code == 403, path
+        response = client.get("/api/partner/reservations", headers=owner_headers, params={"venue_id": venue_id})
+        assert response.status_code == 200, response.text
+    finally:
+        _cleanup_venue(venue_id)
