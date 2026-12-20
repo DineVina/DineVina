@@ -329,17 +329,24 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
     still_held = client.get(f"/api/venues/v-hcmc-001/availability?date={target_date}&party_size=2")
     assert {s["time"]: s["remaining_capacity"] for s in still_held.json()["slots"]}["18:00"] == before_slots["18:00"] - 12
 
-    # Partner requests cancellation and approves -> releases all 4 slots atomically
+    # Partner requests cancellation -> partner cannot self-approve; admin approves and releases all 4 slots atomically
     preq = client.post(
         f"/api/partner/event-inquiries/{inq['id']}/cancellation-requests",
         json={"reason": "Khach goi hotline xac nhan huy."},
         headers=partner_1,
     )
     assert preq.status_code == 200
-    appv = client.post(
+    self_appv = client.post(
         f"/api/partner/event-inquiries/{inq['id']}/cancellation-requests/decide",
-        json={"decision": "approve", "reason": "Da xac minh."},
+        json={"decision": "approve", "reason": "Tu duyet."},
         headers=partner_1,
+    )
+    assert self_appv.status_code == 403
+    assert self_appv.json()["detail"]["code"] == "SELF_APPROVAL_FORBIDDEN"
+    appv = client.post(
+        f"/api/admin/event-inquiries/{inq['id']}/cancellation-requests/decide",
+        json={"decision": "approve", "reason": "Da xac minh."},
+        headers=admin,
     )
     assert appv.status_code == 200
     assert appv.json()["status"] == "Cancelled"
@@ -509,3 +516,141 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
         assert leftover == []
         inq_row = db.get(EventInquiryModel, rb_inq["id"])
         assert inq_row is not None and inq_row.status == "Proposal accepted"
+
+
+def _open_days_ahead(client: TestClient, venue_id: str, start_days: int) -> int:
+    for offset in range(14):
+        candidate_days = start_days + offset
+        avail = client.get(
+            f"/api/venues/{venue_id}/availability?date={_future_date(candidate_days)}&party_size=2"
+        )
+        if avail.status_code == 200 and avail.json().get("slots"):
+            return candidate_days
+    return start_days
+
+
+def _confirm_event_inquiry(
+    client: TestClient,
+    cust_headers: dict[str, str],
+    partner_headers: dict[str, str],
+    *,
+    days_ahead: int,
+    seats_to_reserve: int = 8,
+) -> dict:
+    open_days = _open_days_ahead(client, "v-hcmc-001", days_ahead)
+    event_date = _future_date(open_days)
+    inq_resp = _create_inquiry(client, cust_headers, days_ahead=open_days, party_size=seats_to_reserve)
+    assert inq_resp.status_code == 201
+    inq = inq_resp.json()
+
+    prop_resp = client.post(
+        f"/api/partner/event-inquiries/{inq['id']}/proposals",
+        json=_proposal_payload(
+            event_date=event_date,
+            start_time="18:00",
+            end_time="19:00",
+            seats_to_reserve=seats_to_reserve,
+        ),
+        headers=partner_headers,
+    )
+    assert prop_resp.status_code == 200
+    proposal_id = prop_resp.json()["proposals"][0]["id"]
+
+    acc_resp = client.post(
+        f"/api/event-inquiries/{inq['id']}/accept",
+        json={"proposal_id": proposal_id},
+        headers=cust_headers,
+    )
+    assert acc_resp.status_code == 200
+
+    conf_resp = client.post(
+        f"/api/partner/event-inquiries/{inq['id']}/confirm",
+        json={"proposal_id": proposal_id},
+        headers=partner_headers,
+    )
+    assert conf_resp.status_code == 200
+    confirmed = conf_resp.json()
+    assert confirmed["status"] == "Event confirmed"
+    return confirmed
+
+
+def test_partner_cannot_self_approve_partner_initiated_cancellation_but_admin_can() -> None:
+    client, cust_a, _cust_b, partner_1, _partner_2 = _setup_client()
+    admin = bearer_headers("f6-admin-sod", "administrator")
+    confirmed = _confirm_event_inquiry(client, cust_a, partner_1, days_ahead=28)
+    inquiry_id = confirmed["id"]
+
+    req_resp = client.post(
+        f"/api/partner/event-inquiries/{inquiry_id}/cancellation-requests",
+        json={"reason": "Nha hang bao tri dot xuat."},
+        headers=partner_1,
+    )
+    assert req_resp.status_code == 200
+    assert req_resp.json()["cancellation_pending"] is True
+
+    # Partner self-approval is forbidden; status stays confirmed and active allocations remain intact
+    self_decide = client.post(
+        f"/api/partner/event-inquiries/{inquiry_id}/cancellation-requests/decide",
+        json={"decision": "approve", "reason": "Tu phe duyet."},
+        headers=partner_1,
+    )
+    assert self_decide.status_code == 403
+    assert self_decide.json()["detail"]["code"] == "SELF_APPROVAL_FORBIDDEN"
+
+    with SessionLocal() as db:
+        inq_row = db.get(EventInquiryModel, inquiry_id)
+        assert inq_row is not None
+        assert inq_row.status == "Event confirmed"
+        assert inq_row.cancellation_requested_at is not None
+        allocs = (
+            db.query(EventAllocationModel)
+            .filter(EventAllocationModel.inquiry_id == inquiry_id)
+            .all()
+        )
+        assert len(allocs) == 2
+        assert all(a.status == "Active" for a in allocs)
+
+    # Administrator approves the partner-initiated cancellation -> Cancelled and allocations released
+    admin_decide = client.post(
+        f"/api/admin/event-inquiries/{inquiry_id}/cancellation-requests/decide",
+        json={"decision": "approve", "reason": "Quan tri vien phe duyet huy tiec."},
+        headers=admin,
+    )
+    assert admin_decide.status_code == 200
+    assert admin_decide.json()["status"] == "Cancelled"
+    assert all(a["status"] == "Released" for a in admin_decide.json()["allocations"])
+
+    with SessionLocal() as db:
+        inq_row = db.get(EventInquiryModel, inquiry_id)
+        assert inq_row is not None
+        assert inq_row.status == "Cancelled"
+        allocs = (
+            db.query(EventAllocationModel)
+            .filter(EventAllocationModel.inquiry_id == inquiry_id)
+            .all()
+        )
+        assert len(allocs) == 2
+        assert all(a.status == "Released" for a in allocs)
+
+
+def test_partner_can_still_decide_customer_initiated_cancellation() -> None:
+    client, cust_a, _cust_b, partner_1, _partner_2 = _setup_client()
+    confirmed = _confirm_event_inquiry(client, cust_a, partner_1, days_ahead=29)
+    inquiry_id = confirmed["id"]
+
+    cust_req = client.post(
+        f"/api/event-inquiries/{inquiry_id}/cancellation-requests",
+        json={"reason": "Khach hang doi lich su kien."},
+        headers=cust_a,
+    )
+    assert cust_req.status_code == 200
+    assert cust_req.json()["cancellation_pending"] is True
+
+    partner_decide = client.post(
+        f"/api/partner/event-inquiries/{inquiry_id}/cancellation-requests/decide",
+        json={"decision": "approve", "reason": "Nha hang dong y huy theo yeu cau khach."},
+        headers=partner_1,
+    )
+    assert partner_decide.status_code == 200
+    assert partner_decide.json()["status"] == "Cancelled"
+    assert all(a["status"] == "Released" for a in partner_decide.json()["allocations"])
