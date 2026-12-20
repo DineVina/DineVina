@@ -27,8 +27,6 @@ export function SiteHeader({
   userName?: string
   unreadCount?: number
 }) {
-  const partnerPortal = getPortalUrl('partner')
-
   return (
     <>
       <header className="site-header">
@@ -38,7 +36,6 @@ export function SiteHeader({
           <a href="/#deals">Ưu đãi</a>
           <a href="/#events">Đặt tiệc</a>
           <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-          <a href={partnerPortal}>Dành cho nhà hàng</a>
         </nav>
         <div className="header-actions">
           {!isAbout && (
@@ -75,7 +72,6 @@ export function SiteHeader({
         <a href="/#deals">Ưu đãi</a>
         <a href="/#events">Đặt tiệc</a>
         <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-        <a href={partnerPortal}>Dành cho nhà hàng</a>
       </nav>
     </>
   )
@@ -104,9 +100,11 @@ export function PortalHeader({
         <a className={portal === 'partner' ? 'active' : ''} href={getPortalUrl('partner')}>
           Cổng đối tác
         </a>
-        <a className={portal === 'admin' ? 'active' : ''} href={getPortalUrl('admin')}>
-          Cổng quản trị
-        </a>
+        {portal === 'admin' && (
+          <a className="active" href={getPortalUrl('admin')}>
+            Cổng quản trị
+          </a>
+        )}
       </nav>
       <div className="header-actions">
         {userLabel && <span className="portal-user-chip">{userLabel}</span>}
