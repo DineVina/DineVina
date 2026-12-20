@@ -1,0 +1,17 @@
+# ADR 0007: Canonical bilingual discovery filter options
+
+## Context
+
+Discovery and recommendation filters must treat equivalent Vietnamese and English district, cuisine, and amenity labels consistently without merging unrelated values. Existing clients use string arrays and raw filter values.
+
+## Decision
+
+Use a shared backend taxonomy with explicit aliases and exact matching for supported terms. Return structured `district_options`, `cuisine_options`, and `amenity_options` containing stable values, Vietnamese and English labels, and aliases alongside the existing string arrays. Keep unknown values selectable. Apply discovery filters before pagination. The customer-language interface from PR #132 requires separate integration with the current F1 and F6 flows and is not part of this backend change.
+
+## Alternatives and consequences
+
+Substring matching is simpler but conflates values such as District 1 and District 10. Rewriting persisted venue data would require migration and could change partner-authored content. An explicit taxonomy preserves stored data and legacy response fields but requires maintenance when aliases are added. Discovery applies taxonomy matching to database candidates in memory, so large datasets may require a later database-backed implementation.
+
+## Verification
+
+Run `PYTHONPATH=backend .venv/bin/pytest backend/tests/test_f3_bilingual_filters.py backend/tests/test_f3_discovery.py backend/tests/test_f9_recommendations.py -q` with a disposable database. Compare `/api/venues/filters` and recommendation options in both languages and check that equivalent raw query values return equivalent approved venues.
