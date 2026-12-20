@@ -151,8 +151,9 @@ function RegisteredCard({ contactName, onSignIn }: { contactName: string; onSign
   return (
     <section className="auth-card auth-success" aria-labelledby="partner-ready">
       <span className="auth-success-icon" aria-hidden="true"><img src={authIcons.checkSuccess} alt="" width={32} height={32} /></span>
-      <h2 id="partner-ready">Tài khoản đối tác đã sẵn sàng</h2>
-      <p className="auth-muted">Tài khoản partner_staff của {contactName} đã được tạo. Đăng nhập để gửi hồ sơ nhà hàng cho DineVina duyệt (UC-P02).</p>
+      <h2 id="partner-ready">Kiểm tra email của bạn</h2>
+      <p className="auth-muted">{contactName}, hãy mở liên kết xác minh trong email trước khi đăng nhập và gửi hồ sơ nhà hàng.</p>
+      <a href={`${getPortalUrl('web')}/xac-minh-email`}>Gửi lại liên kết xác minh</a>
       <ol className="auth-steps">
         <li><span>1. Tạo tài khoản</span><span className="step-badge is-done">Hoàn tất</span></li>
         <li><span>2. Gửi hồ sơ nhà hàng</span><span className="step-badge is-next">Tiếp theo</span></li>
