@@ -1,0 +1,47 @@
+# Hướng dẫn F6 — Đặt tiệc, báo giá đa phiên bản và giữ chỗ đa khung
+
+Tài liệu tóm tắt API, vòng đời trạng thái và cách kiểm thử cho nhóm chức năng **F6** (issue #106, đặc tả `src/specs/009-f6-event-inquiries/spec.md`, kiến trúc [ADR 0006](adr/0006-f6-event-inquiries-and-slot-allocations.md)).
+
+## Vòng đời trạng thái
+
+- `Submitted` (tương thích dữ liệu seed F7 `New`) → `Under review` (`In discussion`)
+- `Submitted` / `Under review` / `Revision requested` → `Clarification requested` → (khách phản hồi) → `Under review`
+- `Submitted` / `Under review` / `Clarification requested` / `Revision requested` → (đối tác đóng kèm lý do) → `Closed`
+- `Submitted` / `Under review` / `Revision requested` (hoặc `Proposal sent` **khi báo giá hiện tại đã hết hạn**) → `Proposal sent`
+- `Proposal sent` → khách **xin chỉnh sửa** → `Revision requested`
+- `Proposal sent` → khách **từ chối** → `Closed`
+- `Proposal sent` → khách **chấp nhận** (bản mới nhất còn hiệu lực, chưa giữ chỗ) → `Proposal accepted`
+- `Proposal accepted` → đối tác **xác nhận** (kiểm tra & giữ chỗ nguyên tử trên `event_allocations`) → `Event confirmed`
+- `Event confirmed` → yêu cầu hủy (khách hoặc đối tác) → đối tác hoặc admin duyệt → `Cancelled` (nhả toàn bộ slot) hoặc từ chối → giữ nguyên `Event confirmed`
+
+## API chính
+
+- **Khách (`customer`):**
+  - `POST /api/event-inquiries` (hỗ trợ `idempotency_key` hoặc header `Idempotency-Key`)
+  - `GET /api/event-inquiries`, `GET /api/event-inquiries/{inquiry_id}`
+  - `POST /api/event-inquiries/{inquiry_id}/{reply|revise|decline|accept|cancellation-requests}`
+- **Đối tác (`partner_staff`, chỉ nhà hàng thuộc membership DB):**
+  - `GET /api/partner/event-inquiries` (`venue_id`, `status`, `q`), `GET /api/partner/event-inquiries/{inquiry_id}`
+  - `POST /api/partner/event-inquiries/{inquiry_id}/{review|clarify|close|proposals|confirm|cancellation-requests|cancellation-requests/decide}`
+- **Quản trị (`administrator`):**
+  - `GET /api/admin/event-inquiries` (`venue_id`, `status`, `q`), `GET /api/admin/event-inquiries/{inquiry_id}`
+  - `POST /api/admin/event-inquiries/{inquiry_id}/cancellation-requests/decide`
+
+Mã lỗi xung đột chính (HTTP `409`): `INVALID_TRANSITION`, `STALE_VERSION`, `PROPOSAL_EXPIRED`, `CAPACITY_CONFLICT`, `CANCELLATION_PENDING`, `NO_CANCELLATION_REQUEST`.
+
+## Thay đổi ở giao diện
+
+- **Customer Web (`apps/web`):** `EventBookingModal.tsx` gửi API thật kèm `idempotency_key` và hiện mã `EV-...`; tab **Lịch của tôi → Sự kiện** (`CustomerEvents.tsx`) hiển thị báo giá, cảnh báo khi `seats_to_reserve !== party_size`, nút phản hồi/chấp nhận/xin chỉnh sửa/từ chối/yêu cầu hủy và lịch sử.
+- **Partner Portal (`apps/partner`):** tab **Yêu cầu tiệc** (`PartnerEvents.tsx`, `PartnerEventDetail.tsx`) xử lý hàng đợi thật, soạn báo giá `start–end` 30 phút và `seats_to_reserve`, xác nhận giữ chỗ F7, yêu cầu/duyệt hủy. Dashboard F7 hiển thị nhãn trạng thái tiếng Việt và cộng thêm ghế tiệc hôm nay.
+- **Admin Portal (`apps/admin`):** tab **Yêu cầu tiệc** (`AdminEvents.tsx`) tra cứu kiểm toán toàn nền tảng và duyệt/từ chối yêu cầu hủy.
+
+## Lệnh kiểm tra
+
+```bash
+PYTHONPATH=backend .venv/bin/ruff check backend/app backend/tests
+PYTHONPATH=backend .venv/bin/pytest backend/tests/test_f6_event_inquiries.py -q
+bun run typecheck
+bun run build
+./scripts/frontend.sh check:files
+bun run test:e2e
+```
