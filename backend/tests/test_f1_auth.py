@@ -493,14 +493,14 @@ def test_password_reset_queries_apply_for_update_in_canonical_order_on_postgresq
         _is_postgresql,
         reset_password_with_token,
     )
-    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.dialects import postgresql, sqlite
 
     monkeypatch.setattr("app.auth_service._send_password_reset_email", lambda *_a: None)
     pg_dialect = postgresql.dialect()
+    sqlite_dialect = sqlite.dialect()
 
-    # Real SQLite session does not report PostgreSQL dialect
-    with SessionLocal() as sqlite_db:
-        assert _is_postgresql(sqlite_db) is False
+    assert _is_postgresql(SimpleNamespace(bind=SimpleNamespace(dialect=sqlite_dialect))) is False
+    assert _is_postgresql(SimpleNamespace(bind=SimpleNamespace(dialect=pg_dialect))) is True
 
     # 1) Verify request_password_reset locks users -> password_reset_tokens
     now = datetime.now(UTC)
