@@ -1,20 +1,21 @@
 import { authIcons } from '@dinevina/shared'
 import type { AuthPerk } from '@dinevina/shared'
-
-const PERKS: AuthPerk[] = [
-  { icon: authIcons.sparkles, text: 'AI gợi ý nhà hàng theo gu & ngân sách' },
-  { icon: authIcons.calendarClock, text: 'Đặt bàn, nhận xác nhận trong vài phút' },
-  { icon: authIcons.partyPopper, text: 'Gửi yêu cầu tiệc, nhận đề xuất từ nhà hàng' },
-]
+import { translate } from '../i18n'
+import type { Locale } from '@dinevina/shared'
 
 /** Brand panel shared by the customer full-page auth screens (Figma C-login, C-reset). */
-export function customerBrand(path: string) {
+export function customerBrand(path: string, locale: Locale = 'vi') {
+  const perks: AuthPerk[] = [
+    { icon: authIcons.sparkles, text: translate(locale, 'auth.perk1') },
+    { icon: authIcons.calendarClock, text: translate(locale, 'auth.perk2') },
+    { icon: authIcons.partyPopper, text: translate(locale, 'auth.perk3') },
+  ]
   return {
     overline: 'Dine local. Feel Vietnam.',
-    title: 'Một chỗ ngồi đẹp.',
-    emphasis: 'Một bữa ăn đáng nhớ.',
-    description: 'Đăng nhập để đặt bàn, theo dõi trạng thái xác nhận và gửi yêu cầu tiệc. Bạn vẫn có thể khám phá nhà hàng mà không cần tài khoản.',
-    perks: PERKS,
+    title: translate(locale, 'auth.brandTitle'),
+    emphasis: translate(locale, 'auth.brandEmphasis'),
+    description: translate(locale, 'auth.brandDesc'),
+    perks,
     footer: { kind: 'url' as const, text: `dinevina.vn${path}` },
   }
 }

@@ -595,3 +595,16 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .recommender-card { grid-template-columns: 1fr; }
   .recommender-card-media { height: 160px; }
 }
+.lang-switcher { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: #fff; padding: 2px; gap: 2px; flex-shrink: 0; }
+.lang-switcher button { border: 0; border-radius: 999px; padding: 6px 10px; font-size: .72rem; font-weight: 800; letter-spacing: .04em; background: transparent; color: var(--muted); transition: .15s ease; }
+.lang-switcher button:hover { color: var(--ink); background: var(--cream); }
+.lang-switcher button.active { background: var(--ink); color: #fff; }
+.lang-switcher.is-compact { background: rgba(255,255,255,.94); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+.lang-switcher.is-compact button { padding: 4px 8px; font-size: .68rem; }
+.modal-top-controls { position: absolute; top: 14px; right: 14px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; }
+.modal-top-controls .modal-close { position: static; }
+.auth-lang-slot { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+@media (max-width: 520px) {
+  .header-actions { gap: 6px; }
+  .lang-switcher button { padding: 5px 8px; font-size: .68rem; }
+}

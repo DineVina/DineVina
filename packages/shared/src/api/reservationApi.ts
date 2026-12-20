@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/types'
 import { buildBearerHeader } from './authApi'
 import { apiFetch } from './client'
 
@@ -146,7 +147,10 @@ export function reservationKey() {
 
 const timeZone = 'Asia/Ho_Chi_Minh'
 const dateInputFormat = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' })
-const deadlineFormat = new Intl.DateTimeFormat('vi-VN', { timeZone, dateStyle: 'short', timeStyle: 'short' })
+const deadlineFormats: Record<Locale, Intl.DateTimeFormat> = {
+  vi: new Intl.DateTimeFormat('vi-VN', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+  en: new Intl.DateTimeFormat('en-GB', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
+}
 
 export function todayInVietnam() {
   return dateInputFormat.format(new Date())
@@ -156,11 +160,11 @@ export function bookingDateLabel(date: string) {
   return date.split('-').reverse().join('/')
 }
 
-export function deadlineLabel(timestamp: string) {
-  return deadlineFormat.format(new Date(timestamp))
+export function deadlineLabel(timestamp: string, locale: Locale = 'vi') {
+  return deadlineFormats[locale].format(new Date(timestamp))
 }
 
-const statusLabels: Record<string, string> = {
+const statusLabelsVi: Record<string, string> = {
   'Pending confirmation': 'Chờ xác nhận',
   Confirmed: 'Đã xác nhận',
   Declined: 'Đã từ chối',
@@ -171,40 +175,55 @@ const statusLabels: Record<string, string> = {
   'No-show': 'Khách không đến',
 }
 
-export function statusLabel(status: string) {
-  return statusLabels[status] ?? status
+const statusLabelsEn: Record<string, string> = {
+  'Pending confirmation': 'Pending confirmation',
+  Confirmed: 'Confirmed',
+  Declined: 'Declined',
+  Expired: 'Expired',
+  'Cancelled by customer': 'Cancelled by customer',
+  'Cancelled by restaurant': 'Cancelled by restaurant',
+  Completed: 'Completed',
+  'No-show': 'No-show',
 }
 
-export function reservationError(error: unknown, fallback: string) {
+export function statusLabel(status: string, locale: Locale = 'vi') {
+  const map = locale === 'en' ? statusLabelsEn : statusLabelsVi
+  return map[status] ?? statusLabelsVi[status] ?? status
+}
+
+export function reservationError(error: unknown, fallback: string, locale: Locale = 'vi') {
   if (!(error instanceof ReservationApiError)) return fallback
-  if (error.status === 401) return 'Phiên thực khách không hợp lệ. Hãy đăng nhập lại.'
-  if (error.status === 403 || error.detail.code === 'RESERVATION_NOT_FOUND') return 'Bạn không thể mở yêu cầu đặt bàn này.'
-  if (error.detail.code === 'VENUE_NOT_FOUND') return 'Nhà hàng hiện không nhận yêu cầu qua DineVina.'
-  if (error.status === 404) return 'Dịch vụ đặt bàn chưa khả dụng.'
+  const en = locale === 'en'
+  if (error.status === 401) return en ? 'Customer session is invalid. Please sign in again.' : 'Phiên thực khách không hợp lệ. Hãy đăng nhập lại.'
+  if (error.status === 403 || error.detail.code === 'RESERVATION_NOT_FOUND') return en ? 'You cannot open this reservation request.' : 'Bạn không thể mở yêu cầu đặt bàn này.'
+  if (error.detail.code === 'VENUE_NOT_FOUND') return en ? 'This restaurant is not currently accepting bookings on DineVina.' : 'Nhà hàng hiện không nhận yêu cầu qua DineVina.'
+  if (error.status === 404) return en ? 'Reservation service is currently unavailable.' : 'Dịch vụ đặt bàn chưa khả dụng.'
   switch (error.detail.code) {
     case 'PARTY_SIZE_OUT_OF_RANGE':
     case 'PARTY_SIZE_EXCEEDS_CAPACITY':
-      return 'Số khách vượt quá giới hạn cho phép của nhà hàng.'
+      return en ? 'Party size exceeds this restaurant’s allowed limit.' : 'Số khách vượt quá giới hạn cho phép của nhà hàng.'
     case 'PAST_DATE':
     case 'PAST_DATETIME':
-      return 'Vui lòng chọn ngày và giờ chưa qua.'
+      return en ? 'Please choose a date and time in the future.' : 'Vui lòng chọn ngày và giờ chưa qua.'
     case 'INVALID_DATE':
     case 'INVALID_DATETIME':
     case 'INVALID_SLOT':
-      return 'Khung giờ không còn hợp lệ. Hãy kiểm tra lại các giờ còn chỗ.'
+      return en ? 'This time slot is no longer valid. Please check available slots.' : 'Khung giờ không còn hợp lệ. Hãy kiểm tra lại các giờ còn chỗ.'
     case 'SLOT_FULL':
-      return 'Khung giờ vừa chọn đã hết chỗ cho nhóm của bạn.'
+      return en ? 'The selected time slot is full for your party.' : 'Khung giờ vừa chọn đã hết chỗ cho nhóm của bạn.'
     case 'SLOT_BLOCKED':
-      return 'Khung giờ vừa chọn đang tạm khóa nhận bàn. Hãy chọn khung giờ khác.'
+      return en ? 'The selected time slot is temporarily blocked. Please choose another time.' : 'Khung giờ vừa chọn đang tạm khóa nhận bàn. Hãy chọn khung giờ khác.'
     case 'VENUE_CLOSED':
-      return 'Nhà hàng đóng cửa vào ngày bạn đã chọn.'
+      return en ? 'The restaurant is closed on the selected date.' : 'Nhà hàng đóng cửa vào ngày bạn đã chọn.'
     case 'INSUFFICIENT_CAPACITY':
-      return 'Sức chứa khung giờ không đủ cho yêu cầu này.'
+      return en ? 'This slot does not have enough capacity for your request.' : 'Sức chứa khung giờ không đủ cho yêu cầu này.'
     case 'CANCELLATION_CUTOFF_PASSED':
-      return 'Đã qua hạn hủy trực tuyến. Bạn có thể liên hệ trực tiếp với nhà hàng.'
+      return en ? 'The online cancellation deadline has passed. You can contact the restaurant directly.' : 'Đã qua hạn hủy trực tuyến. Bạn có thể liên hệ trực tiếp với nhà hàng.'
     case 'INVALID_STATE_TRANSITION':
-      return 'Trạng thái đã thay đổi. Yêu cầu hủy không được áp dụng.'
+      return en ? 'The reservation status has changed. Cancellation cannot be applied.' : 'Trạng thái đã thay đổi. Yêu cầu hủy không được áp dụng.'
     default:
-      return error.status === 422 ? 'Vui lòng kiểm tra lại các thông tin đã nhập.' : fallback
+      return error.status === 422
+        ? (en ? 'Please check the information you entered.' : 'Vui lòng kiểm tra lại các thông tin đã nhập.')
+        : fallback
   }
 }

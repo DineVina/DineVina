@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ReservationApiError, ReservationDialog, bookingDateLabel, deadlineLabel, loadAvailability,
-  reservationError, reservationKey, statusLabel, submitReservation, todayInVietnam,
+  localizeAddress, localizeDistrict, reservationError, reservationKey, statusLabel, submitReservation, todayInVietnam,
 } from '@dinevina/shared'
 import type { AvailabilitySlot, BookingLocation, Reservation, ReservationRequest } from '@dinevina/shared'
 import BookingCriteriaFields from './BookingCriteriaFields'
+import { useT } from './i18n'
 
 export type BookingCriteria = { date: string; partySize: number; preferredTime: string }
 
@@ -14,42 +15,29 @@ type Availability =
   | { status: 'ready'; slots: AvailabilitySlot[] }
   | { status: 'error'; message: string }
 
-const steps = ['Thông tin buổi ăn', 'Chọn khung giờ', 'Thông tin đặt bàn']
-
-function isBookable(slot: AvailabilitySlot) {
-  return slot.status.toLowerCase() === 'available' && !slot.is_blocked
-}
-
-function minutesAt(time: string) {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
+const isBookable = (slot: AvailabilitySlot) => slot.status.toLowerCase() === 'available' && !slot.is_blocked
+const minutesAt = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m }
 
 function BookingSummary({ criteria, time }: { criteria: BookingCriteria; time?: string }) {
+  const { t } = useT()
   return (
     <dl className="booking-summary">
-      <div><dt>Ngày đến</dt><dd>{bookingDateLabel(criteria.date)}</dd></div>
-      <div><dt>Số khách</dt><dd>{criteria.partySize} người</dd></div>
+      <div><dt>{t('booking.dateLabel')}</dt><dd>{bookingDateLabel(criteria.date)}</dd></div>
+      <div><dt>{t('booking.guestsLabel')}</dt><dd>{t('booking.guestsValue', { count: criteria.partySize })}</dd></div>
       {(time || criteria.preferredTime) && (
-        <div><dt>{time ? 'Giờ đến' : 'Giờ mong muốn'}</dt><dd>{time || criteria.preferredTime}</dd></div>
+        <div><dt>{t(time ? 'booking.timeLabel' : 'booking.preferredTimeLabel')}</dt><dd>{time || criteria.preferredTime}</dd></div>
       )}
     </dl>
   )
 }
 
 export default function BookingModal({ venue, initialCriteria, customer, signedIn, visible, onSignIn, onClose, onTrack, onFindOther, onChangeBranch, demoSlots }: {
-  venue: BookingLocation
-  demoSlots?: AvailabilitySlot[]
-  initialCriteria?: BookingCriteria
-  customer: { id: string; name: string } | null
-  signedIn: boolean
-  visible: boolean
-  onSignIn: () => void
-  onClose: () => void
-  onTrack: (id: string) => void
-  onFindOther: (criteria: BookingCriteria) => void
-  onChangeBranch?: (criteria: BookingCriteria) => void
+  venue: BookingLocation; demoSlots?: AvailabilitySlot[]; initialCriteria?: BookingCriteria
+  customer: { id: string; name: string } | null; signedIn: boolean; visible: boolean
+  onSignIn: () => void; onClose: () => void; onTrack: (id: string) => void
+  onFindOther: (criteria: BookingCriteria) => void; onChangeBranch?: (criteria: BookingCriteria) => void
 }) {
+  const { locale, t } = useT()
   const today = todayInVietnam()
   const maximumPartySize = Math.min(venue.maxCapacity ?? 50, 50)
   const [date, setDate] = useState(initialCriteria?.date && initialCriteria.date >= today ? initialCriteria.date : today)
@@ -71,6 +59,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const writing = useRef(false)
   const stepHeading = useRef<HTMLHeadingElement>(null)
 
+  const steps = [t('booking.step1'), t('booking.step2'), t('booking.step3')]
   const isDemo = demoSlots !== undefined
   const step = time && query ? 3 : query ? 2 : 1
   const slots = availability.status === 'ready' ? availability.slots : []
@@ -85,80 +74,43 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
     : slots
   const displayedSlots = orderedSlots.filter((slot) => !suggestions.includes(slot.time))
 
-  useEffect(() => {
-    if (visible && step > 1) stepHeading.current?.focus()
-  }, [step, visible])
+  useEffect(() => { if (visible && step > 1) stepHeading.current?.focus() }, [step, visible])
 
   useEffect(() => {
     if (!query) return
-    if (demoSlots !== undefined) {
-      setAvailability({ status: 'ready', slots: demoSlots })
-      return
-    }
+    if (demoSlots !== undefined) { setAvailability({ status: 'ready', slots: demoSlots }); return }
     const controller = new AbortController()
     loadAvailability(venue.id, query.date, query.partySize, controller.signal)
-      .then((slots) => {
-        if (!controller.signal.aborted) setAvailability({ status: 'ready', slots })
-      })
+      .then((next) => { if (!controller.signal.aborted) setAvailability({ status: 'ready', slots: next }) })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setAvailability({ status: 'error', message: reservationError(error, 'Không tải được khung giờ. Vui lòng thử lại.') })
+          setAvailability({ status: 'error', message: reservationError(error, t('booking.loadSlotsError'), locale) })
         }
       })
     return () => controller.abort()
-  }, [query, venue.id, demoSlots])
+  }, [query, venue.id, demoSlots, locale, t])
 
-  function editCriteria() {
-    setQuery(null)
-    setAvailability({ status: 'idle' })
-    chooseTime('')
-  }
-
-  function search(criteria: BookingCriteria) {
-    setAvailability({ status: 'loading' })
-    chooseTime('')
-    setQuery(criteria)
-  }
+  const chooseTime = (nextTime: string) => { setTime(nextTime); setErrorMessage(''); setSuggestions([]) }
+  const editCriteria = () => { setQuery(null); setAvailability({ status: 'idle' }); chooseTime('') }
+  const search = (criteria: BookingCriteria) => { setAvailability({ status: 'loading' }); chooseTime(''); setQuery(criteria) }
 
   function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (date < todayInVietnam()) {
-      setErrorMessage('Vui lòng chọn ngày chưa qua.')
-      return
-    }
+    if (date < todayInVietnam()) { setErrorMessage(t('booking.pastDateError')); return }
     search({ date, partySize: Number(guests), preferredTime })
-  }
-
-  function chooseTime(nextTime: string) {
-    setTime(nextTime)
-    setErrorMessage('')
-    setSuggestions([])
   }
 
   async function book(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isDemo || !customer || !time || !query || writing.current) return
-
     const name = (contactName ?? customer.name).trim()
     const normalizedPhone = phone.replace(/[\s.()-]/g, '')
-    if (!name) {
-      setErrorMessage('Vui lòng nhập tên người đặt bàn.')
-      return
-    }
-    if (!/^(?:0|\+84)\d{9,10}$/.test(normalizedPhone)) {
-      setPhoneError(true)
-      return
-    }
+    if (!name) { setErrorMessage(t('booking.nameError')); return }
+    if (!/^(?:0|\+84)\d{9,10}$/.test(normalizedPhone)) { setPhoneError(true); return }
 
     const request: ReservationRequest = {
-      venue_id: venue.id,
-      reserved_date: query.date,
-      reserved_time: time,
-      party_size: query.partySize,
-      customer_name: name,
-      customer_phone: normalizedPhone,
-      customer_email: email.trim() || undefined,
-      special_requests: note.trim(),
+      venue_id: venue.id, reserved_date: query.date, reserved_time: time, party_size: query.partySize,
+      customer_name: name, customer_phone: normalizedPhone, customer_email: email.trim() || undefined, special_requests: note.trim(),
     }
     const payload = JSON.stringify(request)
     if (attempt.current?.payload !== payload || attempt.current.customerId !== customer.id) {
@@ -172,28 +124,17 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
       attempt.current = null
     } catch (error) {
       const uncertain = !(error instanceof ReservationApiError) || error.status >= 500
-      setErrorMessage(reservationError(
-        error,
-        uncertain
-          ? 'Chưa xác định được yêu cầu đã được ghi nhận hay chưa. Hãy gửi lại với cùng thông tin hoặc kiểm tra Lịch của tôi.'
-          : 'Không gửi được yêu cầu. Vui lòng kiểm tra lại thông tin.',
-      ))
-      if (
-        error instanceof ReservationApiError &&
-        ['SLOT_FULL', 'SLOT_BLOCKED', 'VENUE_CLOSED', 'INVALID_SLOT', 'PAST_DATETIME', 'VENUE_NOT_FOUND'].includes(
-          error.detail.code ?? '',
-        )
-      ) {
+      setErrorMessage(reservationError(error, uncertain ? t('booking.uncertainError') : t('booking.submitError'), locale))
+      if (error instanceof ReservationApiError && ['SLOT_FULL', 'SLOT_BLOCKED', 'VENUE_CLOSED', 'INVALID_SLOT', 'PAST_DATETIME', 'VENUE_NOT_FOUND'].includes(error.detail.code ?? '')) {
         setTime('')
         setSuggestions(error.detail.suggested_slots ?? [])
         setAvailability({
           status: 'ready',
-          slots:
-            error.detail.code === 'SLOT_FULL'
-              ? slots.map((slot) => (slot.time === time ? { ...slot, status: 'Sold out' } : slot))
-              : error.detail.code === 'SLOT_BLOCKED'
-                ? slots.map((slot) => (slot.time === time ? { ...slot, status: 'Blocked', is_blocked: true } : slot))
-                : [],
+          slots: error.detail.code === 'SLOT_FULL'
+            ? slots.map((s) => (s.time === time ? { ...s, status: 'Sold out' } : s))
+            : error.detail.code === 'SLOT_BLOCKED'
+              ? slots.map((s) => (s.time === time ? { ...s, status: 'Blocked', is_blocked: true } : s))
+              : [],
         })
       }
     } finally {
@@ -203,20 +144,20 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   }
 
   return (
-    <ReservationDialog label="Đặt bàn" className="booking-modal" visible={visible} busy={submitting} onClose={onClose}>
+    <ReservationDialog label={t('booking.dialogLabel')} className="booking-modal" visible={visible} busy={submitting} onClose={onClose}>
       <div className="booking-layout">
-        <aside className="booking-venue-panel" aria-label="Nhà hàng đang chọn">
+        <aside className="booking-venue-panel" aria-label={t('booking.venuePanelLabel')}>
           <div className="booking-venue-photo">
             {venue.image && <img src={venue.image} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}
           </div>
           <div>
-            <p className="eyebrow">{isDemo ? 'Mô phỏng đặt bàn' : 'Đặt bàn'}</p>
+            <p className="eyebrow">{isDemo ? t('booking.demoEyebrow') : t('booking.dialogLabel')}</p>
             <h2>{venue.name}</h2>
-            <p className="booking-venue-address">{venue.address || venue.area}</p>
+            <p className="booking-venue-address">{venue.address ? localizeAddress(venue.address, locale) : localizeDistrict(venue.area, locale)}</p>
             {onChangeBranch && !result && (
               <button type="button" className="outline-button booking-change-location" disabled={submitting}
                 onClick={() => onChangeBranch({ date, partySize: query?.partySize ?? (Number(guests) || 2), preferredTime: time || preferredTime })}>
-                Đổi chi nhánh
+                {t('booking.changeBranch')}
               </button>
             )}
           </div>
@@ -225,17 +166,17 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
         <div className="booking-main">
           {result ? (
             <div className="booking-success" role="status">
-              <span>✓</span>
-              <h3>Yêu cầu {result.reservation_code} đã được ghi nhận</h3>
-              <p><b>{statusLabel(result.status)}</b> · {bookingDateLabel(result.reserved_date)} lúc {result.reserved_time} · {result.party_size} khách</p>
-              {result.status === 'Pending confirmation' && <p>Nhà hàng phản hồi trước {deadlineLabel(result.response_deadline)} (giờ Việt Nam). Bàn được xác nhận khi nhà hàng đồng ý.</p>}
-              <button type="button" className="primary-button" onClick={() => onTrack(result.id)}>Xem yêu cầu trong Lịch của tôi</button>
+              <span aria-hidden="true">✓</span>
+              <h3>{t('booking.successTitle', { code: result.reservation_code })}</h3>
+              <p><b>{statusLabel(result.status, locale)}</b> · {bookingDateLabel(result.reserved_date)} · {result.reserved_time} · {t('booking.guestsShort', { count: result.party_size })}</p>
+              {result.status === 'Pending confirmation' && <p>{t('booking.pendingDeadline', { deadline: deadlineLabel(result.response_deadline, locale) })}</p>}
+              <button type="button" className="primary-button" onClick={() => onTrack(result.id)}>{t('booking.trackButton')}</button>
             </div>
           ) : (
             <>
-              <ol className="booking-steps" aria-label="Tiến trình đặt bàn">
+              <ol className="booking-steps" aria-label={t('booking.stepsLabel')}>
                 {steps.map((label, index) => (
-                  <li key={label} aria-current={step === index + 1 ? 'step' : undefined}>
+                  <li key={index} aria-current={step === index + 1 ? 'step' : undefined}>
                     <span aria-hidden="true">{index + 1}</span>{label}
                   </li>
                 ))}
@@ -244,44 +185,37 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
               {step === 1 && (
                 <form onSubmit={lookup}>
                   <fieldset className="reservation-fields">
-                    <legend>Bạn muốn đến khi nào?</legend>
+                    <legend>{t('booking.whenLegend')}</legend>
                     <BookingCriteriaFields
-                      date={date}
-                      today={today}
-                      openingHours={venue.hours}
-                      preferredTime={preferredTime}
-                      guests={guests}
-                      capacity={maximumPartySize}
-                      onDate={setDate}
-                      onTime={setPreferredTime}
-                      onGuests={setGuests}
+                      date={date} today={today} openingHours={venue.hours} preferredTime={preferredTime}
+                      guests={guests} capacity={maximumPartySize} onDate={setDate} onTime={setPreferredTime} onGuests={setGuests}
                     />
                     {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
-                    <button className="primary-button full" type="submit">Tìm bàn</button>
+                    <button className="primary-button full" type="submit">{t('booking.findTable')}</button>
                   </fieldset>
                 </form>
               )}
 
               {step === 2 && query && (
                 <section className="booking-step-content" aria-busy={availability.status === 'loading'}>
-                  <h3 ref={stepHeading} tabIndex={-1}>Chọn khung giờ</h3>
+                  <h3 ref={stepHeading} tabIndex={-1}>{t('booking.step2')}</h3>
                   <BookingSummary criteria={query} />
-                  {availability.status === 'loading' && <p role="status">Đang kiểm tra chỗ trống…</p>}
+                  {availability.status === 'loading' && <p role="status">{t('booking.checkingSlots')}</p>}
                   {availability.status === 'error' && <p className="reservation-error" role="alert">{availability.message}</p>}
                   {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
                   {availability.status === 'ready' && (
                     <>
                       {suggestions.length > 0 && (
-                        <div className="reservation-options" role="group" aria-label="Giờ thay thế">
-                          <span>Khung giờ gần nhất còn chỗ:</span>
+                        <div className="reservation-options" role="group" aria-label={t('booking.altTimesLabel')}>
+                          <span>{t('booking.nearestSlots')}</span>
                           {suggestions.map((slot) => <button type="button" className="outline-button" key={slot} onClick={() => chooseTime(slot)}>{slot}</button>)}
                         </div>
                       )}
                       {unavailablePreference && bookable.length > 0 && (
-                        <p role="status">Khung {query.preferredTime} không khả dụng. Các giờ còn chỗ gần nhất được đưa lên đầu.</p>
+                        <p role="status">{t('booking.prefUnavailable', { time: query.preferredTime })}</p>
                       )}
                       {displayedSlots.length > 0 && (
-                        <div className="reservation-slots" role="group" aria-label="Chọn giờ đến">
+                        <div className="reservation-slots" role="group" aria-label={t('booking.selectTimeGroup')}>
                           {displayedSlots.map((slot) => (
                             <button type="button" key={slot.time} disabled={!isBookable(slot)}
                               data-preferred={slot.time === query.preferredTime && isBookable(slot) ? 'true' : undefined}
@@ -289,28 +223,25 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                               <b>{slot.time}</b>
                               {!isBookable(slot) && (
                                 <span>
-                                  {slot.status === 'Blocked' || slot.is_blocked
-                                    ? 'Không khả dụng · Tạm khóa'
-                                    : slot.status === 'Past'
-                                      ? 'Không khả dụng · Đã qua'
-                                      : slot.status === 'Sold out'
-                                        ? 'Không khả dụng · Hết chỗ'
-                                        : 'Không khả dụng'}
+                                  {slot.status === 'Blocked' || slot.is_blocked ? t('booking.slotBlocked')
+                                    : slot.status === 'Past' ? t('booking.slotPast')
+                                      : slot.status === 'Sold out' ? t('booking.slotSoldOut')
+                                        : t('booking.slotUnavailable')}
                                 </span>
                               )}
                             </button>
                           ))}
                         </div>
                       )}
-                      {bookable.length === 0 && suggestions.length === 0 && <p role="status">Quán chưa có khung giờ phù hợp cho {query.partySize} khách vào ngày này.</p>}
-                      {bookable.length > 0 && <p className="booking-availability-note">{isDemo ? 'Các khung giờ là dữ liệu mô phỏng.' : 'Giờ Việt Nam. Quán sẽ kiểm tra lại chỗ trống khi bạn gửi yêu cầu.'}</p>}
+                      {bookable.length === 0 && suggestions.length === 0 && <p role="status">{t('booking.noSlotsForParty', { count: query.partySize })}</p>}
+                      {bookable.length > 0 && <p className="booking-availability-note">{t(isDemo ? 'booking.demoSlotsNote' : 'booking.vnTimeNote')}</p>}
                     </>
                   )}
                   <div className="reservation-options booking-step-actions">
-                    <button type="button" className="outline-button" onClick={editCriteria}>Đổi ngày, giờ hoặc số khách</button>
-                    {availability.status === 'error' && <button type="button" className="primary-button" onClick={() => search({ ...query })}>Thử lại</button>}
+                    <button type="button" className="outline-button" onClick={editCriteria}>{t('booking.editCriteria')}</button>
+                    {availability.status === 'error' && <button type="button" className="primary-button" onClick={() => search({ ...query })}>{t('results.retry')}</button>}
                     {!isDemo && availability.status === 'ready' && (bookable.length === 0 || unavailablePreference || Boolean(errorMessage)) && (
-                      <button type="button" className="outline-button" onClick={() => onFindOther(query)}>Xem quán khác</button>
+                      <button type="button" className="outline-button" onClick={() => onFindOther(query)}>{t('booking.findOtherVenue')}</button>
                     )}
                   </div>
                 </section>
@@ -319,38 +250,38 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
               {step === 3 && query && (
                 <section className="booking-confirmation">
                   <div className="booking-step-content">
-                    <h3 ref={stepHeading} tabIndex={-1}>Kiểm tra thông tin trước khi gửi</h3>
+                    <h3 ref={stepHeading} tabIndex={-1}>{t('booking.reviewHeading')}</h3>
                     <BookingSummary criteria={query} time={time} />
-                    <button type="button" className="outline-button" disabled={submitting} onClick={() => chooseTime('')}>Chọn khung giờ khác</button>
+                    <button type="button" className="outline-button" disabled={submitting} onClick={() => chooseTime('')}>{t('booking.pickAnotherTime')}</button>
                     {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
                   </div>
                   {isDemo ? (
                     <div className="booking-step-content">
-                      <p role="status">Đây là bản mô phỏng. Thông tin trên chỉ dùng để xem trước.</p>
-                      <button type="button" className="primary-button" onClick={onClose}>Kết thúc mô phỏng</button>
+                      <p role="status">{t('booking.demoPreviewNote')}</p>
+                      <button type="button" className="primary-button" onClick={onClose}>{t('booking.endDemo')}</button>
                     </div>
                   ) : customer ? (
                     <form onSubmit={book}>
                       <fieldset className="reservation-fields" disabled={submitting}>
-                        <legend>Thông tin đặt bàn lúc {time}</legend>
+                        <legend>{t('booking.infoLegend', { time })}</legend>
                         <div className="form-grid">
-                          <label>Họ và tên<input required autoComplete="name" maxLength={120} value={contactName ?? customer.name} onChange={(event) => setContactName(event.target.value)} /></label>
-                          <label>Số điện thoại
+                          <label>{t('booking.fullName')}<input required autoComplete="name" maxLength={120} value={contactName ?? customer.name} onChange={(event) => setContactName(event.target.value)} /></label>
+                          <label>{t('booking.phone')}
                             <input required type="tel" autoComplete="tel" maxLength={32} aria-invalid={phoneError} aria-describedby={phoneError ? 'booking-phone-error' : undefined} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(false) }} />
-                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).</span>}
+                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">{t('booking.phoneError')}</span>}
                           </label>
                         </div>
-                        <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-                        <label>Ghi chú cho quán (không bắt buộc)
-                          <textarea placeholder="Ví dụ: cần ghế trẻ em hoặc muốn ngồi ngoài trời" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
+                        <label>{t('booking.emailOptional')}<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+                        <label>{t('booking.noteOptional')}
+                          <textarea placeholder={t('booking.notePlaceholder')} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
                         </label>
-                        <p className="demo-note">Bạn có thể ghi vị trí ngồi mong muốn để quán xem xét. Nhà hàng có 30 phút để phản hồi yêu cầu đặt bàn.</p>
-                        <button type="submit" className="primary-button full">{submitting ? 'Đang gửi…' : 'Gửi yêu cầu đặt bàn'}</button>
+                        <p className="demo-note">{t('booking.responseNote')}</p>
+                        <button type="submit" className="primary-button full">{submitting ? t('booking.submitting') : t('booking.submit')}</button>
                       </fieldset>
                     </form>
                   ) : (
                     <div className="booking-sign-in">
-                      <button type="button" className="primary-button" onClick={onSignIn}>{signedIn ? 'Đổi sang vai trò thực khách' : 'Đăng nhập để đặt bàn'}</button>
+                      <button type="button" className="primary-button" onClick={onSignIn}>{t(signedIn ? 'booking.switchToCustomer' : 'booking.signInToBook')}</button>
                     </div>
                   )}
                 </section>

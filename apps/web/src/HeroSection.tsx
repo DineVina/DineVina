@@ -1,8 +1,12 @@
 import type { FormEvent } from 'react'
+import { pickOptionLabel } from '@dinevina/shared'
+import type { FilterOptionItem } from '@dinevina/shared'
+import { useT } from './i18n'
 
 export default function HeroSection({
   query,
   area,
+  districtOptions,
   heroTime,
   loadingVenues,
   apiConnected,
@@ -14,6 +18,7 @@ export default function HeroSection({
 }: {
   query: string
   area: string
+  districtOptions: FilterOptionItem[]
   heroTime: string
   loadingVenues: boolean
   apiConnected: boolean
@@ -23,78 +28,77 @@ export default function HeroSection({
   onHeroTimeChange: (value: string) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }) {
+  const { locale, t } = useT()
+
   return (
     <section className="hero">
       <div className="hero-glow" />
       <div className="hero-float hero-float-left">
-        <span>✦</span>
-        <b>AI gợi ý đúng gu</b>
-        <small>Theo dịp & ngân sách</small>
+        <span aria-hidden="true">✦</span>
+        <b>{t('hero.floatLeftTitle')}</b>
+        <small>{t('hero.floatLeftSub')}</small>
       </div>
       <div className="hero-float hero-float-right">
-        <span>✓</span>
-        <b>Đặt bàn 19:00</b>
-        <small>Xác nhận trong vài phút</small>
+        <span aria-hidden="true">✓</span>
+        <b>{t('hero.floatRightTitle')}</b>
+        <small>{t('hero.floatRightSub')}</small>
       </div>
       <div className="hero-copy">
         <span className="hero-label">Dine local. Feel Vietnam.</span>
         <h1>
-          Một chỗ ngồi đẹp.<br />
-          <em>Một bữa ăn đáng nhớ.</em>
+          {t('hero.titleLine1')}<br />
+          <em>{t('hero.titleLine2')}</em>
         </h1>
-        <p>Khám phá nhà hàng đúng gu, chọn không gian phù hợp và đặt bàn trong vài phút.</p>
+        <p>{t('hero.subtitle')}</p>
       </div>
       <form className="search-panel" onSubmit={onSubmit}>
         <label className="search-field wide">
-          <span>⌕</span>
+          <span aria-hidden="true">⌕</span>
           <div>
-            <small>Bạn muốn ăn gì?</small>
+            <small>{t('hero.searchLabel')}</small>
             <input
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Tên nhà hàng, món ăn (VD: Phở bò Wagyu, Dimsum)..."
+              placeholder={t('hero.searchPlaceholder')}
             />
           </div>
         </label>
         <label className="search-field">
-          <span>⌖</span>
+          <span aria-hidden="true">⌖</span>
           <div>
-            <small>Khu vực</small>
-            <select value={area} onChange={(event) => onAreaChange(event.target.value)}>
-              <option>Tất cả khu vực</option>
-              <option>Quận 1</option>
-              <option>Quận 3</option>
-              <option>Quận 7</option>
-              <option>Bình Thạnh</option>
-              <option>Phú Nhuận</option>
-              <option>Thủ Đức</option>
+            <small>{t('hero.areaLabel')}</small>
+            <select aria-label={t('hero.areaLabel')} value={area} onChange={(event) => onAreaChange(event.target.value)}>
+              <option value="">{t('filter.allAreas')}</option>
+              {districtOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>{pickOptionLabel(opt, locale)}</option>
+              ))}
             </select>
           </div>
         </label>
         <label className="search-field">
-          <span>◷</span>
+          <span aria-hidden="true">◷</span>
           <div>
-            <small>Giờ mong muốn</small>
+            <small>{t('hero.timeLabel')}</small>
             <input
               type="time"
-              aria-label="Giờ mong muốn"
+              aria-label={t('hero.timeLabel')}
               value={heroTime}
               onChange={(event) => onHeroTimeChange(event.target.value)}
             />
           </div>
         </label>
         <button className="primary-button search-submit" type="submit">
-          Tìm bàn
+          {t('hero.submit')}
         </button>
       </form>
       <div className="trust-row">
         <span>
           <b>
             {loadingVenues
-              ? 'Đang tải danh sách nhà hàng…'
+              ? t('hero.loading')
               : apiConnected
-                ? `${resultCount} nhà hàng đã duyệt`
-                : 'Chưa kết nối được dữ liệu nhà hàng'}
+                ? t('hero.approvedCount', { count: resultCount })
+                : t('hero.disconnected')}
           </b>
         </span>
       </div>

@@ -5,15 +5,22 @@ import {
   ReservationDialog,
   fetchRecommendationOptions,
   fetchRecommendations,
+  localizeAmenity,
+  localizeCuisine,
+  localizeDistrict,
+  localizeOccasion,
+  pickOptionLabel,
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
+  FilterOptionItem,
   RecommendationF3Fallback,
   RecommendationItem,
   RecommendationOptions,
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
+import { useT } from './i18n'
 import RecommenderResults from './RecommenderResults'
 import {
   BUDGET_PRESETS,
@@ -21,7 +28,7 @@ import {
   DEFAULT_CUISINES,
   DEFAULT_DISTRICTS,
   DEFAULT_OCCASIONS,
-  QUICK_PROMPTS,
+  QUICK_PROMPTS_BY_LOCALE,
 } from './recommenderFallback'
 
 export default function RecommenderModal({
@@ -35,6 +42,7 @@ export default function RecommenderModal({
   onInspectVenue: (venue: Venue) => void
   onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
 }) {
+  const { locale, t } = useT()
   const today = todayInVietnam()
   const [options, setOptions] = useState<RecommendationOptions | null>(null)
   const [naturalQuery, setNaturalQuery] = useState('')
@@ -48,7 +56,6 @@ export default function RecommenderModal({
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([])
   const [amenitiesMandatory, setAmenitiesMandatory] = useState(false)
   const [consentGranted, setConsentGranted] = useState(true)
-
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [response, setResponse] = useState<RecommendationResponse | null>(null)
@@ -56,37 +63,19 @@ export default function RecommenderModal({
   useEffect(() => {
     const controller = new AbortController()
     fetchRecommendationOptions(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setOptions(data)
-      })
-      .catch(() => {
-        // Fallback static defaults already usable in form
-      })
+      .then((data) => { if (!controller.signal.aborted) setOptions(data) })
+      .catch(() => { /* Defaults remain usable if options fail */ })
     return () => controller.abort()
   }, [])
 
-  function toggleAmenity(label: string) {
-    setSelectedAmenities((prev) =>
-      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label],
-    )
-  }
+  const toggleAmenity = (value: string) =>
+    setSelectedAmenities((prev) => prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value])
 
   async function runRecommendation(overrideTime?: string) {
     const parsedParty = Number(partySize)
-    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > 50) {
-      setErrorMessage('Số khách phải nằm trong khoảng từ 1 đến 50 người.')
-      return
-    }
-    if (!reservedDate || reservedDate < today) {
-      setErrorMessage('Vui lòng chọn ngày ở hiện tại hoặc tương lai.')
-      return
-    }
-    if (!consentGranted) {
-      setErrorMessage(
-        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm F3.',
-      )
-      return
-    }
+    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > 50) { setErrorMessage(t('rec.errParty')); return }
+    if (!reservedDate || reservedDate < today) { setErrorMessage(t('rec.errDate')); return }
+    if (!consentGranted) { setErrorMessage(t('rec.errConsent')); return }
 
     const chosenTime = overrideTime ?? reservedTime
     const budget = BUDGET_PRESETS.find((p) => p.id === budgetPreset) ?? BUDGET_PRESETS[0]
@@ -111,187 +100,129 @@ export default function RecommenderModal({
       })
       setResponse(data)
     } catch (error) {
-      if (error instanceof RecommendationApiError) {
-        setErrorMessage(error.message)
-      } else {
-        setErrorMessage(
-          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm F3 bằng bộ lọc thủ công.',
-        )
-      }
+      setErrorMessage(error instanceof RecommendationApiError ? error.message : t('rec.errNetwork'))
     } finally {
       setLoading(false)
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     void runRecommendation()
   }
 
-  const districtOptions = options?.districts ?? DEFAULT_DISTRICTS
-  const cuisineOptions = options?.cuisines ?? DEFAULT_CUISINES
+  const asFacetList = (
+    structured: FilterOptionItem[] | undefined,
+    legacy: string[] | undefined,
+    fallback: string[],
+    localizer: (v: string) => string,
+  ): Array<{ value: string; label: string }> => {
+    if (structured && structured.length > 0) {
+      return structured.map((opt) => ({ value: opt.label_vi, label: pickOptionLabel(opt, locale) }))
+    }
+    const list = legacy && legacy.length > 0 ? legacy : fallback
+    return list.map((item) => ({ value: item, label: localizer(item) }))
+  }
+
+  const districtOptions = asFacetList(options?.district_options, options?.districts, DEFAULT_DISTRICTS, (v) => localizeDistrict(v, locale))
+  const cuisineOptions = asFacetList(options?.cuisine_options, options?.cuisines, DEFAULT_CUISINES, (v) => localizeCuisine(v, locale))
+  const amenityOptions = asFacetList(options?.amenity_options, options?.amenities, DEFAULT_AMENITIES, (v) => localizeAmenity(v, locale)).slice(0, 6)
   const occasionOptions = options?.occasions ?? DEFAULT_OCCASIONS
-  const amenityOptions = options?.amenities.slice(0, 6) ?? DEFAULT_AMENITIES
+  const quickPrompts = QUICK_PROMPTS_BY_LOCALE[locale]
 
   return (
-    <ReservationDialog
-      label="Gợi ý nhà hàng thông minh F9"
-      className="feature-modal recommender-modal"
-      busy={loading}
-      onClose={onClose}
-    >
+    <ReservationDialog label={t('rec.dialogLabel')} className="feature-modal recommender-modal" busy={loading} onClose={onClose}>
       <header className="feature-modal-header">
         <p className="eyebrow">Dine AI · UC-AI01</p>
-        <h2>Gợi ý nhà hàng đúng gu &amp; còn chỗ</h2>
-        <p>
-          Xếp hạng dựa trên dữ liệu nhà hàng đã duyệt, thực đơn F4 và chỗ trống F7 tại thời điểm tra cứu.
-        </p>
+        <h2>{t('rec.title')}</h2>
+        <p>{t('rec.subtitle')}</p>
       </header>
 
       <div className="feature-modal-body recommender-body">
         <form className="recommender-form" onSubmit={handleSubmit}>
-          <div className="recommender-quick-chips" role="group" aria-label="Gợi ý mẫu">
-            {QUICK_PROMPTS.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className="outline-button small"
-                onClick={() => setNaturalQuery(sample)}
-              >
+          <div className="recommender-quick-chips" role="group" aria-label={t('rec.quickChipsLabel')}>
+            {quickPrompts.map((sample) => (
+              <button key={sample} type="button" className="outline-button small" onClick={() => setNaturalQuery(sample)}>
                 ✦ {sample}
               </button>
             ))}
           </div>
 
           <label className="recommender-field-full">
-            <span>Mô tả nhu cầu bằng một câu (tùy chọn)</span>
-            <input
-              type="text"
-              maxLength={400}
-              value={naturalQuery}
-              onChange={(event) => setNaturalQuery(event.target.value)}
-              placeholder="VD: Tối 19:00 đi ăn sinh nhật 8 người ở Quận 1 tầm 300k có phòng riêng"
-            />
+            <span>{t('rec.queryLabel')}</span>
+            <input type="text" maxLength={400} value={naturalQuery} onChange={(event) => setNaturalQuery(event.target.value)} placeholder={t('rec.queryPlaceholder')} />
           </label>
 
           <div className="recommender-grid">
             <label>
-              <span>Ngày dự kiến</span>
-              <input
-                type="date"
-                required
-                min={today}
-                value={reservedDate}
-                onChange={(event) => setReservedDate(event.target.value)}
-              />
+              <span>{t('rec.date')}</span>
+              <input type="date" required min={today} value={reservedDate} onChange={(event) => setReservedDate(event.target.value)} />
             </label>
             <label>
-              <span>Giờ mong muốn</span>
-              <input
-                type="time"
-                value={reservedTime}
-                onChange={(event) => setReservedTime(event.target.value)}
-              />
+              <span>{t('rec.time')}</span>
+              <input type="time" value={reservedTime} onChange={(event) => setReservedTime(event.target.value)} />
             </label>
             <label>
-              <span>Số khách</span>
-              <input
-                type="number"
-                required
-                min={1}
-                max={50}
-                value={partySize}
-                onChange={(event) => setPartySize(event.target.value)}
-              />
+              <span>{t('rec.guests')}</span>
+              <input type="number" required min={1} max={50} value={partySize} onChange={(event) => setPartySize(event.target.value)} />
             </label>
             <label>
-              <span>Khu vực</span>
+              <span>{t('rec.district')}</span>
               <select value={district} onChange={(event) => setDistrict(event.target.value)}>
-                <option value="">Tất cả khu vực</option>
-                {districtOptions.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="">{t('rec.allDistricts')}</option>
+                {districtOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </label>
             <label>
-              <span>Ẩm thực</span>
+              <span>{t('rec.cuisine')}</span>
               <select value={cuisine} onChange={(event) => setCuisine(event.target.value)}>
-                <option value="">Mọi phong cách</option>
-                {cuisineOptions.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="">{t('rec.allCuisines')}</option>
+                {cuisineOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
             </label>
             <label>
-              <span>Ngân sách / khách</span>
+              <span>{t('rec.budget')}</span>
               <select value={budgetPreset} onChange={(event) => setBudgetPreset(event.target.value)}>
-                {BUDGET_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>{preset.label}</option>
-                ))}
+                {BUDGET_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{t(preset.labelKey)}</option>)}
               </select>
             </label>
             <label>
-              <span>Dịp dùng bữa</span>
+              <span>{t('rec.occasion')}</span>
               <select value={occasion} onChange={(event) => setOccasion(event.target.value)}>
-                <option value="">Không giới hạn dịp</option>
-                {occasionOptions.map((item) => (
-                  <option key={item} value={item}>{item}</option>
-                ))}
+                <option value="">{t('rec.allOccasions')}</option>
+                {occasionOptions.map((item) => <option key={item} value={item}>{localizeOccasion(item, locale)}</option>)}
               </select>
             </label>
           </div>
 
           <fieldset className="recommender-amenities">
-            <legend>Tiện ích mong muốn</legend>
+            <legend>{t('rec.amenitiesLegend')}</legend>
             <div className="recommender-amenity-list">
               {amenityOptions.map((item) => {
-                const active = selectedAmenities.includes(item)
+                const active = selectedAmenities.includes(item.value)
                 return (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-pressed={active}
-                    className={`recommender-chip ${active ? 'active' : ''}`}
-                    onClick={() => toggleAmenity(item)}
-                  >
-                    {active ? '✓ ' : ''}{item}
+                  <button key={item.value} type="button" aria-pressed={active} className={`recommender-chip ${active ? 'active' : ''}`} onClick={() => toggleAmenity(item.value)}>
+                    {active ? '✓ ' : ''}{item.label}
                   </button>
                 )
               })}
             </div>
             <label className="recommender-checkbox">
-              <input
-                type="checkbox"
-                checked={amenitiesMandatory}
-                onChange={(event) => setAmenitiesMandatory(event.target.checked)}
-              />
-              <span>Xem các tiện ích đã chọn là điều kiện bắt buộc</span>
+              <input type="checkbox" checked={amenitiesMandatory} onChange={(event) => setAmenitiesMandatory(event.target.checked)} />
+              <span>{t('rec.amenitiesMandatory')}</span>
             </label>
           </fieldset>
 
           <label className="recommender-checkbox recommender-consent">
-            <input
-              type="checkbox"
-              checked={consentGranted}
-              onChange={(event) => {
-                setConsentGranted(event.target.checked)
-                if (event.target.checked) setErrorMessage('')
-              }}
-            />
-            <span>
-              Tôi đồng ý để DineVina xử lý các tiêu chí trên trong phiên hiện tại nhằm xếp hạng gợi ý (không lưu lịch sử định danh).
-            </span>
+            <input type="checkbox" checked={consentGranted} onChange={(event) => { setConsentGranted(event.target.checked); if (event.target.checked) setErrorMessage('') }} />
+            <span>{t('rec.consent')}</span>
           </label>
 
-          {errorMessage && (
-            <p className="reservation-error" role="alert">
-              {errorMessage}
-            </p>
-          )}
+          {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
 
           <div className="recommender-submit-row">
             <button type="submit" className="primary-button" disabled={loading}>
-              {loading ? 'Đang xếp hạng nhà hàng…' : 'Nhận gợi ý ngay'}
+              {loading ? t('rec.submitting') : t('rec.submit')}
             </button>
             <button
               type="button"
@@ -308,7 +239,7 @@ export default function RecommenderModal({
                 })
               }
             >
-              Dùng bộ lọc F3 thông thường
+              {t('rec.useF3')}
             </button>
           </div>
         </form>
@@ -318,10 +249,7 @@ export default function RecommenderModal({
             response={response}
             onBookItem={onBookItem}
             onInspectVenue={onInspectVenue}
-            onSelectSuggestedTime={(slotTime) => {
-              setReservedTime(slotTime)
-              void runRecommendation(slotTime)
-            }}
+            onSelectSuggestedTime={(slotTime) => { setReservedTime(slotTime); void runRecommendation(slotTime) }}
             onApplyF3Fallback={onApplyF3Fallback}
           />
         )}

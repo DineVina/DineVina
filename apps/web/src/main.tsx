@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { I18nProvider } from '@dinevina/shared'
 import '@dinevina/shared/styles/base.css'
 import '@dinevina/shared/styles/reservations.css'
 import '@dinevina/shared/styles/promotions.css'
@@ -18,6 +19,8 @@ function Root() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <I18nProvider>
+      <Root />
+    </I18nProvider>
   </StrictMode>,
 )

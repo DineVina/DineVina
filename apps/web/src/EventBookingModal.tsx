@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ReservationDialog } from '@dinevina/shared'
+import { ReservationDialog, localizeOccasion } from '@dinevina/shared'
 import type { EventRequest, Venue } from '@dinevina/shared'
+import { useT } from './i18n'
+
+const EVENT_OCCASIONS = ['Sinh nhật', 'Tiệc gia đình', 'Tiếp khách', 'Họp mặt công ty']
+const EVENT_BUDGETS = [
+  { value: '5–10 triệu', en: '5–10M VND' },
+  { value: '10–20 triệu', en: '10–20M VND' },
+  { value: '20–40 triệu', en: '20–40M VND' },
+  { value: 'Trên 40 triệu', en: 'Over 40M VND' },
+]
 
 export default function EventBookingModal({
   venuesList,
@@ -12,9 +21,13 @@ export default function EventBookingModal({
   onClose: () => void
   onSubmit: (event: Omit<EventRequest, 'id' | 'status' | 'messages'>) => void
 }) {
+  const { locale, t } = useT()
   const [submitted, setSubmitted] = useState(false)
   const eventVenues = venuesList.filter(
-    (v) => v.amenities.some((a) => a.includes('Phòng riêng') || a.includes('máy chiếu')) || (v.maxCapacity || 0) >= 80,
+    (v) => v.amenities.some((a) => {
+      const low = a.toLocaleLowerCase('vi-VN')
+      return low.includes('phòng riêng') || low.includes('private room') || low.includes('máy chiếu') || low.includes('projector')
+    }) || (v.maxCapacity || 0) >= 80,
   )
   const options = eventVenues.length > 0 ? eventVenues : venuesList
 
@@ -33,69 +46,67 @@ export default function EventBookingModal({
   }
 
   return (
-    <ReservationDialog label="Gửi yêu cầu đặt tiệc" className="feature-modal compact-modal" onClose={onClose}>
+    <ReservationDialog label={t('event.dialogLabel')} className="feature-modal compact-modal" onClose={onClose}>
       {submitted ? (
         <div className="booking-success" role="status">
-          <span>✓</span>
-          <p className="eyebrow">Yêu cầu tiệc đã được gửi</p>
-          <h2>Đối tác sẽ phản hồi bằng đề xuất</h2>
-          <p>Bạn có thể theo dõi trao đổi và chấp nhận đề xuất trong mục <b>Lịch của tôi</b>.</p>
-          <button type="button" className="primary-button" onClick={onClose}>Hoàn tất</button>
+          <span aria-hidden="true">✓</span>
+          <p className="eyebrow">{t('event.sentEyebrow')}</p>
+          <h2>{t('event.sentTitle')}</h2>
+          <p>{t('event.sentBody')} <b>{locale === 'en' ? 'My Schedule' : 'Lịch của tôi'}</b>.</p>
+          <button type="button" className="primary-button" onClick={onClose}>{t('event.done')}</button>
         </div>
       ) : (
         <>
           <div className="feature-modal-header">
-            <p className="eyebrow">Đặt tiệc & sự kiện</p>
-            <h2>Cho chúng mình biết nhu cầu của bạn.</h2>
-            <p>Nhà hàng sẽ gửi gói thực đơn, mức giá và điều kiện để bạn duyệt.</p>
+            <p className="eyebrow">{t('event.eyebrow')}</p>
+            <h2>{t('event.title')}</h2>
+            <p>{t('event.subtitle')}</p>
           </div>
           <form className="feature-form" onSubmit={submit}>
             <div className="form-grid">
               <label>
-                Nhà hàng
+                {t('event.venue')}
                 <select name="venueName">
                   {options.map((venue) => <option key={venue.id}>{venue.name}</option>)}
                 </select>
               </label>
               <label>
-                Dịp tổ chức
+                {t('event.occasion')}
                 <select name="occasion">
-                  <option>Sinh nhật</option>
-                  <option>Tiệc gia đình</option>
-                  <option>Tiếp khách</option>
-                  <option>Họp mặt công ty</option>
+                  {EVENT_OCCASIONS.map((item) => (
+                    <option key={item} value={item}>{localizeOccasion(item, locale)}</option>
+                  ))}
                 </select>
               </label>
               <label>
-                Ngày tổ chức
+                {t('event.date')}
                 <input name="date" type="date" required defaultValue="2026-11-24" />
               </label>
               <label>
-                Số khách
+                {t('event.guests')}
                 <input name="guests" type="number" min="6" defaultValue="20" required />
               </label>
               <label>
-                Ngân sách
+                {t('event.budget')}
                 <select name="budget">
-                  <option>5–10 triệu</option>
-                  <option>10–20 triệu</option>
-                  <option>20–40 triệu</option>
-                  <option>Trên 40 triệu</option>
+                  {EVENT_BUDGETS.map((item) => (
+                    <option key={item.value} value={item.value}>{locale === 'en' ? item.en : item.value}</option>
+                  ))}
                 </select>
               </label>
               <label>
-                Liên hệ ưu tiên
+                {t('event.contact')}
                 <select>
-                  <option>Email</option>
-                  <option>Điện thoại</option>
+                  <option value="email">Email</option>
+                  <option value="phone">{locale === 'en' ? 'Phone' : 'Điện thoại'}</option>
                 </select>
               </label>
             </div>
             <label>
-              Yêu cầu đặc biệt
-              <textarea name="needs" placeholder="Không gian riêng, trang trí, máy chiếu, thực đơn chay..." />
+              {t('event.needs')}
+              <textarea name="needs" placeholder={t('event.needsPlaceholder')} />
             </label>
-            <button className="primary-button full" type="submit">Gửi yêu cầu đặt tiệc</button>
+            <button className="primary-button full" type="submit">{t('event.submit')}</button>
           </form>
         </>
       )}

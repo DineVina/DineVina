@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react'
-import { ReservationDialog, apiFetch, groupDishesByCategory, mapSummaryToVenue } from '@dinevina/shared'
+import {
+  ReservationDialog,
+  apiFetch,
+  formatCurrencyVnd,
+  groupDishesByCategory,
+  localizeAddress,
+  localizeAmenity,
+  localizeCuisine,
+  localizeDistrict,
+  localizePriceRange,
+  mapSummaryToVenue,
+} from '@dinevina/shared'
 import type { ApiVenueDetail, DishItem, MenuCategory, Venue } from '@dinevina/shared'
+import { useT } from './i18n'
 
 export default function VenueDetailModal({
   venue,
@@ -11,12 +23,15 @@ export default function VenueDetailModal({
   onClose: () => void
   onBook: (venue: Venue) => void
 }) {
+  const { locale, t } = useT()
   const [tab, setTab] = useState<'info' | 'menu' | 'offers' | 'reviews'>('info')
   const [detail, setDetail] = useState<Venue>(venue)
   const [loadingDetail, setLoadingDetail] = useState(typeof venue.id === 'string')
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
     setDetail(venue)
+    setLoadError(false)
     if (typeof venue.id !== 'string') {
       setLoadingDetail(false)
       return
@@ -25,9 +40,12 @@ export default function VenueDetailModal({
     const controller = new AbortController()
     setLoadingDetail(true)
     apiFetch(`/api/venues/${encodeURIComponent(venue.id)}`, { signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<ApiVenueDetail>) : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<ApiVenueDetail>
+      })
       .then((data) => {
-        if (controller.signal.aborted || !data) return
+        if (controller.signal.aborted) return
         setDetail({
           ...mapSummaryToVenue(data),
           address: `${data.address}, ${data.district}, ${data.city}`,
@@ -39,7 +57,7 @@ export default function VenueDetailModal({
         })
       })
       .catch(() => {
-        // Keep summary fields if detail lookup fails
+        if (!controller.signal.aborted) setLoadError(true)
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingDetail(false)
@@ -53,58 +71,58 @@ export default function VenueDetailModal({
     detail.menuCategories && detail.menuCategories.length > 0
       ? detail.menuCategories
       : groupDishesByCategory(dishes)
-
   const activePromotions = detail.activePromotions ?? []
 
   return (
-    <ReservationDialog label={`Chi tiết ${detail.name}`} className="feature-modal venue-detail-modal" onClose={onClose}>
+    <ReservationDialog label={t('detail.dialogLabel', { name: detail.name })} className="feature-modal venue-detail-modal" onClose={onClose}>
       <div className="detail-cover">
-        <img src={detail.image} alt={`Không gian ${detail.name}`} />
+        <img src={detail.image} alt={t('card.imgAlt', { name: detail.name })} />
         <div>
-          <p className="eyebrow">{detail.cuisine} · {detail.area}</p>
+          <p className="eyebrow">{localizeCuisine(detail.cuisine, locale)} · {localizeDistrict(detail.area, locale)}</p>
           <h2>{detail.name}</h2>
-          <p>★ {detail.rating} · {detail.reviews} đánh giá · {detail.price}</p>
+          <p>{t('detail.reviewsMeta', { rating: detail.rating, count: detail.reviews, price: localizePriceRange(detail.price, locale) })}</p>
         </div>
       </div>
-      <div className="modal-tabs" role="tablist" aria-label="Thông tin nhà hàng">
+      <div className="modal-tabs" role="tablist" aria-label={t('detail.tabsLabel')}>
         <button type="button" role="tab" aria-selected={tab === 'info'} className={tab === 'info' ? 'active' : ''} onClick={() => setTab('info')}>
-          Tổng quan
+          {t('detail.tabInfo')}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'offers'} className={tab === 'offers' ? 'active' : ''} onClick={() => setTab('offers')}>
-          Ưu đãi ({activePromotions.length})
+          {t('detail.tabOffers', { count: activePromotions.length })}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'menu'} className={tab === 'menu' ? 'active' : ''} onClick={() => setTab('menu')}>
-          Thực đơn ({dishes.length})
+          {t('detail.tabMenu', { count: dishes.length })}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'reviews'} className={tab === 'reviews' ? 'active' : ''} onClick={() => setTab('reviews')}>
-          Đánh giá
+          {t('detail.tabReviews')}
         </button>
       </div>
       <div className="feature-modal-body">
+        {loadError && <p className="reservation-error" role="alert">{t('detail.menuLoadError')}</p>}
         {tab === 'info' && (
           <div className="detail-info">
             <p>{detail.description}</p>
             {activePromotions.length > 0 && (
               <div className="promo-live-note">
-                <b>Đang có {activePromotions.length} ưu đãi hợp lệ:</b> {activePromotions[0].title}{' '}
+                <b>{t('detail.activePromoNote', { count: activePromotions.length })}</b> {activePromotions[0].title}{' '}
                 <button type="button" className="text-button" onClick={() => setTab('offers')}>
-                  Xem điều kiện →
+                  {t('detail.viewConditions')}
                 </button>
               </div>
             )}
             <div className="detail-facts">
-              <span><b>Địa chỉ</b>{detail.address}</span>
-              <span><b>Giờ mở cửa</b>{detail.hours}</span>
-              <span><b>Liên hệ</b>{loadingDetail ? 'Đang tải…' : detail.phone}</span>
+              <span><b>{t('detail.address')}</b>{localizeAddress(detail.address, locale)}</span>
+              <span><b>{t('detail.hours')}</b>{detail.hours}</span>
+              <span><b>{t('detail.contact')}</b>{loadingDetail ? t('detail.loading') : (detail.phone === 'Xem chi tiết liên hệ' ? t('card.contactDetail') : detail.phone)}</span>
             </div>
             {detail.maxCapacity && (
               <p className="detail-capacity-note">
-                <b>Sức chứa tối đa:</b> {detail.maxCapacity} khách · <b>Chính sách:</b> {detail.cancellationPolicy || 'Hủy miễn phí trước giờ hẹn ít nhất 2 tiếng.'}
+                <b>{t('detail.maxCapacity')}</b> {t('results.guests', { count: detail.maxCapacity })} · <b>{t('detail.policy')}</b> {detail.cancellationPolicy || t('detail.defaultPolicy')}
               </p>
             )}
             <div>
-              <h3>Tiện ích nổi bật</h3>
-              <div className="tag-row">{detail.amenities.map((item) => <span key={item}>✓ {item}</span>)}</div>
+              <h3>{t('detail.amenitiesHeading')}</h3>
+              <div className="tag-row">{detail.amenities.map((item) => <span key={item}>✓ {localizeAmenity(item, locale)}</span>)}</div>
             </div>
           </div>
         )}
@@ -112,15 +130,15 @@ export default function VenueDetailModal({
           <div>
             <div className="detail-section-heading">
               <div>
-                <h3>Ưu đãi đang có hiệu lực</h3>
-                <p>Đã kiểm duyệt và còn trong thời gian áp dụng (giờ Việt Nam)</p>
+                <h3>{t('detail.offersHeading')}</h3>
+                <p>{t('detail.offersSub')}</p>
               </div>
-              <span>{activePromotions.length} ưu đãi</span>
+              <span>{t('livePromo.count', { count: activePromotions.length })}</span>
             </div>
             {loadingDetail && activePromotions.length === 0 ? (
-              <div className="empty-inline" role="status">Đang tải ưu đãi…</div>
+              <div className="empty-inline" role="status">{t('detail.offersLoading')}</div>
             ) : activePromotions.length === 0 ? (
-              <div className="empty-inline" role="status">Nhà hàng hiện chưa có chương trình ưu đãi nào đang áp dụng.</div>
+              <div className="empty-inline" role="status">{t('detail.offersEmpty')}</div>
             ) : (
               <div className="promo-detail-list">
                 {activePromotions.map((promo) => (
@@ -131,9 +149,9 @@ export default function VenueDetailModal({
                     </div>
                     {promo.description && <p className="live-promo-desc">{promo.description}</p>}
                     {promo.conditions && (
-                      <p className="live-promo-conditions"><b>Điều kiện áp dụng:</b> {promo.conditions}</p>
+                      <p className="live-promo-conditions"><b>{t('detail.offersConditions')}</b> {promo.conditions}</p>
                     )}
-                    <small>Hiệu lực: {promo.starts_at_vn} → {promo.ends_at_vn} (Asia/Ho_Chi_Minh)</small>
+                    <small>{t('detail.offersValid', { start: promo.starts_at_vn, end: promo.ends_at_vn })}</small>
                   </article>
                 ))}
               </div>
@@ -144,15 +162,15 @@ export default function VenueDetailModal({
           <div>
             <div className="detail-section-heading">
               <div>
-                <h3>Thực đơn nhà hàng</h3>
-                <p>{loadingDetail ? 'Đang tải thực đơn chi tiết…' : 'Cập nhật trực tiếp từ nhà hàng · Giá niêm yết VNĐ'}</p>
+                <h3>{t('detail.menuHeading')}</h3>
+                <p>{loadingDetail ? t('detail.menuLoadingSub') : t('detail.menuSub')}</p>
               </div>
-              <span>{categories.length} danh mục</span>
+              <span>{t('detail.menuCategoriesCount', { count: categories.length })}</span>
             </div>
             {loadingDetail && dishes.length === 0 ? (
-              <div className="empty-inline" role="status">Đang tải thực đơn…</div>
+              <div className="empty-inline" role="status">{t('detail.menuLoading')}</div>
             ) : categories.length === 0 ? (
-              <div className="empty-inline" role="status">Nhà hàng chưa cập nhật thực đơn.</div>
+              <div className="empty-inline" role="status">{t('detail.menuEmpty')}</div>
             ) : (
               <div className="menu-category-list">
                 {categories.map((cat) => (
@@ -164,7 +182,7 @@ export default function VenueDetailModal({
                           <div>
                             <div className="dish-title-row">
                               <h5>{dish.name}</h5>
-                              {dish.is_signature && <span className="dish-badge signature">Món đặc trưng</span>}
+                              {dish.is_signature && <span className="dish-badge signature">{t('detail.signature')}</span>}
                             </div>
                             {dish.description && <p>{dish.description}</p>}
                             {dish.dietary_tags && dish.dietary_tags.length > 0 && (
@@ -173,8 +191,8 @@ export default function VenueDetailModal({
                               </div>
                             )}
                           </div>
-                          <strong>{dish.price_vnd.toLocaleString('vi-VN')}đ</strong>
-                          {!dish.is_available && <span className="dish-unavailable-label">Hết món</span>}
+                          <strong>{formatCurrencyVnd(dish.price_vnd, locale)}</strong>
+                          {!dish.is_available && <span className="dish-unavailable-label">{t('detail.unavailable')}</span>}
                         </article>
                       ))}
                     </div>
@@ -190,29 +208,29 @@ export default function VenueDetailModal({
               <strong>{detail.rating}</strong>
               <div>
                 <span aria-hidden="true">★★★★★</span>
-                <p>Từ {detail.reviews} lượt đánh giá đã xác minh</p>
+                <p>{t('detail.reviewsSub', { count: detail.reviews })}</p>
               </div>
             </div>
             <div className="review-list">
               <article>
                 <div><b>Minh Anh</b><span aria-hidden="true">★★★★★</span></div>
-                <p>Không gian đúng mô tả, nhân viên xác nhận bàn nhanh và món ăn vừa vị.</p>
-                <small>Đã dùng bữa · 12/10/2026</small>
+                <p>{t('detail.review1')}</p>
+                <small>{t('detail.review1Meta')}</small>
               </article>
               <article>
                 <div><b>Thanh Nam</b><span aria-hidden="true">★★★★★</span></div>
-                <p>Đặt bàn thuận tiện, ưu đãi được giải thích rõ ràng.</p>
-                <small>Đã dùng bữa · 08/10/2026</small>
-                <blockquote>Nhà hàng: Cảm ơn bạn đã lựa chọn chúng tôi!</blockquote>
+                <p>{t('detail.review2')}</p>
+                <small>{t('detail.review2Meta')}</small>
+                <blockquote>{t('detail.review2Reply')}</blockquote>
               </article>
             </div>
           </div>
         )}
       </div>
       <div className="feature-modal-footer">
-        <span>{detail.cancellationPolicy || 'Hủy miễn phí trước giờ dùng bữa 2 tiếng'}</span>
+        <span>{detail.cancellationPolicy || t('detail.footerPolicy')}</span>
         <button type="button" className="primary-button" onClick={() => { onClose(); onBook(detail) }}>
-          Kiểm tra chỗ trống
+          {t('detail.checkAvailability')}
         </button>
       </div>
     </ReservationDialog>

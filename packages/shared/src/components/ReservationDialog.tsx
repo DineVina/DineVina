@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useOptionalLocale } from '../i18n/I18nContext'
+import { LanguageSwitcher } from '../i18n/LanguageSwitcher'
 
 export default function ReservationDialog({
   children,
@@ -17,6 +19,8 @@ export default function ReservationDialog({
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const localeCtx = useOptionalLocale()
+  const closeLabel = localeCtx?.locale === 'en' ? 'Close' : 'Đóng'
 
   useEffect(() => {
     const element = dialog.current
@@ -40,9 +44,12 @@ export default function ReservationDialog({
         if (event.target === dialog.current && !busy) onClose()
       }}
     >
-      <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">
-        ×
-      </button>
+      <div className="modal-top-controls">
+        {localeCtx && <LanguageSwitcher compact />}
+        <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label={closeLabel}>
+          ×
+        </button>
+      </div>
       {children}
     </dialog>
   )

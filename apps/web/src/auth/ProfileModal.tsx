@@ -1,14 +1,32 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AuthField, ReservationDialog, authIcons, hasErrors, validateName, validatePhone } from '@dinevina/shared'
+import {
+  AuthField,
+  ReservationDialog,
+  authIcons,
+  hasErrors,
+  localizeCuisine,
+  localizeDistrict,
+  validateName,
+  validatePhone,
+} from '@dinevina/shared'
 import type { FieldErrors } from '@dinevina/shared'
+import { useT } from '../i18n'
 import { loadCustomerProfile, saveCustomerProfile } from './customerAuth'
 import type { CustomerProfile } from './customerAuth'
 
 const CUISINES = ['Món Việt', 'Món Nhật', 'Hải sản', 'Món chay']
 const AREAS = ['Quận 1', 'Quận 3', 'Quận 7']
-const BUDGETS = ['150K – 300K', '300K – 500K', 'Trên 500K']
-const GROUPS = ['2 người', '4–6 người', '8+ người']
+const BUDGETS = [
+  { value: '150K – 300K', en: '150K – 300K' },
+  { value: '300K – 500K', en: '300K – 500K' },
+  { value: 'Trên 500K', en: 'Over 500K' },
+]
+const GROUPS = [
+  { value: '2 người', en: '2 guests' },
+  { value: '4–6 người', en: '4–6 guests' },
+  { value: '8+ người', en: '8+ guests' },
+]
 
 function ChipGroup({
   legend,
@@ -17,7 +35,7 @@ function ChipGroup({
   onToggle,
 }: {
   legend: string
-  options: string[]
+  options: Array<{ value: string; label: string }>
   selected: string[]
   onToggle: (option: string) => void
 }) {
@@ -26,8 +44,8 @@ function ChipGroup({
       <legend>{legend}</legend>
       <div className="chip-row">
         {options.map((option) => (
-          <button key={option} type="button" className="chip" aria-pressed={selected.includes(option)} onClick={() => onToggle(option)}>
-            {option}
+          <button key={option.value} type="button" className="chip" aria-pressed={selected.includes(option.value)} onClick={() => onToggle(option.value)}>
+            {option.label}
           </button>
         ))}
       </div>
@@ -46,6 +64,7 @@ export default function ProfileModal({
   onLogout: () => void
   onSaved?: (profile: CustomerProfile) => void
 }) {
+  const { locale, t } = useT()
   const [profile, setProfile] = useState<CustomerProfile>({
     name,
     phone: '',
@@ -78,7 +97,10 @@ export default function ProfileModal({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const next = { name: validateName(profile.name), phone: validatePhone(profile.phone, false) }
+    const next = {
+      name: validateName(profile.name, locale),
+      phone: validatePhone(profile.phone, false, locale),
+    }
     setErrors(next)
     if (hasErrors(next) || status === 'saving') return
     setStatus('saving')
@@ -88,32 +110,32 @@ export default function ProfileModal({
   }
 
   return (
-    <ReservationDialog label="Hồ sơ & sở thích" className="passport-modal profile-modal" onClose={onClose}>
+    <ReservationDialog label={t('auth.profileTitle')} className="passport-modal profile-modal" onClose={onClose}>
       <header className="passport-head">
-        <p className="auth-overline">Hồ sơ &amp; sở thích</p>
-        <h2>Xin chào, {profile.name.trim() || name}</h2>
-        <p>Lưu sở thích để DineVina gợi ý nhà hàng hợp gu, hợp ngân sách hơn.</p>
+        <p className="auth-overline">{t('auth.profileTitle')}</p>
+        <h2>{t('auth.profileHello', { name: profile.name.trim() || name })}</h2>
+        <p>{t('auth.profileSub')}</p>
       </header>
       <form onSubmit={submit} noValidate>
         <div className="profile-body">
           <div className="profile-contact">
-            <AuthField label="Họ và tên" name="name" autoComplete="name" value={profile.name} error={errors.name} onChange={(event) => update({ name: event.target.value })} />
-            <AuthField label="Số điện thoại" name="phone" type="tel" autoComplete="tel" placeholder="0901 234 567" value={profile.phone} error={errors.phone} onChange={(event) => update({ phone: event.target.value })} />
+            <AuthField label={t('auth.fullName')} name="name" autoComplete="name" value={profile.name} error={errors.name} onChange={(event) => update({ name: event.target.value })} />
+            <AuthField label={t('auth.phone')} name="phone" type="tel" autoComplete="tel" placeholder="0901 234 567" value={profile.phone} error={errors.phone} onChange={(event) => update({ phone: event.target.value })} />
           </div>
-          <ChipGroup legend="Ẩm thực yêu thích" options={CUISINES} selected={profile.cuisines} onToggle={toggleCuisine} />
-          <ChipGroup legend="Khu vực thường chọn" options={AREAS} selected={[profile.area]} onToggle={(area) => update({ area })} />
-          <ChipGroup legend="Ngân sách/người" options={BUDGETS} selected={[profile.budget]} onToggle={(budget) => update({ budget })} />
-          <ChipGroup legend="Quy mô nhóm" options={GROUPS} selected={[profile.groupSize]} onToggle={(groupSize) => update({ groupSize })} />
-          {status === 'saved' && <p className="success-note" role="status">✓ Đã lưu hồ sơ và sở thích.</p>}
-          {status === 'failed' && <p className="auth-alert is-error" role="alert">Chưa lưu được hồ sơ, vui lòng thử lại.</p>}
+          <ChipGroup legend={t('auth.prefCuisine')} options={CUISINES.map((c) => ({ value: c, label: localizeCuisine(c, locale) }))} selected={profile.cuisines} onToggle={toggleCuisine} />
+          <ChipGroup legend={t('auth.prefArea')} options={AREAS.map((a) => ({ value: a, label: localizeDistrict(a, locale) }))} selected={[profile.area]} onToggle={(area) => update({ area })} />
+          <ChipGroup legend={t('auth.prefBudget')} options={BUDGETS.map((b) => ({ value: b.value, label: locale === 'en' ? b.en : b.value }))} selected={[profile.budget]} onToggle={(budget) => update({ budget })} />
+          <ChipGroup legend={t('auth.prefGroup')} options={GROUPS.map((g) => ({ value: g.value, label: locale === 'en' ? g.en : g.value }))} selected={[profile.groupSize]} onToggle={(groupSize) => update({ groupSize })} />
+          {status === 'saved' && <p className="success-note" role="status">{t('auth.profileSaved')}</p>}
+          {status === 'failed' && <p className="auth-alert is-error" role="alert">{t('auth.profileFailed')}</p>}
         </div>
         <footer className="profile-footer">
           <button type="button" className="icon-link" onClick={onLogout}>
             <img src={authIcons.logOut} alt="" width={16} height={16} />
-            Đăng xuất
+            {t('auth.logout')}
           </button>
           <button type="submit" className="auth-submit" disabled={status === 'saving'}>
-            {status === 'saving' ? 'Đang lưu…' : 'Lưu thay đổi'}
+            {status === 'saving' ? t('auth.saving') : t('auth.saveChanges')}
           </button>
         </footer>
       </form>

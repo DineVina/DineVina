@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { authIcons } from '../assets/icons'
+import { useOptionalLocale } from '../i18n/I18nContext'
+import { LanguageSwitcher } from '../i18n/LanguageSwitcher'
 import { Logo } from './SiteChrome'
 
 export type AuthPerk = { text: string; icon?: string; iconSize?: number; glyph?: string }
@@ -22,9 +24,11 @@ export function AuthSplitLayout({
   footer: { kind: 'url' | 'tagline'; text: string }
   children: ReactNode
 }) {
+  const localeCtx = useOptionalLocale()
+  const en = localeCtx?.locale === 'en'
   return (
     <main className="auth-page">
-      <section className="auth-brand" aria-label="Giới thiệu DineVina">
+      <section className="auth-brand" aria-label={en ? 'About DineVina' : 'Giới thiệu DineVina'}>
         <Logo />
         <p className="auth-overline">{overline}</p>
         <h1>{title}<em>{emphasis}</em></h1>
@@ -45,7 +49,14 @@ export function AuthSplitLayout({
           ? <p className="auth-url"><img src={authIcons.lock} alt="" width={12} height={12} />{footer.text}</p>
           : <p className="auth-tagline">{footer.text}</p>}
       </section>
-      <div className="auth-form-area">{children}</div>
+      <div className="auth-form-area">
+        {localeCtx && (
+          <div className="auth-lang-slot">
+            <LanguageSwitcher />
+          </div>
+        )}
+        {children}
+      </div>
     </main>
   )
 }

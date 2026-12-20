@@ -45,3 +45,9 @@ export async function apiFetch(path: string, options?: RequestInit): Promise<Res
     credentials: 'include',
   })
 }
+
+export async function fetchVenueFilters<T>(signal?: AbortSignal): Promise<T> {
+  const response = await apiFetch('/api/venues/filters', { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return (await response.json()) as T
+}

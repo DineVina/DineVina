@@ -1,4 +1,5 @@
 import type { PublicPromotion } from '@dinevina/shared'
+import { useT } from './i18n'
 import LivePromotionsSection from './LivePromotionsSection'
 
 export function DealsPromoSection({
@@ -10,22 +11,24 @@ export function DealsPromoSection({
   onOpenAssistant: () => void
   onSelectPromotion: (promo: PublicPromotion) => void
 }) {
+  const { t } = useT()
+
   return (
     <>
       <section id="deals" className="promo-section content-width">
         <article className="promo-card coral" data-reveal>
           <div>
-            <span>ƯU ĐÃI ĐẶT BÀN</span>
-            <h2>Đi đông, vui hơn.<br />Khám phá quán có ưu đãi</h2>
-            <button type="button" onClick={onSelectParty}>Lọc quán có ưu đãi →</button>
+            <span>{t('deals.tag')}</span>
+            <h2>{t('deals.titleLine1')}<br />{t('deals.titleLine2')}</h2>
+            <button type="button" onClick={onSelectParty}>{t('deals.cta')}</button>
           </div>
           <div className="promo-illustration" aria-hidden="true">🍽️</div>
         </article>
         <article className="promo-card dark" data-reveal>
           <div>
-            <span>GỢI Ý BỞI DINE AI</span>
-            <h2>Chưa biết ăn gì?<br />Kể mình nghe nhé.</h2>
-            <button type="button" onClick={onOpenAssistant}>Thử trợ lý AI →</button>
+            <span>{t('deals.aiTag')}</span>
+            <h2>{t('deals.aiTitleLine1')}<br />{t('deals.aiTitleLine2')}</h2>
+            <button type="button" onClick={onOpenAssistant}>{t('deals.aiCta')}</button>
           </div>
           <div className="promo-illustration" aria-hidden="true">✦</div>
         </article>
@@ -36,21 +39,23 @@ export function DealsPromoSection({
 }
 
 export function EventCtaSection({ onRequestEvent }: { onRequestEvent: () => void }) {
+  const { t } = useT()
+
   return (
     <section id="events" className="event-section">
       <div className="content-width event-inner" data-reveal>
         <div>
-          <p className="eyebrow light">Dành cho khoảnh khắc đặc biệt</p>
-          <h2>Đặt tiệc không còn là một bài toán khó.</h2>
-          <p>Gửi nhu cầu một lần, nhận gợi ý địa điểm phù hợp với số khách, không gian và ngân sách.</p>
+          <p className="eyebrow light">{t('eventsCta.eyebrow')}</p>
+          <h2>{t('eventsCta.title')}</h2>
+          <p>{t('eventsCta.body')}</p>
           <div className="event-stats">
-            <span><b>01</b>Tìm đúng địa điểm</span>
-            <span><b>02</b>Gửi yêu cầu tiệc</span>
-            <span><b>03</b>Nhà hàng xác nhận</span>
+            <span><b>01</b>{t('eventsCta.step1')}</span>
+            <span><b>02</b>{t('eventsCta.step2')}</span>
+            <span><b>03</b>{t('eventsCta.step3')}</span>
           </div>
         </div>
         <button type="button" className="cream-button" onClick={onRequestEvent}>
-          Gửi yêu cầu đặt tiệc
+          {t('eventsCta.button')}
         </button>
       </div>
     </section>
@@ -58,15 +63,17 @@ export function EventCtaSection({ onRequestEvent }: { onRequestEvent: () => void
 }
 
 export function PartnerCtaSection({ partnerUrl }: { partnerUrl: string }) {
+  const { t } = useT()
+
   return (
     <section id="for-partners" className="partner-section content-width" data-reveal>
       <div>
         <p className="eyebrow">DineVina for Business</p>
-        <h2>Biến bàn trống thành cơ hội mới.</h2>
-        <p>Đăng không gian, quản lý thực đơn và tiếp nhận yêu cầu đặt bàn từ đúng nhóm khách hàng.</p>
+        <h2>{t('partnerCta.title')}</h2>
+        <p>{t('partnerCta.body')}</p>
       </div>
       <a className="outline-button" href={partnerUrl}>
-        Trở thành đối tác →
+        {t('partnerCta.button')}
       </a>
     </section>
   )

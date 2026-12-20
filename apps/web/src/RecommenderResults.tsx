@@ -1,16 +1,11 @@
-import { mapSummaryToVenue } from '@dinevina/shared'
+import { localizeCuisine, localizeDistrict, mapSummaryToVenue } from '@dinevina/shared'
 import type {
   RecommendationF3Fallback,
   RecommendationItem,
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
-
-const modeLabel: Record<RecommendationResponse['explanation_mode'], string> = {
-  deterministic: 'Xếp hạng xác định · Dữ liệu đã duyệt',
-  llm_grounded: 'AI diễn giải · Đã đối chiếu dữ liệu',
-  rule_based_fallback: 'Gợi ý theo luật · Tự động dự phòng',
-}
+import { useT } from './i18n'
 
 export default function RecommenderResults({
   response,
@@ -25,14 +20,20 @@ export default function RecommenderResults({
   onSelectSuggestedTime: (slotTime: string) => void
   onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
 }) {
+  const { locale, t } = useT()
   const { items, parsed_intent: intent } = response
+  const modeLabel: Record<RecommendationResponse['explanation_mode'], string> = {
+    deterministic: t('rec.modeDeterministic'),
+    llm_grounded: t('rec.modeLlm'),
+    rule_based_fallback: t('rec.modeFallback'),
+  }
 
   return (
-    <section className="recommender-results" aria-live="polite" aria-label="Kết quả gợi ý nhà hàng">
+    <section className="recommender-results" aria-live="polite" aria-label={t('rec.resultsLabel')}>
       <div className="recommender-status-bar">
         <span className="recommender-mode-pill">{modeLabel[response.explanation_mode]}</span>
         <span>
-          {response.total_eligible} nhà hàng đủ điều kiện · {intent.party_size} khách · {intent.reserved_date}
+          {t('rec.eligibleSummary', { count: response.total_eligible, guests: intent.party_size, date: intent.reserved_date })}
           {intent.reserved_time ? ` · ${intent.reserved_time}` : ''}
         </span>
       </div>
@@ -45,7 +46,7 @@ export default function RecommenderResults({
           <p>{response.notice}</p>
           {response.relaxed_constraints.length > 0 && (
             <p className="recommender-relaxed-list">
-              Tiêu chí đã nới: <b>{response.relaxed_constraints.join(', ')}</b> (giữ nguyên điều kiện đã duyệt &amp; chỗ trống F7).
+              {t('rec.relaxed')} <b>{response.relaxed_constraints.join(', ')}</b> {t('rec.relaxedNote')}
             </p>
           )}
         </div>
@@ -60,7 +61,7 @@ export default function RecommenderResults({
                 <div className="recommender-card-media">
                   <img
                     src={venueModel.image}
-                    alt={`Không gian ${item.venue.name}`}
+                    alt={t('card.imgAlt', { name: item.venue.name })}
                     loading="lazy"
                   />
                   <span className="recommender-rank-badge">#{item.rank}</span>
@@ -68,7 +69,7 @@ export default function RecommenderResults({
                 <div className="recommender-card-body">
                   <div className="recommender-card-head">
                     <div>
-                      <p className="venue-type">{item.venue.cuisine} · {item.venue.district}</p>
+                      <p className="venue-type">{localizeCuisine(item.venue.cuisine, locale)} · {localizeDistrict(item.venue.district, locale)}</p>
                       <h3>{item.venue.name}</h3>
                     </div>
                     <div className="recommender-score-box">
@@ -78,7 +79,7 @@ export default function RecommenderResults({
                   </div>
 
                   <p className="recommender-explanation">
-                    <b>✦ Lý do gợi ý:</b> {item.explanation}
+                    <b>{t('rec.reasonLabel')}</b> {item.explanation}
                   </p>
 
                   <div className="recommender-badges">
@@ -97,14 +98,14 @@ export default function RecommenderResults({
                       className="primary-button small"
                       onClick={() => onBookItem(item, intent.reserved_date, intent.party_size)}
                     >
-                      Đặt bàn ({item.recommended_slot})
+                      {t('rec.bookSlot', { slot: item.recommended_slot })}
                     </button>
                     <button
                       type="button"
                       className="outline-button small"
                       onClick={() => onInspectVenue(venueModel)}
                     >
-                      Xem chi tiết
+                      {t('rec.inspectVenue')}
                     </button>
                   </div>
                 </div>
@@ -115,8 +116,8 @@ export default function RecommenderResults({
       ) : (
         <div className="recommender-empty-fallback">
           {response.suggested_times.length > 0 && (
-            <div className="recommender-time-chips" role="group" aria-label="Khung giờ gợi ý lân cận">
-              <span>Thử đổi sang khung giờ còn chỗ:</span>
+            <div className="recommender-time-chips" role="group" aria-label={t('rec.nearbyTimesLabel')}>
+              <span>{t('rec.tryTime')}</span>
               {response.suggested_times.map((slotTime) => (
                 <button
                   type="button"
@@ -134,7 +135,7 @@ export default function RecommenderResults({
             className="primary-button"
             onClick={() => onApplyF3Fallback(response.f3_fallback_filters)}
           >
-            Chuyển sang tìm kiếm F3 với bộ lọc gần nhất
+            {t('rec.fallbackBtn')}
           </button>
         </div>
       )}

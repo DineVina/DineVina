@@ -1,103 +1,217 @@
-import { categories } from '@dinevina/shared'
+import { pickOptionLabel } from '@dinevina/shared'
+import type { FilterOptionItem } from '@dinevina/shared'
+import {
+  BUSINESS_TYPE_OPTIONS,
+  CATEGORY_CHIPS,
+  MEAL_OPTIONS,
+  OFFER_OPTIONS,
+  PRICE_OPTIONS,
+  PRIVATE_ROOM_OPTIONS,
+  PURPOSE_OPTIONS,
+  SORT_OPTIONS,
+} from './discoveryConstants'
+import type { MealValue, OfferValue, PriceValue, PrivateRoomValue, SortValue } from './discoveryConstants'
+import { useT } from './i18n'
 
 export default function DiscoveryFilters({
   area,
   priceRange,
-  category,
+  cuisine,
+  categoryChip,
   purpose,
   offer,
   privateRoom,
   meal,
   businessType,
-  serviceType,
   amenity,
   sort,
+  districtOptions,
+  cuisineOptions,
+  amenityOptions,
+  filterLoadError,
   advancedFiltersOpen,
   activeFilters,
   onAreaChange,
   onPriceRangeChange,
-  onCategoryChange,
+  onCuisineChange,
+  onCategoryChipChange,
   onPurposeChange,
   onOfferChange,
   onPrivateRoomChange,
   onMealChange,
   onBusinessTypeChange,
-  onServiceTypeChange,
   onAmenityChange,
   onSortChange,
   onToggleAdvanced,
   onClearFilters,
 }: {
   area: string
-  priceRange: string
-  category: string
+  priceRange: PriceValue
+  cuisine: string
+  categoryChip: string
   purpose: string
-  offer: string
-  privateRoom: string
-  meal: string
+  offer: OfferValue
+  privateRoom: PrivateRoomValue
+  meal: MealValue
   businessType: string
-  serviceType: string
   amenity: string
-  sort: string
+  sort: SortValue
+  districtOptions: FilterOptionItem[]
+  cuisineOptions: FilterOptionItem[]
+  amenityOptions: FilterOptionItem[]
+  filterLoadError: boolean
   advancedFiltersOpen: boolean
   activeFilters: string[]
   onAreaChange: (value: string) => void
-  onPriceRangeChange: (value: string) => void
-  onCategoryChange: (value: string) => void
+  onPriceRangeChange: (value: PriceValue) => void
+  onCuisineChange: (value: string) => void
+  onCategoryChipChange: (chipId: string) => void
   onPurposeChange: (value: string) => void
-  onOfferChange: (value: string) => void
-  onPrivateRoomChange: (value: string) => void
-  onMealChange: (value: string) => void
+  onOfferChange: (value: OfferValue) => void
+  onPrivateRoomChange: (value: PrivateRoomValue) => void
+  onMealChange: (value: MealValue) => void
   onBusinessTypeChange: (value: string) => void
-  onServiceTypeChange: (value: string) => void
   onAmenityChange: (value: string) => void
-  onSortChange: (value: string) => void
+  onSortChange: (value: SortValue) => void
   onToggleAdvanced: () => void
   onClearFilters: () => void
 }) {
+  const { locale, t } = useT()
+
   return (
     <>
-      <section className="top-filter-section content-width" aria-label="Tìm và lọc nhà hàng">
-        <div className="pasgo-filter-shell" aria-label="Bộ lọc nhà hàng">
+      <section className="top-filter-section content-width" aria-label={t('filter.sectionLabel')}>
+        <div className="pasgo-filter-shell" aria-label={t('filter.shellLabel')}>
           <div className="pasgo-filter-bar">
-            <label><span>⌖</span><select aria-label="Khu vực" value={area} onChange={(event) => onAreaChange(event.target.value)}><option>Tất cả khu vực</option><option>Quận 1</option><option>Quận 3</option><option>Quận 7</option><option>Bình Thạnh</option><option>Phú Nhuận</option><option>Thủ Đức</option></select></label>
-            <label><span>₫</span><select aria-label="Giá trung bình" value={priceRange} onChange={(event) => onPriceRangeChange(event.target.value)}><option>Giá trung bình</option><option>Dưới 200K</option><option>200K – 400K</option><option>Trên 400K</option></select></label>
-            <label><span>♨</span><select aria-label="Đồ ăn chính" value={category} onChange={(event) => onCategoryChange(event.target.value)}><option value="Tất cả">Đồ ăn chính</option><option>Món Việt</option><option>Món Nhật</option><option>Nướng</option><option>Hải sản</option><option>Món chay</option><option>Đặt tiệc</option></select></label>
-            <label><span>◎</span><select aria-label="Phù hợp" value={purpose} onChange={(event) => onPurposeChange(event.target.value)}><option>Phù hợp</option><option>Gia đình</option><option>Hẹn hò</option><option>Đặt tiệc</option><option>Tiếp khách</option><option>Sinh nhật</option><option>Sân vườn</option></select></label>
-            <label><span>%</span><select aria-label="Ưu đãi" value={offer} onChange={(event) => onOfferChange(event.target.value)}><option>Ưu đãi</option><option>Có ưu đãi</option><option>Ưu đãi từ 15%</option></select></label>
-            <label><span>▣</span><select aria-label="Phòng riêng" value={privateRoom} onChange={(event) => onPrivateRoomChange(event.target.value)}><option>Phòng riêng</option><option>Có phòng riêng</option></select></label>
+            <label>
+              <span aria-hidden="true">⌖</span>
+              <select aria-label={t('filter.area')} value={area} onChange={(event) => onAreaChange(event.target.value)}>
+                <option value="">{t('filter.allAreas')}</option>
+                {districtOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{pickOptionLabel(opt, locale)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span aria-hidden="true">₫</span>
+              <select aria-label={t('filter.price')} value={priceRange} onChange={(event) => onPriceRangeChange(event.target.value as PriceValue)}>
+                {PRICE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span aria-hidden="true">♨</span>
+              <select aria-label={t('filter.cuisine')} value={cuisine} onChange={(event) => onCuisineChange(event.target.value)}>
+                <option value="">{t('filter.allCuisines')}</option>
+                {cuisineOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{pickOptionLabel(opt, locale)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span aria-hidden="true">◎</span>
+              <select aria-label={t('filter.purpose')} value={purpose} onChange={(event) => onPurposeChange(event.target.value)}>
+                <option value="">{t('filter.purposeDefault')}</option>
+                {PURPOSE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt[locale]}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span aria-hidden="true">%</span>
+              <select aria-label={t('filter.offer')} value={offer} onChange={(event) => onOfferChange(event.target.value as OfferValue)}>
+                {OFFER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span aria-hidden="true">▣</span>
+              <select aria-label={t('filter.privateRoom')} value={privateRoom} onChange={(event) => onPrivateRoomChange(event.target.value as PrivateRoomValue)}>
+                {PRIVATE_ROOM_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
+                ))}
+              </select>
+            </label>
             <button type="button" aria-expanded={advancedFiltersOpen} className={advancedFiltersOpen ? 'active' : ''} onClick={onToggleAdvanced}>
-              ☷ Bộ lọc khác <span>{advancedFiltersOpen ? '−' : '+'}</span>
+              {`☷ ${t('filter.moreFilters')} `}<span aria-hidden="true">{advancedFiltersOpen ? '−' : '+'}</span>
             </button>
           </div>
           {advancedFiltersOpen && (
             <div className="advanced-filter-panel">
-              <label>Bữa ăn<select value={meal} onChange={(event) => onMealChange(event.target.value)}><option>Bữa ăn hàng ngày</option><option>Bữa trưa</option><option>Bữa tối</option><option>Ăn khuya</option></select></label>
-              <label>Loại hình<select value={businessType} onChange={(event) => onBusinessTypeChange(event.target.value)}><option>Loại hình kinh doanh</option><option>Rooftop</option><option>Sân vườn</option><option>Món chay</option><option>Phòng VIP</option></select></label>
-              <label>Kiểu phục vụ<select value={serviceType} onChange={(event) => onServiceTypeChange(event.target.value)}><option>Kiểu phục vụ</option><option>Phục vụ tại bàn</option><option>Omakase</option><option>Set menu</option></select></label>
-              <label>Tiện ích<select value={amenity} onChange={(event) => onAmenityChange(event.target.value)}><option>Tất cả tiện ích</option><option>Phòng riêng</option><option>Bãi đỗ xe</option><option>Sân vườn</option><option>Ghế trẻ em</option><option>Có máy chiếu</option></select></label>
-              <label>Sắp xếp<select value={sort} onChange={(event) => onSortChange(event.target.value)}><option>Phù hợp nhất</option><option>Đánh giá cao</option><option>Giá thấp trước</option></select></label>
+              <label>
+                {t('filter.meal')}
+                <select value={meal} onChange={(event) => onMealChange(event.target.value as MealValue)}>
+                  {MEAL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('filter.businessType')}
+                <select value={businessType} onChange={(event) => onBusinessTypeChange(event.target.value)}>
+                  <option value="">{t('filter.businessTypeDefault')}</option>
+                  {BUSINESS_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt[locale]}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('filter.amenity')}
+                <select value={amenity} onChange={(event) => onAmenityChange(event.target.value)}>
+                  <option value="">{t('filter.allAmenities')}</option>
+                  {amenityOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{pickOptionLabel(opt, locale)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('filter.sort')}
+                <select value={sort} onChange={(event) => onSortChange(event.target.value as SortValue)}>
+                  {SORT_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {filterLoadError && (
+            <div className="active-filter-row" role="alert">
+              <span>{t('filter.loadError')}</span>
             </div>
           )}
           {activeFilters.length > 0 && (
             <div className="active-filter-row">
-              <span>Đang lọc:</span>
+              <span>{t('filter.activeLabel')}</span>
               {activeFilters.map((item) => <b key={item}>{item}</b>)}
-              <button type="button" onClick={onClearFilters}>Xóa tất cả</button>
+              <button type="button" onClick={onClearFilters}>{t('filter.clearAll')}</button>
             </div>
           )}
         </div>
       </section>
 
-      <section className="category-section" aria-label="Danh mục nổi bật">
-        <button type="button" className={`category-item ${category === 'Tất cả' ? 'active' : ''}`} onClick={() => onCategoryChange('Tất cả')}>
-          <span>✦</span><b>Tất cả</b>
+      <section className="category-section" aria-label={t('filter.categoriesLabel')}>
+        <button
+          type="button"
+          className={`category-item ${!cuisine && !categoryChip ? 'active' : ''}`}
+          onClick={() => onCategoryChipChange('')}
+        >
+          <span aria-hidden="true">✦</span><b>{t('filter.catAll')}</b>
         </button>
-        {categories.map(([icon, label]) => (
-          <button type="button" key={label} className={`category-item ${category === label ? 'active' : ''}`} onClick={() => onCategoryChange(label)}>
-            <span>{icon}</span><b>{label}</b>
-          </button>
-        ))}
+        {CATEGORY_CHIPS.map((chip) => {
+          const isActive = chip.cuisineValue ? cuisine === chip.cuisineValue : categoryChip === chip.id
+          return (
+            <button
+              type="button"
+              key={chip.id}
+              className={`category-item ${isActive ? 'active' : ''}`}
+              onClick={() => onCategoryChipChange(chip.id)}
+            >
+              <span aria-hidden="true">{chip.icon}</span><b>{t(chip.labelKey)}</b>
+            </button>
+          )
+        })}
       </section>
     </>
   )

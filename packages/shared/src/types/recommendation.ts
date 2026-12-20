@@ -1,3 +1,4 @@
+import type { FilterOptionItem } from '../i18n/types'
 import type { ApiVenueSummary } from './venue'
 
 export type RecommendationRequest = {
@@ -93,6 +94,9 @@ export type RecommendationOptions = {
   cuisines: string[]
   amenities: string[]
   occasions: string[]
+  district_options?: FilterOptionItem[]
+  cuisine_options?: FilterOptionItem[]
+  amenity_options?: FilterOptionItem[]
   min_budget_vnd: number
   max_budget_vnd: number
   max_capacity: number

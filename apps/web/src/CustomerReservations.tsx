@@ -5,17 +5,12 @@ import {
   getReservation, listReservations, reservationError, statusLabel,
 } from '@dinevina/shared'
 import type { Reservation } from '@dinevina/shared'
-
-const actorLabels: Record<string, string> = {
-  customer: 'Thực khách',
-  partner_staff: 'Nhà hàng',
-  administrator: 'Quản trị viên',
-  system: 'Hệ thống',
-}
+import { useT } from './i18n'
 
 function Status({ status }: { status: string }) {
+  const { locale } = useT()
   const className = status === 'Confirmed' ? 'confirmed' : status === 'Pending confirmation' ? 'pending' : ''
-  return <span className={`status-chip ${className}`}>{statusLabel(status)}</span>
+  return <span className={`status-chip ${className}`}>{statusLabel(status, locale)}</span>
 }
 
 function cancellationCutoff(reservation: Reservation) {
@@ -23,7 +18,8 @@ function cancellationCutoff(reservation: Reservation) {
 }
 
 function ReservationSchedule({ reservation }: { reservation: Reservation }) {
-  return <>{bookingDateLabel(reservation.reserved_date)} · {reservation.reserved_time} · {reservation.party_size} khách</>
+  const { t } = useT()
+  return <>{bookingDateLabel(reservation.reserved_date)} · {reservation.reserved_time} · {t('booking.guestsShort', { count: reservation.party_size })}</>
 }
 
 const sampleReservationId = 'ui-confirmed-reservation'
@@ -55,31 +51,25 @@ export default function CustomerReservations({ customerId, initialId }: {
 }
 
 function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
-  customerId: string
-  page: number
-  sample: Reservation | null
-  onPageChange: (page: number) => void
-  onSelect: (id: string, cancel?: boolean) => void
+  customerId: string; page: number; sample: Reservation | null
+  onPageChange: (page: number) => void; onSelect: (id: string, cancel?: boolean) => void
 }) {
+  const { locale, t } = useT()
   const [data, setData] = useState<Awaited<ReturnType<typeof listReservations>> | null>(null)
   const [errorMessage, setErrorMessage] = useState('')
   const [revision, setRevision] = useState(0)
 
-  function reload() {
-    setData(null)
-    setErrorMessage('')
-    setRevision((value) => value + 1)
-  }
+  const reload = () => { setData(null); setErrorMessage(''); setRevision((v) => v + 1) }
 
   useEffect(() => {
     const controller = new AbortController()
     listReservations(customerId, page, controller.signal).then((next) => {
       if (!controller.signal.aborted) setData(next)
     }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setErrorMessage(reservationError(error, 'Không tải được lịch đặt bàn.'))
+      if (!controller.signal.aborted) setErrorMessage(reservationError(error, t('res.loadError'), locale))
     })
     return () => controller.abort()
-  }, [customerId, page, revision])
+  }, [customerId, page, revision, locale, t])
 
   const savedItems = data?.items.filter((item) => !sample || item.reservation_code !== 'DV-FB5CC7') ?? []
   const items = sample && page === 1 ? [sample, ...savedItems] : savedItems
@@ -88,18 +78,18 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
     <section aria-labelledby="customer-reservations-title">
       <div className="detail-section-heading">
         <div>
-          <h3 id="customer-reservations-title">Lịch đặt bàn</h3>
-          <p>Hủy trực tuyến khi bàn đã xác nhận và còn ít nhất 2 giờ trước giờ đến.</p>
+          <h3 id="customer-reservations-title">{t('res.heading')}</h3>
+          <p>{t('res.sub')}</p>
         </div>
-        {data && <button className="outline-button" type="button" onClick={reload}>Cập nhật</button>}
+        {data && <button className="outline-button" type="button" onClick={reload}>{t('res.refresh')}</button>}
       </div>
       {errorMessage ? (
         <div className="reservation-options">
           <p className="reservation-error" role="alert">{errorMessage}</p>
-          <button type="button" className="outline-button" onClick={reload}>Thử lại</button>
+          <button type="button" className="outline-button" onClick={reload}>{t('results.retry')}</button>
         </div>
-      ) : !data && <p role="status">Đang tải lịch đặt bàn…</p>}
-      {data && items.length === 0 && <p className="empty-inline">Bạn chưa có yêu cầu đặt bàn.</p>}
+      ) : !data && <p role="status">{t('res.loading')}</p>}
+      {data && items.length === 0 && <p className="empty-inline">{t('res.empty')}</p>}
       {items.length > 0 && (
         <ul className="customer-reservation-list">
           {items.map((item) => {
@@ -107,13 +97,13 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
             const canCancel = cutoff !== null && Date.now() <= cutoff
             return (
               <li key={item.id}>
-                <div><h4>{item.venue_name || 'Yêu cầu đặt bàn'}</h4><p><ReservationSchedule reservation={item} /> · Mã {item.reservation_code}{item.id === sampleReservationId && ' · Dữ liệu mô phỏng'}</p></div>
+                <div><h4>{item.venue_name || t('res.fallbackVenue')}</h4><p><ReservationSchedule reservation={item} /> · {t('res.code', { code: item.reservation_code })}{item.id === sampleReservationId && ` · ${t('res.sample')}`}</p></div>
                 <Status status={item.status} />
                 <div className="reservation-row-actions">
-                  <button type="button" className="outline-button" onClick={() => onSelect(item.id)} aria-label={`Xem chi tiết ${item.reservation_code}`}>Xem chi tiết</button>
+                  <button type="button" className="outline-button" onClick={() => onSelect(item.id)} aria-label={t('res.viewDetailAria', { code: item.reservation_code })}>{t('res.viewDetail')}</button>
                   {canCancel && (
                     <button type="button" className="outline-button cancel-booking-button" onClick={() => onSelect(item.id, true)}
-                      aria-label={`Hủy đặt bàn ${item.reservation_code}`}>Hủy đặt bàn</button>
+                      aria-label={t('res.cancelAria', { code: item.reservation_code })}>{t('res.cancel')}</button>
                   )}
                 </div>
               </li>
@@ -122,10 +112,10 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
         </ul>
       )}
       {data && data.total > data.page_size && (
-        <nav className="reservation-options" aria-label="Trang lịch đặt bàn">
-          <button type="button" className="outline-button" disabled={data.page <= 1} onClick={() => onPageChange(data.page - 1)}>Trang trước</button>
-          <span>Trang {data.page} / {Math.ceil(data.total / data.page_size)}</span>
-          <button type="button" className="outline-button" disabled={data.page * data.page_size >= data.total} onClick={() => onPageChange(data.page + 1)}>Trang tiếp</button>
+        <nav className="reservation-options" aria-label={t('res.pagesLabel')}>
+          <button type="button" className="outline-button" disabled={data.page <= 1} onClick={() => onPageChange(data.page - 1)}>{t('res.prevPage')}</button>
+          <span>{t('res.pageInfo', { page: data.page, total: Math.ceil(data.total / data.page_size) })}</span>
+          <button type="button" className="outline-button" disabled={data.page * data.page_size >= data.total} onClick={() => onPageChange(data.page + 1)}>{t('res.nextPage')}</button>
         </nav>
       )}
     </section>
@@ -133,13 +123,16 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
 }
 
 function ReservationDetail({ customerId, id, startCancellation, sample, onCancelSample, onBack }: {
-  customerId: string
-  id: string
-  startCancellation: boolean
-  sample: Reservation | null
-  onCancelSample: (reason: string) => void
-  onBack: () => void
+  customerId: string; id: string; startCancellation: boolean; sample: Reservation | null
+  onCancelSample: (reason: string) => void; onBack: () => void
 }) {
+  const { locale, t } = useT()
+  const actorLabels: Record<string, string> = {
+    customer: t('res.actorCustomer'),
+    partner_staff: t('res.actorPartner'),
+    administrator: t('res.actorAdmin'),
+    system: t('res.actorSystem'),
+  }
   const [loadedReservation, setReservation] = useState<Reservation | null>(null)
   const reservation = sample ?? loadedReservation
   const isSample = sample !== null
@@ -155,25 +148,18 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
   const writing = useRef(false)
   const cutoff = reservation ? cancellationCutoff(reservation) : null
 
-  function reload() {
-    setReservation(null)
-    setLoadError('')
-    setRevision((value) => value + 1)
-  }
+  const reload = () => { setReservation(null); setLoadError(''); setRevision((v) => v + 1) }
 
   useEffect(() => {
     if (isSample) return
     const controller = new AbortController()
     getReservation(customerId, id, controller.signal).then((value) => {
-      if (!controller.signal.aborted) {
-        setNow(Date.now())
-        setReservation(value)
-      }
+      if (!controller.signal.aborted) { setNow(Date.now()); setReservation(value) }
     }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setLoadError(reservationError(error, 'Không tải được chi tiết đặt bàn.'))
+      if (!controller.signal.aborted) setLoadError(reservationError(error, t('res.detailLoadError'), locale))
     })
     return () => controller.abort()
-  }, [customerId, id, isSample, revision])
+  }, [customerId, id, isSample, revision, locale, t])
 
   useEffect(() => {
     if (cutoff === null || !Number.isFinite(cutoff) || cutoff < now) return
@@ -187,17 +173,8 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
     event.preventDefault()
     if (!reservation || !canCancel || writing.current) return
     const cleanedReason = reason.trim()
-    if (!cleanedReason) {
-      setInvalidReason(true)
-      return
-    }
-
-    if (isSample) {
-      onCancelSample(cleanedReason)
-      setCancelOpen(false)
-      setReason('')
-      return
-    }
+    if (!cleanedReason) { setInvalidReason(true); return }
+    if (isSample) { onCancelSample(cleanedReason); setCancelOpen(false); setReason(''); return }
 
     writing.current = true
     setCancelling(true)
@@ -212,23 +189,18 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
       if (error instanceof ReservationApiError && error.detail.code === 'CANCELLATION_CUTOFF_PASSED') {
         setCutoffHotline(error.detail.venue_hotline ?? reservation.venue_hotline)
       }
-      setActionError(reservationError(error, 'Chưa thể xác nhận kết quả hủy.'))
+      setActionError(reservationError(error, t('res.cancelError'), locale))
       if (mustRefresh) {
         try {
           const latest = await getReservation(customerId, id)
           setNow(Date.now())
           setReservation(latest)
-          if (latest.status !== 'Confirmed') {
-            setCancelOpen(false)
-            setReason('')
-          }
+          if (latest.status !== 'Confirmed') { setCancelOpen(false); setReason('') }
           if (outcomeUncertain && latest.status === 'Cancelled by customer') setActionError('')
-          if (outcomeUncertain && latest.status === 'Confirmed') {
-            setActionError('Bàn vẫn đang được xác nhận. Bạn có thể thử hủy lại.')
-          }
+          if (outcomeUncertain && latest.status === 'Confirmed') setActionError(t('res.stillConfirmed'))
         } catch (refreshError) {
           setReservation(null)
-          setLoadError(reservationError(refreshError, 'Chưa thể xác minh trạng thái. Hãy tải lại chi tiết trước khi thử hủy lần nữa.'))
+          setLoadError(reservationError(refreshError, t('res.verifyReload'), locale))
         }
       }
     } finally {
@@ -241,53 +213,51 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
   return (
     <section aria-labelledby="reservation-details-title" className="customer-reservation-detail">
       <div className="reservation-options">
-        <button className="outline-button" type="button" onClick={onBack} disabled={cancelling}>Về lịch đặt bàn</button>
-        {reservation && !isSample && <button className="outline-button" type="button" onClick={reload} disabled={cancelling}>Cập nhật</button>}
+        <button className="outline-button" type="button" onClick={onBack} disabled={cancelling}>{t('res.back')}</button>
+        {reservation && !isSample && <button className="outline-button" type="button" onClick={reload} disabled={cancelling}>{t('res.refresh')}</button>}
       </div>
-      <h3 id="reservation-details-title">{reservation?.venue_name || 'Chi tiết đặt bàn'}</h3>
+      <h3 id="reservation-details-title">{reservation?.venue_name || t('res.detailTitle')}</h3>
       {loadError ? (
         <div className="reservation-options">
           <p className="reservation-error" role="alert">{loadError}</p>
-          <button type="button" className="outline-button" onClick={reload}>Thử lại</button>
+          <button type="button" className="outline-button" onClick={reload}>{t('results.retry')}</button>
         </div>
-      ) : !reservation ? <p role="status">Đang tải chi tiết…</p> : (
+      ) : !reservation ? <p role="status">{t('res.detailLoading')}</p> : (
         <>
-          <p><ReservationSchedule reservation={reservation} /> · Mã <b>{reservation.reservation_code}</b></p>
+          <p><ReservationSchedule reservation={reservation} /> · <b>{t('res.code', { code: reservation.reservation_code })}</b></p>
           <div role="status"><Status status={reservation.status} /></div>
-          {isSample && <p>Dữ liệu mô phỏng</p>}
-          {reservation.special_requests && <p>Yêu cầu thêm: {reservation.special_requests}</p>}
-          {reservation.status === 'Pending confirmation' && (
-            <p>Nhà hàng phản hồi trước {deadlineLabel(reservation.response_deadline)} (giờ Việt Nam). Nút hủy xuất hiện khi bàn đã được xác nhận và còn trong hạn hủy.</p>
-          )}
-          {reservation.status === 'Confirmed' && <p>Hạn hủy trực tuyến: {deadlineLabel(reservation.cancellation_deadline)} (giờ Việt Nam).</p>}
+          {isSample && <p>{t('res.sample')}</p>}
+          {reservation.special_requests && <p>{t('res.specialRequests')} {reservation.special_requests}</p>}
+          {reservation.status === 'Pending confirmation' && <p>{t('res.pendingNote', { deadline: deadlineLabel(reservation.response_deadline, locale) })}</p>}
+          {reservation.status === 'Confirmed' && <p>{t('res.confirmedDeadline', { deadline: deadlineLabel(reservation.cancellation_deadline, locale) })}</p>}
           {reservation.status === 'Confirmed' && !canCancel && !cancelling && (
-            <p>Đã qua hạn hủy trực tuyến.{hotline && <> Liên hệ nhà hàng: <a href={`tel:${hotline.replace(/[^\d+]/g, '')}`}>{hotline}</a>.</>}</p>
+            <p>{t('res.cutoffPassed')}{hotline && <> {t('res.contactVenue')} <a href={`tel:${hotline.replace(/[^\d+]/g, '')}`}>{hotline}</a>.</>}</p>
           )}
           {actionError && <p className="reservation-error" role="alert">{actionError}</p>}
-          {canCancel && !cancelOpen && <button className="outline-button cancel-booking-button" type="button" onClick={() => setCancelOpen(true)}>Hủy đặt bàn</button>}
+          {canCancel && !cancelOpen && <button className="outline-button cancel-booking-button" type="button" onClick={() => setCancelOpen(true)}>{t('res.cancel')}</button>}
           {canCancel && cancelOpen && (
             <form className="reservation-cancel-form" onSubmit={cancel}>
               <fieldset className="reservation-fields" disabled={cancelling}>
-                <legend>Hủy yêu cầu {reservation.reservation_code}</legend>
-                <label>Lý do hủy (bắt buộc)
+                <legend>{t('res.cancelLegend', { code: reservation.reservation_code })}</legend>
+                <label>{t('res.cancelReasonLabel')}
                   <textarea required maxLength={500} autoFocus value={reason} aria-invalid={invalidReason} aria-describedby={invalidReason ? 'cancel-reason-error' : undefined} onChange={(event) => { setReason(event.target.value); setInvalidReason(false) }} />
                 </label>
-                {invalidReason && <p id="cancel-reason-error" className="reservation-error" role="alert">Vui lòng nhập lý do hủy.</p>}
+                {invalidReason && <p id="cancel-reason-error" className="reservation-error" role="alert">{t('res.cancelReasonError')}</p>}
                 <div className="reservation-options">
-                  <button type="button" className="outline-button" onClick={() => { setCancelOpen(false); setReason(''); setInvalidReason(false) }}>Giữ đặt bàn</button>
-                  <button className="primary-button" type="submit">{cancelling ? 'Đang hủy…' : 'Xác nhận hủy'}</button>
+                  <button type="button" className="outline-button" onClick={() => { setCancelOpen(false); setReason(''); setInvalidReason(false) }}>{t('res.keepBooking')}</button>
+                  <button className="primary-button" type="submit">{cancelling ? t('res.cancelling') : t('res.confirmCancel')}</button>
                 </div>
               </fieldset>
             </form>
           )}
-          <section className="reservation-history" aria-label="Lịch sử trạng thái">
-            <h4>Lịch sử trạng thái</h4>
-            {reservation.status_history.length === 0 && <p>Chưa có lịch sử trạng thái.</p>}
+          <section className="reservation-history" aria-label={t('res.historyTitle')}>
+            <h4>{t('res.historyTitle')}</h4>
+            {reservation.status_history.length === 0 && <p>{t('res.historyEmpty')}</p>}
             <ol>
               {reservation.status_history.map((entry) => (
                 <li key={entry.id}>
-                  <b>{statusLabel(entry.to_state)}</b>
-                  <span>{deadlineLabel(entry.created_at)} · {actorLabels[entry.actor_role] ?? entry.actor_role}</span>
+                  <b>{statusLabel(entry.to_state, locale)}</b>
+                  <span>{deadlineLabel(entry.created_at, locale)} · {actorLabels[entry.actor_role] ?? entry.actor_role}</span>
                   {entry.reason && <p>{entry.reason}</p>}
                 </li>
               ))}
