@@ -41,6 +41,15 @@ from .availability_service import (
 from .database import Base, SessionLocal, engine, get_db
 from .email_verification import issue_verification, resend_verification, verify_email
 from .event_service import router as event_router
+from .filter_taxonomy import (
+    amenity_matches,
+    build_amenity_options,
+    build_cuisine_options,
+    build_district_options,
+    cuisine_matches,
+    district_matches,
+    district_query_aliases,
+)
 from .menu_service import (
     create_partner_dish,
     delete_partner_dish,
@@ -101,6 +110,7 @@ from .schemas import (
     DishCreateIn,
     DishOut,
     DishUpdateIn,
+    FilterOptionItemOut,
     FilterOptionsOut,
     ForgotPasswordIn,
     LoginIn,
@@ -259,6 +269,9 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
             districts=[],
             cuisines=[],
             amenities=[],
+            district_options=[],
+            cuisine_options=[],
+            amenity_options=[],
             min_budget_vnd=0,
             max_budget_vnd=0,
             max_capacity=0,
@@ -266,22 +279,33 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
         )
 
     summaries = [VenueSummaryOut.model_validate(v) for v in approved_venues]
-    districts = sorted({s.district for s in summaries if s.district})
-    cuisines = sorted({s.cuisine for s in summaries if s.cuisine})
-    amenities_set: set[str] = set()
-    for s in summaries:
-        for item in s.amenities or []:
-            if item:
-                amenities_set.add(item)
+    district_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_district_options([s.district for s in summaries if s.district])
+    ]
+    cuisine_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_cuisine_options([s.cuisine for s in summaries if s.cuisine])
+    ]
+    raw_amenities = [
+        item for s in summaries for item in (s.amenities or []) if item
+    ]
+    amenity_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_amenity_options(raw_amenities)
+    ]
 
     min_budget_val = min(s.min_budget_vnd for s in summaries)
     max_budget_val = max(s.max_budget_vnd for s in summaries)
     max_cap_val = max(s.max_capacity for s in summaries)
 
     return FilterOptionsOut(
-        districts=districts,
-        cuisines=cuisines,
-        amenities=sorted(amenities_set),
+        districts=[opt.label_vi for opt in district_options],
+        cuisines=[opt.label_vi for opt in cuisine_options],
+        amenities=[opt.label_vi for opt in amenity_options],
+        district_options=district_options,
+        cuisine_options=cuisine_options,
+        amenity_options=amenity_options,
         min_budget_vnd=min_budget_val,
         max_budget_vnd=max_budget_val,
         max_capacity=max_cap_val,
@@ -636,51 +660,22 @@ def list_approved_venues(
 
     clean_district = (
         district.strip()
-        if district and district.strip().lower() not in ("", "all", "tat-ca")
+        if district
+        and district.strip().lower() not in ("", "all", "tat-ca", "tất cả khu vực", "tất cả")
         else None
     )
     clean_cuisine = (
         cuisine.strip()
-        if cuisine and cuisine.strip().lower() not in ("", "all", "tat-ca")
+        if cuisine and cuisine.strip().lower() not in ("", "all", "tat-ca", "tất cả")
         else None
     )
     clean_q = q.strip() if q and q.strip() else None
     clean_amenity = (
         amenity.strip()
-        if amenity and amenity.strip().lower() not in ("", "all", "tat-ca")
+        if amenity
+        and amenity.strip().lower() not in ("", "all", "tat-ca", "tất cả tiện ích", "tất cả")
         else None
     )
-
-    CUISINE_SYNONYMS = {
-        "món việt": "Việt",
-        "món nhật": "Nhật",
-        "món chay": "Chay",
-        "nướng": "Nướng",
-        "lẩu": "Lẩu",
-        "hải sản": "Hải sản",
-    }
-    AMENITY_SYNONYMS = {
-        "bãi đỗ xe": ["chỗ đậu ô tô", "bãi đỗ xe"],
-        "sân vườn": ["bàn ngoài trời", "sân vườn"],
-        "phòng vip": ["phòng riêng", "phòng vip"],
-    }
-
-    if clean_district:
-        district_aliases = {f"quận {n}": f"District {n}" for n in range(1, 13)}
-        district_aliases.update({"bình thạnh": "Binh Thanh", "phú nhuận": "Phu Nhuan", "tân bình": "Tan Binh", "thủ đức": "Thu Duc"})
-        district_aliases.update({value.lower(): key for key, value in tuple(district_aliases.items())})
-        alias = district_aliases.get(clean_district.lower())
-        if alias:
-            query = query.filter(or_(VenueModel.district.ilike(clean_district), VenueModel.district.ilike(alias)))
-        else:
-            query = query.filter(VenueModel.district.ilike(f"%{clean_district}%"))
-
-    if clean_cuisine:
-        effective_cuisine = CUISINE_SYNONYMS.get(clean_cuisine.lower(), clean_cuisine)
-        cuisine_aliases = {"món việt": "Vietnamese", "món nhật": "Japanese", "món chay": "Vegetarian", "hải sản": "Seafood", "nướng": "BBQ", "lẩu": "Hotpot"}
-        cuisine_aliases.update({"vietnamese": "Việt", "japanese": "Nhật", "vegetarian": "Chay", "seafood": "Hải sản", "bbq": "Nướng", "hotpot": "Lẩu"})
-        alias = cuisine_aliases.get(clean_cuisine.lower(), effective_cuisine)
-        query = query.filter(or_(VenueModel.cuisine.ilike(f"%{effective_cuisine}%"), VenueModel.cuisine.ilike(f"%{alias}%")))
 
     if min_budget is not None:
         query = query.filter(VenueModel.max_budget_vnd >= min_budget)
@@ -705,32 +700,39 @@ def list_approved_venues(
             )
             .distinct()
         )
-        query = query.filter(
-            or_(
-                VenueModel.name.ilike(like_pattern),
-                VenueModel.tagline.ilike(like_pattern),
-                VenueModel.description.ilike(like_pattern),
-                VenueModel.cuisine.ilike(like_pattern),
-                VenueModel.district.ilike(like_pattern),
-                VenueModel.address.ilike(like_pattern),
-                VenueModel.id.in_(matching_dish_venue_ids),
+        q_clauses = [
+            VenueModel.name.ilike(like_pattern),
+            VenueModel.tagline.ilike(like_pattern),
+            VenueModel.description.ilike(like_pattern),
+            VenueModel.cuisine.ilike(like_pattern),
+            VenueModel.district.ilike(like_pattern),
+            VenueModel.address.ilike(like_pattern),
+            VenueModel.id.in_(matching_dish_venue_ids),
+        ]
+        q_district_aliases = district_query_aliases(clean_q)
+        if q_district_aliases:
+            q_clauses.extend(
+                VenueModel.district.ilike(alias) for alias in q_district_aliases
             )
-        )
+        query = query.filter(or_(*q_clauses))
 
     candidates = query.all()
 
+    if clean_district:
+        candidates = [
+            v for v in candidates if district_matches(v.district, clean_district)
+        ]
+
+    if clean_cuisine:
+        candidates = [
+            v for v in candidates if cuisine_matches(v.cuisine, clean_cuisine)
+        ]
+
     if clean_amenity:
-        amenity_needles = AMENITY_SYNONYMS.get(
-            clean_amenity.lower(), [clean_amenity.lower()]
-        )
         candidates = [
             v
             for v in candidates
-            if any(
-                needle in (item or "").lower()
-                for item in (v.amenities or [])
-                for needle in amenity_needles
-            )
+            if amenity_matches(list(v.amenities or []), clean_amenity)
         ]
 
     if private_room:
