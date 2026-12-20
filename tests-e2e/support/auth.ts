@@ -44,8 +44,12 @@ export async function apiRegisterCustomer(
     return { access_token: loggedIn.access_token, user_id: loggedIn.user_id, email }
   }
   expect(res.status(), `register failed for ${email}: ${await res.text()}`).toBe(201)
-  const body = await res.json()
-  return { access_token: body.access_token, user_id: body.user_id, email: body.email }
+  const mailbox = await request.get(`${API_URL}/__test__/verification-token?email=${encodeURIComponent(email)}`)
+  expect(mailbox.ok()).toBeTruthy()
+  const { token } = await mailbox.json()
+  expect((await request.post(`${API_URL}/api/auth/verify-email`, { data: { token } })).ok()).toBeTruthy()
+  const loggedIn = await apiLogin(request, email, options?.password ?? SEED_PASSWORD, 'web')
+  return { access_token: loggedIn.access_token, user_id: loggedIn.user_id, email }
 }
 
 export async function signInCustomer(page: Page, email: string, password = SEED_PASSWORD) {
