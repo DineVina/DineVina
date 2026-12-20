@@ -219,3 +219,20 @@ def test_cancellation_upgrade_after_existing_f4_f8_migrations(db, tmp_path):
         assert inspect(conn).has_table("cancellation_emails")
         columns = {col["name"] for col in inspect(conn).get_columns("reservations")}
         assert "customer_email" in columns
+
+
+def test_verification_upgrade_keeps_existing_accounts_active(db, tmp_path):
+    import shutil
+
+    for path in sorted(VERSIONS.glob('*.sql')):
+        if path.name < '0006_':
+            shutil.copyfile(path, tmp_path / path.name)
+    with db.connect() as conn:
+        assert apply_migrations(conn, tmp_path) == 5
+    with db.begin() as conn:
+        conn.execute(text("INSERT INTO users (id, email, full_name, password_hash) VALUES ('legacy-user', 'legacy@example.test', 'Legacy User', 'hash')"))
+    with db.connect() as conn:
+        assert apply_migrations(conn, VERSIONS) == 1
+        assert apply_migrations(conn, VERSIONS) == 0
+        assert inspect(conn).has_table('email_verification_tokens')
+        assert conn.execute(text("SELECT status FROM users WHERE id = 'legacy-user'")).scalar_one() == 'active'

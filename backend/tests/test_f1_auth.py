@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
 from app.auth_service import request_password_reset, verify_password
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
@@ -13,6 +14,20 @@ from app.models import (
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def verification_mail(monkeypatch):
+    tokens = {}
+    monkeypatch.setattr("app.email_verification._send_verification_email", lambda user, token: tokens.update({user.email: token}))
+    return tokens
+
+
+def _verify_login(email, password, tokens, portal="web"):
+    assert client.post("/api/auth/verify-email", json={"token": tokens[email]}).status_code == 200
+    result = client.post("/api/auth/login", json={"identifier": email, "password": password, "portal": portal})
+    assert result.status_code == 200, result.text
+    return result.json()
 
 
 def _unique_email(prefix: str = "cust") -> str:
@@ -45,7 +60,7 @@ def test_seeded_accounts_for_all_three_roles_and_memberships() -> None:
         assert {"v-hcmc-001", "v-hcmc-002"} <= venues
 
 
-def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid() -> None:
+def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid(verification_mail) -> None:
     ensure_db_seeded()
     email = _unique_email("reg")
     phone = _unique_phone()
@@ -83,7 +98,8 @@ def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid() 
         },
     )
     assert ok.status_code == 201, ok.text
-    data = ok.json()
+    assert ok.json()["status"] == "verification_required"
+    data = _verify_login(email, "Password1", verification_mail)
     assert data["role"] == "customer"
     assert data["email"] == email
     assert data["phone"] == phone
@@ -108,7 +124,7 @@ def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid() 
     assert dup.json()["detail"]["code"] == "EMAIL_TAKEN"
 
 
-def test_login_with_email_or_phone_lockout_and_portal_isolation() -> None:
+def test_login_with_email_or_phone_lockout_and_portal_isolation(verification_mail) -> None:
     ensure_db_seeded()
     email = _unique_email("login")
     phone = _unique_phone()
@@ -122,6 +138,7 @@ def test_login_with_email_or_phone_lockout_and_portal_isolation() -> None:
         },
     )
     assert reg.status_code == 201
+    _verify_login(email, "Password1", verification_mail)
 
     ok_phone = client.post(
         "/api/auth/login",
@@ -162,7 +179,7 @@ def test_login_with_email_or_phone_lockout_and_portal_isolation() -> None:
     assert locked.json()["detail"]["code"] == "ACCOUNT_LOCKED"
 
 
-def test_partner_registration_creates_draft_venue_and_db_membership() -> None:
+def test_partner_registration_creates_draft_venue_and_db_membership(verification_mail) -> None:
     ensure_db_seeded()
     email = _unique_email("preg")
     phone = _unique_phone()
@@ -193,6 +210,7 @@ def test_partner_registration_creates_draft_venue_and_db_membership() -> None:
     assert res.status_code == 201, res.text
     venue_id = res.json()["venue_id"]
     user_id = res.json()["user_id"]
+    _verify_login(email, "StrongPass1", verification_mail, "partner")
 
     try:
         with SessionLocal() as db:
@@ -226,7 +244,7 @@ def test_partner_registration_creates_draft_venue_and_db_membership() -> None:
             db.commit()
 
 
-def test_profile_get_and_update_me_and_cannot_escalate_role() -> None:
+def test_profile_get_and_update_me_and_cannot_escalate_role(verification_mail) -> None:
     ensure_db_seeded()
     anon = TestClient(app)
     assert anon.get("/api/me").status_code == 401
@@ -243,7 +261,7 @@ def test_profile_get_and_update_me_and_cannot_escalate_role() -> None:
         },
     )
     assert reg.status_code == 201
-    token = reg.json()["access_token"]
+    token = _verify_login(email, "Password1", verification_mail)["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     get_res = client.get("/api/me", headers=headers)
@@ -269,7 +287,7 @@ def test_profile_get_and_update_me_and_cannot_escalate_role() -> None:
     assert updated["role"] == "customer"
 
 
-def test_password_reset_is_single_use_and_revokes_existing_sessions() -> None:
+def test_password_reset_is_single_use_and_revokes_existing_sessions(verification_mail) -> None:
     ensure_db_seeded()
     email = _unique_email("reset")
     reg = client.post(
@@ -282,7 +300,8 @@ def test_password_reset_is_single_use_and_revokes_existing_sessions() -> None:
         },
     )
     assert reg.status_code == 201
-    old_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    token = _verify_login(email, "OldPassword1", verification_mail)["access_token"]
+    old_headers = {"Authorization": f"Bearer {token}"}
     assert client.get("/api/me", headers=old_headers).status_code == 200
 
     # HTTP endpoint never leaks whether an account exists
@@ -348,7 +367,7 @@ def test_password_reset_is_single_use_and_revokes_existing_sessions() -> None:
     assert expired_res.json()["detail"]["code"] == "INVALID_RESET_TOKEN"
 
 
-def test_revoking_db_membership_immediately_blocks_partner_access() -> None:
+def test_revoking_db_membership_immediately_blocks_partner_access(verification_mail) -> None:
     ensure_db_seeded()
     email = _unique_email("revoke")
     reg = client.post(
@@ -364,6 +383,7 @@ def test_revoking_db_membership_immediately_blocks_partner_access() -> None:
     assert reg.status_code == 201
     user_id = reg.json()["user_id"]
     venue_id = reg.json()["venue_id"]
+    _verify_login(email, "StrongPass1", verification_mail, "partner")
 
     try:
         login = client.post(
