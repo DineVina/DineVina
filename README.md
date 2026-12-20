@@ -19,7 +19,7 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 
 | Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |
 | --- | --- | --- | --- | --- |
-| Customer | <https://dinevina-demo.duckdns.org> | <http://127.0.0.1:5173> | `apps/web` | Discovery, booking flow, customer reservations (`/api/venues`, `/api/reservations`) |
+| Customer | <https://dinevina.duckdns.org> | <http://127.0.0.1:5173> | `apps/web` | Discovery, booking flow, customer reservations (`/api/venues`, `/api/reservations`) |
 | Partner (`partner_staff`) | <https://dinevina-partner.duckdns.org> | <http://127.0.0.1:5174> | `apps/partner` | Reservation queue F5, availability & dashboard F7 (`/api/partner/*`) |
 | Admin (`administrator`) | <https://dinevina-admin.duckdns.org> | <http://127.0.0.1:5175> | `apps/admin` | Cross-venue support lookup, immutable audit logs, RBAC probe (`/api/admin/*`) |
 
@@ -136,7 +136,7 @@ Notes on backend test isolation and skipped tests:
 ## Repository map
 
 ```text
-apps/web/                 Customer SPA (https://dinevina-demo.duckdns.org)
+apps/web/                 Customer SPA (https://dinevina.duckdns.org)
 apps/partner/             Partner Portal SPA (https://dinevina-partner.duckdns.org)
 apps/admin/               Admin Portal SPA (https://dinevina-admin.duckdns.org)
 packages/shared/          Shared types, API clients, components, and styles

@@ -1,5 +1,7 @@
 # ADR 0003: Monorepo role-separated portals on GCP subdomains and cross-origin backend auth
 
+> Domain update: the current customer portal is [dinevina.duckdns.org](https://dinevina.duckdns.org/). References to the former domain below preserve the original decision and deployment history.
+
 Status: Proposed
 
 ## Context
