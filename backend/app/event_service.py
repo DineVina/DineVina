@@ -594,20 +594,21 @@ def create_event_inquiry(
         updated_at=now,
     )
     db.add(row)
-    db.add(
-        EventActivityModel(
-            id=f"eva-{uuid4().hex[:16]}",
-            inquiry_id=row.id,
-            actor_id=actor.user_id,
-            actor_role=actor.role,
-            action="submitted",
-            from_status=None,
-            to_status=STATUS_SUBMITTED,
-            message=payload.special_needs.strip() or f"Gửi yêu cầu tiệc: {payload.occasion}",
-            created_at=now,
-        )
-    )
     try:
+        db.flush()
+        db.add(
+            EventActivityModel(
+                id=f"eva-{uuid4().hex[:16]}",
+                inquiry_id=row.id,
+                actor_id=actor.user_id,
+                actor_role=actor.role,
+                action="submitted",
+                from_status=None,
+                to_status=STATUS_SUBMITTED,
+                message=payload.special_needs.strip() or f"Gửi yêu cầu tiệc: {payload.occasion}",
+                created_at=now,
+            )
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -933,6 +934,7 @@ def partner_send_proposal(
         created_at=now,
     )
     db.add(proposal)
+    db.flush()
     prev = row.status
     row.status = STATUS_PROPOSAL_SENT
     _record_activity(
