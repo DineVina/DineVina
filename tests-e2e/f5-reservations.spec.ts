@@ -44,9 +44,12 @@ async function signIn(page: Page, email: string) {
   await signInCustomer(page, email)
 }
 
-async function openGuestBooking(page: Page) {
+async function openGuestBooking(page: Page, venueName?: string) {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Đặt chỗ', exact: true }).first().press('Enter')
+  const bookButton = venueName
+    ? page.locator('article').filter({ hasText: venueName }).getByRole('button', { name: 'Đặt chỗ', exact: true })
+    : page.getByRole('button', { name: 'Đặt chỗ', exact: true }).first()
+  await bookButton.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
   await expect(dialog).toBeInViewport({ ratio: 0.95 })
   await selectFutureDate(dialog)
@@ -69,7 +72,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('guest selects an API slot, then the customer creates, tracks and cancels their own reservation', async ({ page, request }) => {
-  await openGuestBooking(page)
+  await openGuestBooking(page, 'Nhà Hàng Việt Xưa Sài Gòn')
   const email = `f5-${randomUUID()}@example.test`
   const dialog = await selectSlotAndSignIn(page, email, request)
   await dialog.getByLabel('Email nhận thông báo (không bắt buộc)').fill(email)
@@ -356,6 +359,6 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     page.getByRole('button', { name: 'Xác nhận hủy đơn' }).click(),
   ])
   expect(response.status()).toBe(200)
-  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'partner-demo' })
+  expect(response.request().postDataJSON()).toMatchObject({ reason: message, partner_name: 'Quản lý Nhà hàng Demo' })
   await expect(card).toContainText('Nhà hàng hủy')
 })

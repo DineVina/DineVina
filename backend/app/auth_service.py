@@ -407,6 +407,7 @@ def register_partner(
     db.add(venue)
     db.flush()
     db.add(rev)
+    db.flush()
     db.add(membership)
     db.add(audit)
     db.commit()

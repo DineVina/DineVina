@@ -3,8 +3,8 @@
 **Performed by:** Lương Thiện Nhân | **Reviewed by:** Nguyễn Trung Kiên | **Edited by:** Lương Thiện Nhân
 
 **Spec Reference:** [spec.md](./spec.md)  
-**Status:** Implemented (Backend + `PartnerF7.tsx`); Contract/Clock/Concurrency Fixes Open (`#93`–`#96`)  
-**Implementation Branch:** `feat/PA4_F7_Nhan`  
+**Status:** Implemented & Reconciled (`#88`, `#93`–`#96`)  
+**Implementation Branch:** `feat/PA4_F7_UCP04`  
 **Research/Docs Branch:** `research/PA4_Nhan`  
 **Baseline:** `origin/dev` at `4072ede`, reconciled against `origin/dev` (`cc3352b`) on 2026-12-18 (`#98`)
 
@@ -140,10 +140,13 @@ The implementation must work with PostgreSQL through `compose.yaml` and with the
 
 | File | Responsibility |
 | --- | --- |
-| `frontend/src/PartnerF7.tsx` | Combined Partner Dashboard (`Tổng quan`) and Availability/Blocked-slot editor (`Giờ & sức chứa`) with typed F7 API calls and actor headers (`<= 20 KB` modular file, replacing the earlier split draft of `availabilityApi.ts`, `PartnerAvailability.tsx`, and `PartnerDashboard.tsx`). |
-| `frontend/src/staffReservations.css` | Shared responsive accessible styles for partner/admin operational screens (replacing `partnerF7.css`). |
-| `frontend/src/App.tsx` & `frontend/src/WorkspaceModal.tsx` | Lazy-load `PartnerF7Modal` from the partner workspace without disturbing customer discovery behavior. |
-| `frontend/tests-e2e/f7-partner-dashboard.spec.ts` | Canonical Playwright E2E spec verifying F7 workspace navigation and public availability endpoint (`src/specs/004-.../tests-e2e/` holds spec snapshot). |
+| `apps/partner/src/PartnerF7Panel.tsx` | State orchestration and error/notice handling for Partner Dashboard & Availability (`<= 20 KB`). |
+| `apps/partner/src/PartnerAvailabilityTab.tsx` | Weekly hours/capacity editor, revision/timestamp bar, stale-revision refresh CTA, blocked-slot form, confirmed conflict details, and cancelled block audit toggle (`<= 20 KB`). |
+| `apps/partner/src/PartnerDashboardTab.tsx` | Dashboard summary cards, `status`/`date`/`query` filters, and paginated reservation/event queues (`<= 20 KB`). |
+| `packages/shared/src/api/partnerAvailabilityApi.ts` | Typed F7 API clients and actor header helpers. |
+| `packages/shared/src/styles/base.css` & `staffReservations.css` | Shared responsive accessible styles for partner/admin operational screens (`360px` & `1280px`). |
+| `apps/web/src/BookingModal.tsx` & `packages/shared/src/api/reservationApi.ts` | Handles `Past`, `Blocked`, `Sold out`, `Available` statuses and `SLOT_BLOCKED` / `VENUE_CLOSED` error feedback. |
+| `tests-e2e/f7-partner-dashboard.spec.ts` | Canonical Playwright E2E spec verifying F7 workspace navigation, UC-P04 CRUD/reload persistence, F5 booking enforcement, 360px layout, and public availability endpoint. |
 
 The existing frontend is a monolithic React prototype. F7 components will therefore be modular but integrated through the current workspace modal rather than introducing a new router dependency.
 
@@ -166,8 +169,8 @@ The existing frontend is a monolithic React prototype. F7 components will theref
 7. closed weekday returns empty slots with reason;
 8. blocked-slot creation affects public availability;
 9. overlapping blocks return `409 BLOCKED_SLOT_OVERLAP`;
-10. confirmed-reservation overlap returns `409 BLOCKED_SLOT_CONFLICT` with IDs;
-11. capacity reduction below active holds returns `409 CAPACITY_CONFLICT`;
+10. confirmed-reservation overlap returns `409 CONFIRMED_RESERVATION_CONFLICT` with IDs/codes;
+11. capacity reduction below active holds returns `409 CAPACITY_REDUCTION_CONFLICT`;
 12. dashboard returns persisted summary/queues, filters, empty states, and pagination validation.
 
 ### 5.2 Frontend verification

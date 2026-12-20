@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -216,8 +216,9 @@ def seed_f7_availability_dashboard(
         db.query(VenueAvailabilitySettingsModel).delete()
         db.commit()
 
-    now = datetime.now(UTC)
-    today = date.today()
+    now_vn = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
+    today = now_vn.date()
+    now = now_vn.astimezone(UTC)
     inserted_settings = 0
     inserted_reservations = 0
     inserted_events = 0
@@ -277,8 +278,10 @@ def seed_f7_availability_dashboard(
         reserved_date = today + timedelta(days=item["day_offset"])
         deadline = now + timedelta(minutes=item.get("response_minutes", 30))
         reservation_dt = datetime.combine(
-            reserved_date, time.fromisoformat(item["reserved_time"]), tzinfo=UTC
-        )
+            reserved_date,
+            time.fromisoformat(item["reserved_time"]),
+            tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"),
+        ).astimezone(UTC)
         db.add(
             ReservationModel(
                 id=item["id"],

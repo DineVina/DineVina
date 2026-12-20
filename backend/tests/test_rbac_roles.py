@@ -186,6 +186,22 @@ def test_administrator_rbac_matrix() -> None:
         ("POST", "/api/partner/reservations/res-demo-001/cancel", {"reason": "no"}),
         ("POST", "/api/partner/reservations/res-demo-001/check-in", None),
         ("POST", "/api/partner/reservations/res-demo-001/no-show", {"reason": "no"}),
+        (
+            "PUT",
+            "/api/partner/venues/v-hcmc-001/availability-settings",
+            {"default_slot_capacity": 20, "operating_hours": []},
+        ),
+        (
+            "POST",
+            "/api/partner/venues/v-hcmc-001/blocked-slots",
+            {
+                "blocked_date": "2027-01-05",
+                "start_time": "18:00",
+                "end_time": "19:00",
+                "reason": "test",
+            },
+        ),
+        ("DELETE", "/api/partner/venues/v-hcmc-001/blocked-slots/f7-block-001", None),
     ):
         res = client.request(method, path, json=payload, headers=admin_headers)
         assert res.status_code == 403
