@@ -1,5 +1,6 @@
 import { teamMembers } from '@dinevina/shared'
 import './about.css'
+import { useRevealOnScroll } from './demoInitialData'
 import duyPhoto from './assets/team/duy.webp'
 import kienPhoto from './assets/team/kien.webp'
 import ngocPhoto from './assets/team/ngoc.webp'
@@ -24,6 +25,8 @@ const pillars = [
 ]
 
 export default function AboutContent() {
+  // App mounts its reveal observer while the session check is still pending, before this page exists.
+  useRevealOnScroll('about')
   return (
     <section className="about-section about-v2">
       <div className="content-width">
