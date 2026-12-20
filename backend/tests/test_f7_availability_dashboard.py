@@ -1,11 +1,17 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from app import availability_service
-from app.database import SessionLocal
+from app.availability_service import VN_TZ
+from app.database import SessionLocal, engine
 from app.main import app, ensure_db_seeded
-from app.models import ReservationModel, ReservationStatusHistoryModel
+from app.models import (
+    ReservationModel,
+    ReservationStatusHistoryModel,
+    VenueBlockedSlotModel,
+)
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -28,7 +34,10 @@ def _cleanup_f7_test_rows() -> None:
         test_ids = [
             row_id
             for (row_id,) in db.query(ReservationModel.id)
-            .filter(ReservationModel.id.like(f"{TEST_RESERVATION_PREFIX}%"))
+            .filter(
+                ReservationModel.id.like(f"{TEST_RESERVATION_PREFIX}%")
+                | ReservationModel.customer_id.like(f"{TEST_RESERVATION_PREFIX}%")
+            )
             .all()
         ]
         if test_ids:
@@ -38,7 +47,10 @@ def _cleanup_f7_test_rows() -> None:
             db.query(ReservationModel).filter(
                 ReservationModel.id.in_(test_ids)
             ).delete(synchronize_session=False)
-            db.commit()
+        db.query(VenueBlockedSlotModel).filter(
+            VenueBlockedSlotModel.created_by == "partner-f7-test"
+        ).delete(synchronize_session=False)
+        db.commit()
 
 
 @pytest.fixture(autouse=True)
@@ -84,10 +96,10 @@ def _insert_reservation(
                 special_requests="",
                 status=status,
                 idempotency_key=f"key-{reservation_id}",
-                response_deadline=response_deadline,
-                cancellation_deadline=now + timedelta(days=1),
-                created_at=now,
-                updated_at=now,
+                response_deadline=response_deadline.astimezone(UTC),
+                cancellation_deadline=(now + timedelta(days=1)).astimezone(UTC),
+                created_at=now.astimezone(UTC),
+                updated_at=now.astimezone(UTC),
             )
         )
         db.commit()
@@ -109,7 +121,14 @@ def _settings_payload(capacity: int = 24) -> dict:
 
 
 def _future_iso(days: int) -> str:
-    return (date.today() + timedelta(days=days)).isoformat()
+    return (datetime.now(VN_TZ).date() + timedelta(days=days)).isoformat()
+
+
+def _open_future_date(days: int = 12) -> date:
+    target = datetime.now(VN_TZ).date() + timedelta(days=days)
+    if target.weekday() == 0:
+        target += timedelta(days=1)
+    return target
 
 
 def _reset_settings() -> dict:
@@ -195,12 +214,74 @@ def test_availability_settings_validate_time_and_capacity_bounds() -> None:
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "CAPACITY_EXCEEDS_MAXIMUM"
 
+    partial_payload = _settings_payload()
+    partial_payload["operating_hours"] = partial_payload["operating_hours"][:6]
+    partial_res = client.put(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=PARTNER_HEADERS,
+        json=partial_payload,
+    )
+    assert partial_res.status_code == 422
+    assert partial_res.json()["detail"]["code"] == "MISSING_OPERATING_DAYS"
+
+
+def test_uc_p04_admin_write_blocked_and_uneditable_venue_rejected() -> None:
+    admin_put = client.put(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=ADMIN_HEADERS,
+        json=_settings_payload(),
+    )
+    assert admin_put.status_code == 403
+    assert admin_put.json()["detail"]["code"] == "FORBIDDEN_ROLE"
+
+    unapproved_headers = {
+        "X-User-Id": "partner-f7-test",
+        "X-User-Role": "partner_staff",
+        "X-Partner-Venues": "v-unapproved-001",
+    }
+    unapproved_put = client.put(
+        "/api/partner/venues/v-unapproved-001/availability-settings",
+        headers=unapproved_headers,
+        json=_settings_payload(),
+    )
+    assert unapproved_put.status_code == 409
+    assert unapproved_put.json()["detail"]["code"] == "VENUE_NOT_EDITABLE"
+
+
+def test_capacity_reduction_conflict_preserves_settings() -> None:
+    _reset_settings()
+    target_date = _open_future_date(16).isoformat()
+    now = datetime.now(VN_TZ).replace(microsecond=0)
+    _insert_reservation(
+        reservation_id="f7-test-cap-hold",
+        reservation_code="DVF7CAP1",
+        status="Confirmed",
+        reserved_date=target_date,
+        reserved_time="19:00",
+        response_deadline=now + timedelta(hours=1),
+        now=now,
+        party_size=12,
+    )
+    conflict = client.put(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=PARTNER_HEADERS,
+        json=_settings_payload(capacity=10),
+    )
+    assert conflict.status_code == 409
+    detail = conflict.json()["detail"]
+    assert detail["code"] == "CAPACITY_REDUCTION_CONFLICT"
+    assert detail["conflict"]["reserved_seats"] >= 12
+
+    current = client.get(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=PARTNER_HEADERS,
+    ).json()
+    assert current["default_slot_capacity"] == 24
+
 
 def test_blocked_slot_lifecycle_and_public_availability() -> None:
     _reset_settings()
-    target_date = date.today() + timedelta(days=12)
-    if target_date.weekday() == 0:  # The test settings close the venue on Mondays.
-        target_date += timedelta(days=1)
+    target_date = _open_future_date(12)
     blocked_date = target_date.isoformat()
     payload = {
         "blocked_date": blocked_date,
@@ -213,23 +294,6 @@ def test_blocked_slot_lifecycle_and_public_availability() -> None:
         headers=PARTNER_HEADERS,
         json=payload,
     )
-    assert created.status_code in (201, 409), created.text
-    if created.status_code == 409:
-        existing = client.get(
-            f"/api/partner/venues/{VENUE_ID}/blocked-slots?status=all",
-            headers=PARTNER_HEADERS,
-        ).json()
-        for row in existing:
-            if row["blocked_date"] == blocked_date and row["start_time"] == "18:00":
-                client.delete(
-                    f"/api/partner/venues/{VENUE_ID}/blocked-slots/{row['id']}",
-                    headers=PARTNER_HEADERS,
-                )
-        created = client.post(
-            f"/api/partner/venues/{VENUE_ID}/blocked-slots",
-            headers=PARTNER_HEADERS,
-            json=payload,
-        )
     assert created.status_code == 201, created.text
     block = created.json()
     assert block["status"] == "Active"
@@ -247,9 +311,9 @@ def test_blocked_slot_lifecycle_and_public_availability() -> None:
     )
     assert availability.status_code == 200
     slots = {row["time"]: row for row in availability.json()["slots"]}
-    assert slots["18:00"]["status"] == "blocked"
-    assert slots["19:00"]["status"] == "blocked"
-    assert slots["19:30"]["status"] == "available"
+    assert slots["18:00"]["status"] == "Blocked"
+    assert slots["19:00"]["status"] == "Blocked"
+    assert slots["19:30"]["status"] == "Available"
 
     cancelled = client.delete(
         f"/api/partner/venues/{VENUE_ID}/blocked-slots/{block['id']}",
@@ -264,11 +328,70 @@ def test_blocked_slot_lifecycle_and_public_availability() -> None:
     assert cancelled_again.status_code == 200
 
 
+def test_blocked_slot_rejects_past_range_and_warns_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _reset_settings()
+    open_day = _open_future_date(5)
+    fixed_now = datetime.combine(open_day, datetime.min.time(), tzinfo=VN_TZ).replace(
+        hour=14, minute=15
+    )
+    monkeypatch.setattr(availability_service, "_now", lambda: fixed_now)
+
+    past_day = client.post(
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots",
+        headers=PARTNER_HEADERS,
+        json={
+            "blocked_date": (open_day - timedelta(days=1)).isoformat(),
+            "start_time": "18:00",
+            "end_time": "19:00",
+            "reason": "Past date",
+        },
+    )
+    assert past_day.status_code == 422
+    assert past_day.json()["detail"]["code"] == "PAST_DATE"
+
+    past_time = client.post(
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots",
+        headers=PARTNER_HEADERS,
+        json={
+            "blocked_date": open_day.isoformat(),
+            "start_time": "14:00",
+            "end_time": "15:00",
+            "reason": "Already started",
+        },
+    )
+    assert past_time.status_code == 422
+    assert past_time.json()["detail"]["code"] == "PAST_DATETIME"
+
+    _insert_reservation(
+        reservation_id="f7-test-pending-warn",
+        reservation_code="DVF7WARN",
+        status="Pending confirmation",
+        reserved_date=(open_day + timedelta(days=1)).isoformat(),
+        reserved_time="18:00",
+        response_deadline=fixed_now + timedelta(minutes=20),
+        now=fixed_now,
+    )
+    pending_warn = client.post(
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots",
+        headers=PARTNER_HEADERS,
+        json={
+            "blocked_date": (open_day + timedelta(days=1)).isoformat(),
+            "start_time": "18:00",
+            "end_time": "19:00",
+            "reason": "VIP buyout",
+        },
+    )
+    assert pending_warn.status_code == 201, pending_warn.text
+    assert "f7-test-pending-warn" in pending_warn.json()["affected_pending_reservation_ids"]
+
+
 def test_confirmed_reservation_prevents_blocking() -> None:
     _reset_settings()
     blocked_date = _future_iso(14)
     reservation_id = "f7-test-confirmed-conflict"
-    now = datetime.now(UTC).replace(microsecond=0)
+    now = datetime.now(VN_TZ).replace(microsecond=0)
     _insert_reservation(
         reservation_id=reservation_id,
         reservation_code="DVF7CONF",
@@ -295,13 +418,12 @@ def test_confirmed_reservation_prevents_blocking() -> None:
     body = response.json()["detail"]
     assert body["code"] == "CONFIRMED_RESERVATION_CONFLICT"
     assert reservation_id in body["conflicting_reservation_ids"]
+    assert "DVF7CONF" in body["conflicting_reservation_codes"]
 
 
 def test_public_availability_capacity_and_closed_day() -> None:
     _reset_settings()
-    open_day = date.today() + timedelta(days=15)
-    if open_day.weekday() == 0:
-        open_day += timedelta(days=1)
+    open_day = _open_future_date(15)
     open_date = open_day.isoformat()
     response = client.get(
         f"/api/venues/{VENUE_ID}/availability?date={open_date}&party_size=4"
@@ -311,20 +433,166 @@ def test_public_availability_capacity_and_closed_day() -> None:
     assert data["slot_granularity_minutes"] == 30
     assert data["slots"]
     assert all(row["total_capacity"] == 24 for row in data["slots"])
-    assert any(row["status"] == "available" for row in data["slots"])
+    assert any(row["status"] == "Available" for row in data["slots"])
 
-    monday_offset = (0 - date.today().weekday()) % 7 or 7
-    monday = (date.today() + timedelta(days=monday_offset)).isoformat()
+    monday_offset = (0 - datetime.now(VN_TZ).date().weekday()) % 7 or 7
+    monday = (datetime.now(VN_TZ).date() + timedelta(days=monday_offset)).isoformat()
     closed = client.get(f"/api/venues/{VENUE_ID}/availability?date={monday}")
     assert closed.status_code == 200
     assert closed.json()["slots"] == []
     assert closed.json()["closed_reason"]
 
 
+def test_public_availability_marks_today_past_slots_in_vietnam_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _reset_settings()
+    open_day = _open_future_date(6)
+    fixed_now = datetime.combine(open_day, datetime.min.time(), tzinfo=VN_TZ).replace(
+        hour=14, minute=0
+    )
+    monkeypatch.setattr(availability_service, "_now", lambda: fixed_now)
+
+    today_res = client.get(
+        f"/api/venues/{VENUE_ID}/availability?date={open_day.isoformat()}&party_size=2"
+    )
+    assert today_res.status_code == 200
+    today_slots = {row["time"]: row["status"] for row in today_res.json()["slots"]}
+    assert today_slots["13:30"] == "Past"
+    assert today_slots["14:00"] == "Past"
+    assert today_slots["14:30"] == "Available"
+
+    next_open = open_day + timedelta(days=1)
+    if next_open.weekday() == 0:
+        next_open += timedelta(days=1)
+    future_res = client.get(
+        f"/api/venues/{VENUE_ID}/availability?date={next_open.isoformat()}&party_size=2"
+    )
+    assert future_res.status_code == 200
+    assert all(row["status"] != "Past" for row in future_res.json()["slots"])
+
+
+def test_f5_booking_and_confirm_enforce_f7_hours_capacity_and_blocks() -> None:
+    _reset_settings()
+    target_day = _open_future_date(18)
+    target_date = target_day.isoformat()
+    f7_customer = {"X-User-Id": "f7-test-cust-sync", "X-User-Role": "customer"}
+
+    # Narrow Tuesday..Sunday opening hours to 17:00-21:00 and capacity to 8
+    narrowed = _settings_payload(capacity=8)
+    for row in narrowed["operating_hours"]:
+        if row["is_active"]:
+            row["open_time"] = "17:00"
+            row["close_time"] = "21:00"
+    saved = client.put(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=PARTNER_HEADERS,
+        json=narrowed,
+    )
+    assert saved.status_code == 200
+
+    # Outside newly configured hours (11:00 < 17:00) -> 422 INVALID_SLOT
+    outside = client.post(
+        "/api/reservations",
+        headers=f7_customer,
+        json={
+            "venue_id": VENUE_ID,
+            "reserved_date": target_date,
+            "reserved_time": "11:00",
+            "party_size": 2,
+            "customer_name": "Sync Guest",
+            "customer_phone": "0901112233",
+        },
+    )
+    assert outside.status_code == 422
+    assert outside.json()["detail"]["code"] == "INVALID_SLOT"
+
+    # Exceeds F7 default_slot_capacity=8 even though venue.max_capacity=120 -> 409 SLOT_FULL
+    over_cap = client.post(
+        "/api/reservations",
+        headers=f7_customer,
+        json={
+            "venue_id": VENUE_ID,
+            "reserved_date": target_date,
+            "reserved_time": "18:00",
+            "party_size": 10,
+            "customer_name": "Sync Guest",
+            "customer_phone": "0901112233",
+        },
+    )
+    assert over_cap.status_code == 409
+    assert over_cap.json()["detail"]["code"] == "SLOT_FULL"
+
+    # Create valid pending reservation at 19:00, then block 19:00-19:30 -> confirm blocked
+    pending = client.post(
+        "/api/reservations",
+        headers=f7_customer,
+        json={
+            "venue_id": VENUE_ID,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "party_size": 4,
+            "customer_name": "Sync Guest",
+            "customer_phone": "0901112233",
+        },
+    )
+    assert pending.status_code == 201, pending.text
+    res_id = pending.json()["id"]
+
+    block = client.post(
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots",
+        headers=PARTNER_HEADERS,
+        json={
+            "blocked_date": target_date,
+            "start_time": "19:00",
+            "end_time": "19:30",
+            "reason": "Private table hold",
+        },
+    )
+    assert block.status_code == 201
+    assert res_id in block.json()["affected_pending_reservation_ids"]
+
+    blocked_new = client.post(
+        "/api/reservations",
+        headers=f7_customer,
+        json={
+            "venue_id": VENUE_ID,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "party_size": 2,
+            "customer_name": "Blocked Guest",
+            "customer_phone": "0901112244",
+        },
+    )
+    assert blocked_new.status_code == 409
+    assert blocked_new.json()["detail"]["code"] == "SLOT_BLOCKED"
+    assert "18:30" in blocked_new.json()["detail"]["suggested_slots"]
+
+    confirm_blocked = client.post(
+        f"/api/partner/reservations/{res_id}/confirm",
+        headers=PARTNER_HEADERS,
+    )
+    assert confirm_blocked.status_code == 409
+    assert confirm_blocked.json()["detail"]["code"] == "SLOT_BLOCKED"
+
+    # Cancel block -> confirmation succeeds
+    client.delete(
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots/{block.json()['id']}",
+        headers=PARTNER_HEADERS,
+    )
+    confirm_ok = client.post(
+        f"/api/partner/reservations/{res_id}/confirm",
+        headers=PARTNER_HEADERS,
+    )
+    assert confirm_ok.status_code == 200
+    assert confirm_ok.json()["status"] == "Confirmed"
+    _reset_settings()
+
+
 def test_dashboard_summary_filters_and_admin_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fixed_now = datetime.now(UTC).replace(microsecond=0)
+    fixed_now = datetime.now(VN_TZ).replace(microsecond=0)
     monkeypatch.setattr(availability_service, "_now", lambda: fixed_now)
 
     active_deadline = fixed_now + timedelta(minutes=2)
@@ -394,7 +662,7 @@ def test_dashboard_summary_filters_and_admin_access(
 def test_dashboard_pending_expiration_boundary(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fixed_now = datetime.now(UTC).replace(microsecond=0)
+    fixed_now = datetime.now(VN_TZ).replace(microsecond=0)
     clock = [fixed_now]
     monkeypatch.setattr(availability_service, "_now", lambda: clock[0])
 
@@ -491,3 +759,66 @@ def test_dashboard_invalid_auth_and_not_found_are_structured() -> None:
     )
     assert missing.status_code == 404
     assert missing.json()["detail"]["code"] == "VENUE_NOT_FOUND"
+
+    over_page = client.get(
+        f"/api/partner/venues/{VENUE_ID}/dashboard?page_size=51",
+        headers=PARTNER_HEADERS,
+    )
+    assert over_page.status_code == 422
+
+
+def test_postgresql_concurrent_revision_and_capacity_safety() -> None:
+    if engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL row-level locking test requires PostgreSQL.")
+
+    first = _reset_settings()
+    expected_rev = first["revision"]
+
+    def _put_with_rev(cap: int) -> int:
+        payload = _settings_payload(capacity=cap)
+        payload["expected_revision"] = expected_rev
+        with TestClient(app) as local_client:
+            res = local_client.put(
+                f"/api/partner/venues/{VENUE_ID}/availability-settings",
+                headers=PARTNER_HEADERS,
+                json=payload,
+            )
+            return res.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(_put_with_rev, [20, 22]))
+    assert sorted(statuses) == [200, 409]
+
+    _reset_settings()
+    target_date = _open_future_date(20).isoformat()
+    cap_res = client.put(
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        headers=PARTNER_HEADERS,
+        json=_settings_payload(capacity=10),
+    )
+    assert cap_res.status_code == 200
+
+    def _book_slot(idx: int) -> int:
+        with TestClient(app) as local_client:
+            res = local_client.post(
+                "/api/reservations",
+                headers={
+                    "X-User-Id": f"f7-test-conc-{idx}",
+                    "X-User-Role": "customer",
+                },
+                json={
+                    "venue_id": VENUE_ID,
+                    "reserved_date": target_date,
+                    "reserved_time": "20:00",
+                    "party_size": 4,
+                    "customer_name": f"Conc Guest {idx}",
+                    "customer_phone": "0901234000",
+                },
+            )
+            return res.status_code
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        booking_statuses = list(pool.map(_book_slot, range(5)))
+    assert booking_statuses.count(201) == 2
+    assert booking_statuses.count(409) == 3
+    _reset_settings()

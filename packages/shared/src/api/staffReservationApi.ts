@@ -59,6 +59,16 @@ export type StaffApiErrorDetail = {
   code?: string
   message?: string
   request_id?: string
+  current_revision?: number
+  existing_blocked_slot_id?: string
+  conflicting_reservation_ids?: string[]
+  conflicting_reservation_codes?: string[]
+  conflict?: {
+    date: string
+    time: string
+    reserved_seats: number
+    proposed_capacity: number
+  }
 }
 
 export class StaffApiError extends Error {
@@ -392,6 +402,20 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
       return 'Đơn đặt bàn đã quá hạn phản hồi 30 phút và chuyển sang Expired (409).'
     case 'INSUFFICIENT_CAPACITY':
       return 'Sức chứa khung giờ không đủ để xác nhận đơn này (409 INSUFFICIENT_CAPACITY).'
+    case 'SLOT_BLOCKED':
+      return 'Khung giờ đang bị khóa nhận bàn nên chưa thể xác nhận đơn (409 SLOT_BLOCKED).'
+    case 'VENUE_CLOSED':
+      return 'Nhà hàng đang đóng cửa vào ngày đặt bàn (409 VENUE_CLOSED).'
+    case 'VENUE_NOT_EDITABLE':
+      return 'Chỉ nhà hàng đã được duyệt mới có thể chỉnh sửa cấu hình lịch mở cửa (409 VENUE_NOT_EDITABLE).'
+    case 'REVISION_CONFLICT':
+      return 'Cấu hình đã được cập nhật ở nơi khác. Hãy tải lại cấu hình mới nhất trước khi lưu (409 REVISION_CONFLICT).'
+    case 'CAPACITY_REDUCTION_CONFLICT':
+      return 'Không thể giảm sức chứa xuống thấp hơn số ghế đang được giữ ở khung giờ sắp tới (409).'
+    case 'CONFIRMED_RESERVATION_CONFLICT':
+      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận (409).'
+    case 'BLOCKED_SLOT_OVERLAP':
+      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động khác (409).'
     case 'INVALID_STATE_TRANSITION':
       return `Chuyển trạng thái không hợp lệ: ${error.detail.message || 'Đơn đã đổi trạng thái'} (409).`
     case 'OUTSIDE_CHECKIN_WINDOW':
