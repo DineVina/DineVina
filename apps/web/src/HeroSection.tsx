@@ -29,7 +29,7 @@ export default function HeroSection({
   return (
     <section className="hero" aria-labelledby="home-title">
       <div className="hero-copy">
-        <span className="hero-label">Dine local. Feel Vietnam.</span>
+        <span className="hero-label">Ăn ngon gần bạn, trọn vị Việt Nam.</span>
         <h1 id="home-title">
           <span>Một chỗ ngồi đẹp.</span>
           <span className="hero-title-accent">Một bữa ăn đáng nhớ.</span>

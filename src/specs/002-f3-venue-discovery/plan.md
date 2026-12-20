@@ -14,7 +14,7 @@
 * **Backend Framework**: FastAPI (`0.143.0`) on Python 3.12+ / 3.13+
 * **Database & ORM**: PostgreSQL 17 (`postgres:17-alpine` in `compose.yaml`) accessed via SQLAlchemy 2.0 ORM (`sqlalchemy==2.0.44`, `psycopg2-binary==2.9.11`). Supports `DATABASE_URL` environment variable injection with automatic fallback to local SQLite (`sqlite:///./dinevina_f3.db`) for zero-daemon local/CI test runs.
 * **Schema & Validation**: Pydantic v2 strict response envelopes and query parameter validators.
-* **Fixture Pipeline**: Validated JSON fixture (`backend/app/fixtures/f3_venues_fixture.json`) coordinated with Lương Thiện Nhân's F3 data contract, automatically seeded idempotently on service startup.
+* **Fixture Pipeline**: Validated JSON fixture (`backend/app/fixtures/f3_venues_fixture.json`) coordinated with Lương Thiện Nhân's F3 data contract, automatically seeded idempotently on service startup. New demo content is in Vietnamese; existing records are not overwritten by normal seeding. See [ADR 0007](../../../docs/adr/0007-f3-bilingual-filter-taxonomy.md).
 * **Frontend Consumer**: React 18 + TypeScript + Vite (`frontend/src/`) developed by Hoàng Cao Phong.
 
 ---

@@ -53,14 +53,14 @@ export async function apiRegisterCustomer(
 }
 
 export async function signInCustomer(page: Page, email: string, password = SEED_PASSWORD) {
-  const dialog = page.getByRole('dialog', { name: /DineVina Passport/ })
+  const dialog = page.getByRole('dialog', { name: /Tài khoản DineVina/ })
   await dialog.getByLabel('Email', { exact: true }).fill(email)
   await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await dialog.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
 }
 
 export async function expectPartnerSignIn(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Đăng nhập Partner Portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Đăng nhập cổng đối tác' })).toBeVisible()
 }
 
 export async function signInPartner(

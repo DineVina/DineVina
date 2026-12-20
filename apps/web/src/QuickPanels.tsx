@@ -46,7 +46,7 @@ export function AssistantPanel({
     <aside className="assistant-panel" aria-label="Trợ lý AI">
       <button type="button" className="modal-close" aria-label="Đóng trợ lý AI" onClick={onClose}>×</button>
       <div className="assistant-icon">✦</div>
-      <p className="eyebrow">Dine AI · Demo</p>
+      <p className="eyebrow">Trợ lý DineVina · Dùng thử</p>
       <h2>Hôm nay bạn muốn một bữa ăn thế nào?</h2>
       <p>Mình có thể gợi ý theo dịp, số người, ngân sách và không gian bạn thích.</p>
       <div className="suggestion-list">

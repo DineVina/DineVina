@@ -10,7 +10,7 @@ const PERKS: AuthPerk[] = [
 /** Brand panel shared by the customer full-page auth screens (Figma C-login, C-reset). */
 export function customerBrand(path: string) {
   return {
-    overline: 'Dine local. Feel Vietnam.',
+    overline: 'Ăn ngon gần bạn, trọn vị Việt Nam.',
     title: 'Một chỗ ngồi đẹp.',
     emphasis: 'Một bữa ăn đáng nhớ.',
     description: 'Đăng nhập để đặt bàn, theo dõi trạng thái xác nhận và gửi yêu cầu tiệc. Bạn vẫn có thể khám phá nhà hàng mà không cần tài khoản.',

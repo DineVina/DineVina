@@ -86,7 +86,7 @@ export default function App() {
           <StatusScreen
             code="404 · Không tìm thấy trang"
             icon="none"
-            title="Trang này không tồn tại trong Admin Console"
+            title="Trang này không tồn tại trong trang quản trị"
             path={`dinevina.vn${window.location.pathname}`}
             actions={<a className="auth-submit" href="/">Về trang quản trị</a>}
           >
@@ -96,7 +96,7 @@ export default function App() {
           <>
             <section className="portal-hero" aria-label="Tổng quan quản trị">
               <div>
-                <p className="eyebrow">DineVina Admin · Giám sát & hỗ trợ</p>
+                <p className="eyebrow">DineVina · Giám sát & hỗ trợ</p>
                 <h1>Kiểm duyệt nền tảng</h1>
                 <p>Tra cứu đặt bàn liên nhà hàng, duyệt khuyến mãi đối tác (F8) và xác minh phân quyền RBAC.</p>
               </div>
