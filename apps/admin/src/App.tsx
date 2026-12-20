@@ -1,14 +1,15 @@
-import { FormEvent, Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import {
   FALLBACK_DEMO_VENUES,
   PortalHeader,
   SiteFooter,
   apiFetch,
+  StatusScreen,
   clearAuthSession,
-  createAuthSession,
   getAuthSession,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, StaffVenueOption } from '@dinevina/shared'
+import AdminSignInPage from './auth/AdminSignInPage'
 
 const AdminReservations = lazy(() => import('./AdminReservations'))
 const AdminVenues = lazy(() => import('./AdminVenues'))
@@ -25,10 +26,6 @@ export default function App() {
   const [tab, setTab] = useState<'reservations' | 'venues' | 'promotions'>('reservations')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
-  const [adminIdInput, setAdminIdInput] = useState('admin-001')
-  const [nameInput, setNameInput] = useState('Quản trị viên DineVina')
-  const [authError, setAuthError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -59,45 +56,15 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const cleanId = adminIdInput.trim()
-    if (!cleanId) {
-      setAuthError('Vui lòng nhập mã quản trị viên.')
-      return
-    }
-    setSubmitting(true)
-    setAuthError('')
-    try {
-      const created = await createAuthSession({ user_id: cleanId, role: 'administrator' })
-      setSession({
-        userId: created.user_id,
-        displayName: nameInput.trim() || created.user_id,
-      })
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập cổng quản trị.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   async function handleSignOut() {
     await clearAuthSession()
     setSession(null)
   }
 
-  async function handleAdminIdUpdate(nextAdminId: string) {
-    const cleanId = nextAdminId.trim()
-    if (!cleanId) return
-    try {
-      const updated = await createAuthSession({ user_id: cleanId, role: 'administrator' })
-      setSession((prev) => ({
-        userId: updated.user_id,
-        displayName: prev?.displayName || updated.user_id,
-      }))
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Không cập nhật được mã quản trị viên.')
-    }
+  const isUnknownPath = !['', '/login/admin'].includes(window.location.pathname.replace(/\/$/, ''))
+
+  if (!restoring && !session) {
+    return <AdminSignInPage onSignedIn={setSession} />
   }
 
   return (
@@ -114,24 +81,16 @@ export default function App() {
           <div className="portal-surface">
             <p className="staff-empty" role="status">Đang kiểm tra phiên quản trị…</p>
           </div>
-        ) : !session ? (
-          <form className="portal-login-card feature-form" onSubmit={handleSignIn}>
-            <p className="eyebrow">DineVina Admin · Kiểm duyệt nền tảng</p>
-            <h1>Đăng nhập Cổng quản trị</h1>
-            <p>Cổng riêng cho quản trị viên trên subdomain tách biệt để tra cứu và kiểm toán toàn hệ thống.</p>
-            <label>
-              Tên hiển thị
-              <input value={nameInput} onChange={(e) => setNameInput(e.target.value)} required />
-            </label>
-            <label>
-              Mã quản trị viên
-              <input value={adminIdInput} onChange={(e) => setAdminIdInput(e.target.value)} required placeholder="admin-001" />
-            </label>
-            {authError && <p className="reservation-error" role="alert">{authError}</p>}
-            <button type="submit" className="primary-button full" disabled={submitting}>
-              {submitting ? 'Đang tạo phiên…' : 'Đăng nhập cổng quản trị'}
-            </button>
-          </form>
+        ) : !session ? null : isUnknownPath ? (
+          <StatusScreen
+            code="404 · Không tìm thấy trang"
+            icon="none"
+            title="Trang này không tồn tại trong Admin Console"
+            path={`dinevina.vn${window.location.pathname}`}
+            actions={<a className="auth-submit" href="/">Về trang quản trị</a>}
+          >
+            Đường dẫn có thể đã thay đổi hoặc bạn gõ nhầm. Không có dữ liệu kiểm duyệt nào bị ảnh hưởng.
+          </StatusScreen>
         ) : (
           <>
             <section className="portal-hero" aria-label="Tổng quan quản trị">
@@ -178,7 +137,6 @@ export default function App() {
                     adminName={session.displayName}
                     initialAdminId={session.userId}
                     venues={venues}
-                    onAdminIdApply={(nextId) => void handleAdminIdUpdate(nextId)}
                   />
                 ) : tab === 'venues' ? (
                   <AdminVenues

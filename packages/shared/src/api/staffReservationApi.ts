@@ -59,6 +59,16 @@ export type StaffApiErrorDetail = {
   code?: string
   message?: string
   request_id?: string
+  current_revision?: number
+  existing_blocked_slot_id?: string
+  conflicting_reservation_ids?: string[]
+  conflicting_reservation_codes?: string[]
+  conflict?: {
+    date: string
+    time: string
+    reserved_seats: number
+    proposed_capacity: number
+  }
 }
 
 export class StaffApiError extends Error {
@@ -140,23 +150,15 @@ export async function staffRequest<T>(path: string, options?: RequestInit): Prom
   }
 }
 
-export function partnerHeaders(actor: PartnerActor): Record<string, string> {
-  const headers: Record<string, string> = {
-    ...buildBearerHeader(),
-    'X-User-Id': actor.userId.trim() || 'partner-001',
-    'X-User-Role': 'partner_staff',
-  }
-  if (actor.venueIds.length > 0) {
-    headers['X-Partner-Venues'] = actor.venueIds.join(',')
-  }
-  return headers
-}
-
-export function adminHeaders(actor: AdminActor): Record<string, string> {
+export function partnerHeaders(_actor?: PartnerActor): Record<string, string> {
   return {
     ...buildBearerHeader(),
-    'X-User-Id': actor.userId.trim() || 'admin-001',
-    'X-User-Role': 'administrator',
+  }
+}
+
+export function adminHeaders(_actor?: AdminActor): Record<string, string> {
+  return {
+    ...buildBearerHeader(),
   }
 }
 
@@ -282,20 +284,13 @@ export async function probeRbacAccess(options: {
   userId?: string
   partnerVenues?: string[]
 }): Promise<RbacProbeResult> {
-  const headers: Record<string, string> = {}
-  if (options.role && options.userId) {
-    headers['X-User-Id'] = options.userId
-    headers['X-User-Role'] = options.role
-    if (options.partnerVenues && options.partnerVenues.length > 0) {
-      headers['X-Partner-Venues'] = options.partnerVenues.join(',')
-    }
-  }
+  const headers: Record<string, string> = options.role ? buildBearerHeader() : {}
 
   try {
     const response = await fetch(apiUrl(options.endpoint), {
       headers,
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: options.role ? 'include' : 'omit',
     })
     const body: { detail?: StaffApiErrorDetail } | null = await response.json().catch(() => null)
     const code = body?.detail?.code || (response.ok ? 'ALLOWED' : `HTTP_${response.status}`)
@@ -399,22 +394,28 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
       return 'Đơn đặt bàn đã quá hạn phản hồi 30 phút và chuyển sang Expired (409).'
     case 'INSUFFICIENT_CAPACITY':
       return 'Sức chứa khung giờ không đủ để xác nhận đơn này (409 INSUFFICIENT_CAPACITY).'
+    case 'SLOT_BLOCKED':
+      return 'Khung giờ đang bị khóa nhận bàn nên chưa thể xác nhận đơn (409 SLOT_BLOCKED).'
+    case 'VENUE_CLOSED':
+      return 'Nhà hàng đang đóng cửa vào ngày đặt bàn (409 VENUE_CLOSED).'
+    case 'VENUE_NOT_EDITABLE':
+      return 'Chỉ nhà hàng đã được duyệt mới có thể chỉnh sửa cấu hình lịch mở cửa (409 VENUE_NOT_EDITABLE).'
+    case 'REVISION_CONFLICT':
+      return 'Cấu hình đã được cập nhật ở nơi khác. Hãy tải lại cấu hình mới nhất trước khi lưu (409 REVISION_CONFLICT).'
+    case 'CAPACITY_REDUCTION_CONFLICT':
+      return 'Không thể giảm sức chứa xuống thấp hơn số ghế đang được giữ ở khung giờ sắp tới (409).'
+    case 'CONFIRMED_RESERVATION_CONFLICT':
+      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận (409).'
+    case 'BLOCKED_SLOT_OVERLAP':
+      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động khác (409).'
     case 'INVALID_STATE_TRANSITION':
       return `Chuyển trạng thái không hợp lệ: ${error.detail.message || 'Đơn đã đổi trạng thái'} (409).`
     case 'OUTSIDE_CHECKIN_WINDOW':
       return 'Chỉ được Check-in trong khoảng ±30 phút quanh giờ đặt bàn (409 OUTSIDE_CHECKIN_WINDOW).'
     case 'GRACE_PERIOD_ACTIVE':
       return 'Chưa hết thời gian chờ 30 phút sau giờ hẹn nên chưa thể đánh dấu No-show (409 GRACE_PERIOD_ACTIVE).'
-    case 'REVISION_CONFLICT':
-      return 'Dữ liệu vừa được cập nhật ở nơi khác. Hãy làm mới trước khi lưu lại (409 REVISION_CONFLICT).'
-    case 'CAPACITY_REDUCTION_CONFLICT':
-      return 'Không thể giảm sức chứa thấp hơn số chỗ đã có đơn đặt bàn đang hoạt động (409).'
     case 'CAPACITY_EXCEEDS_MAXIMUM':
       return 'Sức chứa khung giờ không được vượt quá sức chứa tối đa của nhà hàng (422).'
-    case 'CONFIRMED_RESERVATION_CONFLICT':
-      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận (409).'
-    case 'BLOCKED_SLOT_OVERLAP':
-      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động (409).'
     case 'INVALID_TIME_RANGE':
       return 'Giờ kết thúc phải sau giờ bắt đầu (422).'
     case 'INVALID_SLOT_BOUNDARY':

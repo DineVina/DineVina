@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  ReservationApiError, bookingDateLabel, cancelReservation, deadlineLabel, demoCustomerId,
+  ReservationApiError, bookingDateLabel, cancelReservation, deadlineLabel,
   getReservation, listReservations, reservationError, statusLabel,
 } from '@dinevina/shared'
 import type { Reservation } from '@dinevina/shared'
@@ -28,33 +28,12 @@ function ReservationSchedule({ reservation }: { reservation: Reservation }) {
 
 const sampleReservationId = 'ui-confirmed-reservation'
 
-function confirmedSample(): Reservation {
-  const arrival = new Date(Date.now() + 2 * 86_400_000)
-  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' }).format(arrival)
-  return {
-    id: sampleReservationId,
-    reservation_code: 'DV-MAU01',
-    venue_name: 'Bếp DineVina Demo',
-    venue_hotline: '',
-    reserved_date: date,
-    reserved_time: '19:00',
-    party_size: 4,
-    special_requests: '',
-    status: 'Confirmed',
-    response_deadline: '',
-    cancellation_deadline: `${date}T17:00:00+07:00`,
-    status_history: [{ id: 'sample-confirmed', to_state: 'Confirmed', actor_role: 'partner_staff', reason: '', created_at: new Date().toISOString() }],
-  }
-}
-
 export default function CustomerReservations({ customerId, initialId }: {
   customerId: string
   initialId: string | null
 }) {
   const [page, setPage] = useState(1)
-  const [sample, setSample] = useState(() =>
-    import.meta.env.DEV && customerId === demoCustomerId('minhanh@dinevina.vn') ? confirmedSample() : null,
-  )
+  const [sample, setSample] = useState<Reservation | null>(null)
   const [selection, setSelection] = useState<{ id: string; cancel: boolean } | null>(
     initialId ? { id: initialId, cancel: false } : null,
   )

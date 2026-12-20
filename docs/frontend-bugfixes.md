@@ -20,17 +20,17 @@ Tài liệu tóm tắt các lỗi UI, state và đồng bộ API đã được k
   - Thêm `AbortController` và khóa nút giờ gợi ý khi đang gọi API F9 để tránh race condition.
   - Đặt `min` và `defaultValue` cho ngày đặt tiệc theo `todayInVietnam()`, gắn `name="contactMethod"` cho phương thức liên hệ ưu tiên.
   - Bổ sung ảnh dự phòng cho `promoToVenue` và ẩn ảnh lỗi trên `VenueDetailModal`.
-  - Lưu sở thích tài khoản vào `localStorage` và hiển thị lỗi rõ ràng nếu `createAuthSession` bị từ chối từ backend.
+  - Chuyển `AccountModal` sang luồng xác thực thật F1 (`PassportModal` / `ProfileModal`).
 
 ## 2. Cổng Đối tác (`apps/partner`) & Cổng Quản trị (`apps/admin`)
 
-- **Lịch mở cửa & Tổng quan F7 (`PartnerF7Panel.tsx`):**
+- **Lịch mở cửa & Tổng quan F7 (`PartnerF7Panel.tsx`, `PartnerDashboardTab.tsx`, `PartnerAvailabilityTab.tsx`):**
   - Tách riêng tải `availability-settings` và `dashboard`, thêm debounce 200ms cho ô tìm kiếm và không unmount `.f7-body` khi lọc bảng, khắc phục lỗi mất focus sau mỗi ký tự.
-  - Sửa điều kiện disable nút phân trang `Sau →` theo `page * 8 >= total`.
-  - Bổ sung `timeZone: 'Asia/Ho_Chi_Minh'` cho `response_deadline`, thêm khóa `saving` khi hủy slot khóa, kiểm tra `blockEnd > blockStart`, đặt `min={todayInVietnam()}` và chuẩn hóa thông báo lỗi tiếng Việt qua `formatStaffApiError`.
-- **Đồng bộ phiên & phân quyền (`PartnerScopePanel.tsx`, `PartnerReservations.tsx`, `AdminScopePanel.tsx`, `AdminReservations.tsx`, `apps/*/src/App.tsx`):**
-  - Cấp lại session qua `createAuthSession` khi thay đổi `staffId` / `ownedVenues` / `adminId` để Bearer token và cookie đồng bộ với giao diện.
-  - Khôi phục đúng `owned_venue_ids` khi reload (`apps/partner`), bỏ giới hạn 4 quán ở màn hình đăng nhập, và cập nhật lại danh sách quán khi onboarding thay đổi.
+  - Sửa điều kiện disable nút phân trang `Sau →` theo `page * 8 >= total` và disable khi đang tải.
+  - Bổ sung `timeZone: 'Asia/Ho_Chi_Minh'` cho `response_deadline`, thêm khóa `saving` khi hủy slot khóa (kèm `finally { setSaving(false) }`), kiểm tra `blockEnd > blockStart`, giữ đầy đủ xử lý xung đột UC-P04 (`REVISION_CONFLICT`, `CAPACITY_REDUCTION_CONFLICT`, `CONFIRMED_RESERVATION_CONFLICT`), và chuẩn hóa thông báo lỗi tiếng Việt qua `formatStaffApiError`.
+- **Đồng bộ phạm vi nhà hàng & danh sách (`PartnerReservations.tsx`, `AdminReservations.tsx`, `apps/partner/src/App.tsx`):**
+  - Sử dụng phiên xác thực thật F1 từ backend (`PartnerAuthPage`, `AdminSignInPage`, `owned_venue_ids` theo DB membership) và đồng bộ lại `staffId`/`ownedVenues`/`adminId` local khi prop `initialActor`/`initialAdminId` thay đổi.
+  - Bỏ giới hạn mặc định gán cứng quán khi tài khoản chưa có membership, tăng `page_size=50` và cập nhật lại danh sách quán khi onboarding thay đổi.
 - **Onboarding F2, Menu F4, Khuyến mãi F8 & Admin (`PartnerOnboarding.tsx`, `PartnerMenu.tsx`, `PartnerPromotions.tsx`, `AdminVenues.tsx`, `AdminPromotions.tsx`, `staffReservationApi.ts`):**
   - Cập nhật `editingVenue` ngay sau khi tạo/cập nhật nháp trong `Lưu & Gửi duyệt` để tránh tạo bản nháp trùng nếu bước `submit` lỗi.
   - Đồng bộ lại `editingDish` (bao gồm `revision`) khi tải lại menu F4.

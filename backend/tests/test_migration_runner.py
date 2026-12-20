@@ -198,6 +198,9 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tab
             "venue_revisions",
             "venue_moderation_audits",
             "cancellation_emails",
+            "users",
+            "user_venue_memberships",
+            "password_reset_tokens",
         } <= tables
 
 
