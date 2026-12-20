@@ -150,6 +150,108 @@ test.describe('F7 Availability & Partner Portal', () => {
     await expect(page.getByText(/Đã lưu cấu hình giờ mở cửa và sức chứa/)).toBeVisible()
   })
 
+  test('UC-P04 Case 3: conflicts, capacity reduction, concurrent stale revision, 360px, and admin read-only', async ({
+    browser,
+    request,
+  }) => {
+    const tomorrowDate = formatIsoVn(1)
+    const context = await browser.newContext()
+    const page1 = await context.newPage()
+    const page2 = await context.newPage()
+
+    // Sign in on tab 1 (sets shared HttpOnly session cookie in context)
+    await page1.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await page1.getByLabel('Mã nhân viên đối tác').fill('partner-demo')
+    await page1.getByRole('button', { name: 'Đăng nhập cổng đối tác' }).click()
+    await page1.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
+    await page1.getByRole('tab', { name: 'Giờ & sức chứa' }).click()
+    await expect(page1.getByText(/Phiên bản #\d+/)).toBeVisible()
+
+    // Open tab 2 with same initial revision before tab 1 mutates
+    await page2.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await page2.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
+    await page2.getByRole('tab', { name: 'Giờ & sức chứa' }).click()
+    await expect(page2.getByText(/Phiên bản #\d+/)).toBeVisible()
+
+    // 1. Confirmed reservation conflict (409 CONFIRMED_RESERVATION_CONFLICT with DVF70002)
+    await page1.getByLabel('Ngày khóa').fill(tomorrowDate)
+    await page1.getByLabel('Giờ bắt đầu').selectOption('18:00')
+    await page1.getByLabel('Giờ kết thúc').selectOption('19:00')
+    await page1.getByLabel('Lý do khóa').fill('Case 3 conflict check')
+    await page1.getByRole('button', { name: 'Khóa khung giờ' }).click()
+    await expect(page1.locator('.f7-conflict-box')).toContainText('DVF70002')
+    await expect(page1.getByRole('button', { name: /Mở Xử lý đặt bàn/ })).toBeVisible()
+
+    // 2. Capacity reduction below held seats (409 CAPACITY_REDUCTION_CONFLICT)
+    const originalCap = await page1.locator('.f7-capacity input').inputValue()
+    await page1.locator('.f7-capacity input').fill('4')
+    await page1.getByRole('button', { name: 'Lưu cấu hình' }).click()
+    await expect(page1.locator('.f7-error')).toContainText('Không thể giảm sức chứa xuống 4')
+    await expect(page1.locator('.f7-error')).toContainText('18:00')
+
+    // 3. Concurrent stale revision across 2 tabs (409 REVISION_CONFLICT + refresh CTA)
+    await page1.locator('.f7-capacity input').fill('21')
+    await page1.getByRole('button', { name: 'Lưu cấu hình' }).click()
+    await expect(page1.getByText(/Đã lưu cấu hình giờ mở cửa và sức chứa/)).toBeVisible()
+
+    await page2.locator('.f7-capacity input').fill('19')
+    await page2.getByRole('button', { name: 'Lưu cấu hình' }).click()
+    await expect(page2.locator('.f7-conflict-box')).toContainText('phiên bản #')
+    await page2.getByRole('button', { name: 'Tải lại cấu hình mới nhất' }).click()
+    await expect(page2.locator('.f7-capacity input')).toHaveValue('21')
+
+    // 4. Mobile 360px viewport check (no horizontal overflow)
+    await page2.setViewportSize({ width: 360, height: 780 })
+    const overflow = await page2.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+    expect(overflow).toBe(false)
+    await page2.setViewportSize({ width: 1280, height: 800 })
+
+    // 5. Admin read-only enforcement (GET 200, PUT/POST 403 FORBIDDEN_ROLE)
+    const adminHeaders = { 'X-User-Id': 'admin-case3', 'X-User-Role': 'administrator' }
+    const adminGet = await request.get(
+      `${API_URL}/api/partner/venues/v-hcmc-001/availability-settings`,
+      { headers: adminHeaders },
+    )
+    expect(adminGet.status()).toBe(200)
+    const adminSettings = await adminGet.json()
+
+    const adminPut = await request.put(
+      `${API_URL}/api/partner/venues/v-hcmc-001/availability-settings`,
+      {
+        headers: adminHeaders,
+        data: {
+          default_slot_capacity: adminSettings.default_slot_capacity,
+          operating_hours: adminSettings.operating_hours,
+        },
+      },
+    )
+    expect(adminPut.status()).toBe(403)
+    expect((await adminPut.json()).detail.code).toBe('FORBIDDEN_ROLE')
+
+    const adminPostBlock = await request.post(
+      `${API_URL}/api/partner/venues/v-hcmc-001/blocked-slots`,
+      {
+        headers: adminHeaders,
+        data: {
+          blocked_date: openFutureIso(12),
+          start_time: '18:00',
+          end_time: '19:00',
+          reason: 'Admin write forbidden',
+        },
+      },
+    )
+    expect(adminPostBlock.status()).toBe(403)
+    expect((await adminPostBlock.json()).detail.code).toBe('FORBIDDEN_ROLE')
+
+    // Restore original capacity so manual Case 1 & 2 starts cleanly
+    await page2.locator('.f7-capacity input').fill(originalCap || '24')
+    await page2.getByRole('button', { name: 'Lưu cấu hình' }).click()
+    await expect(page2.getByText(/Đã lưu cấu hình giờ mở cửa và sức chứa/)).toBeVisible()
+    await context.close()
+  })
+
   test('public availability API returns persistent slot configuration', async ({ request }) => {
     const response = await request.get(
       `${API_URL}/api/venues/v-hcmc-001/availability?date=2027-01-05&party_size=2`,
