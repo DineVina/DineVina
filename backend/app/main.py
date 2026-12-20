@@ -39,6 +39,7 @@ from .availability_service import (
     serialize_settings,
 )
 from .database import Base, SessionLocal, engine, get_db
+from .event_service import router as event_router
 from .menu_service import (
     create_partner_dish,
     delete_partner_dish,
@@ -216,8 +217,11 @@ app.add_middleware(
     allow_headers=[
         "Authorization",
         "Content-Type",
+        "Idempotency-Key",
     ],
 )
+
+app.include_router(event_router)
 
 
 def _build_venue_summary(
