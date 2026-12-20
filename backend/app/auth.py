@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from .database import get_db
+from .models import UserModel, UserVenueMembershipModel
 from .security import (
     classify_portal_origin,
     is_role_allowed_for_portal,
@@ -27,21 +31,18 @@ class ActorContext:
     owned_venue_ids: frozenset[str]
 
 
-def allow_demo_headers() -> bool:
-    return os.getenv("AUTH_ALLOW_DEMO_HEADERS", "true").strip().lower() == "true"
-
-
-def allow_demo_login() -> bool:
-    return os.getenv("AUTH_ALLOW_DEMO_LOGIN", "true").strip().lower() == "true"
+def _is_production_env() -> bool:
+    env = (os.getenv("DINEVINA_ENV") or os.getenv("ENVIRONMENT") or "").strip().lower()
+    return env in {"prod", "production"}
 
 
 def _get_auth_secret() -> bytes:
     configured = os.getenv("AUTH_SECRET_KEY", "").strip()
     if configured:
         return configured.encode("utf-8")
-    if allow_demo_headers() or allow_demo_login():
-        return DEFAULT_DEV_SECRET.encode("utf-8")
-    raise RuntimeError("AUTH_SECRET_KEY is required when demo auth is disabled.")
+    if _is_production_env():
+        raise RuntimeError("AUTH_SECRET_KEY is required in production.")
+    return DEFAULT_DEV_SECRET.encode("utf-8")
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -58,6 +59,7 @@ def issue_session_token(
     role: str,
     owned_venue_ids: Iterable[str] = (),
     ttl_seconds: int = 86_400,
+    token_version: int = 1,
 ) -> tuple[str, datetime]:
     clean_user = user_id.strip()
     if not clean_user:
@@ -70,6 +72,7 @@ def issue_session_token(
     payload = {
         "sub": clean_user,
         "role": role,
+        "ver": int(token_version),
         "venues": sorted({v.strip() for v in owned_venue_ids if v.strip()}),
         "iat": int(now.timestamp()),
         "exp": int(expires_at.timestamp()),
@@ -84,7 +87,7 @@ def issue_session_token(
     return token, expires_at
 
 
-def verify_session_token(token: str) -> ActorContext:
+def decode_session_token(token: str) -> tuple[str, str, int, frozenset[str]]:
     parts = token.strip().split(".")
     if len(parts) != 2 or not parts[0] or not parts[1]:
         raise HTTPException(
@@ -149,7 +152,8 @@ def verify_session_token(token: str) -> ActorContext:
 
     user_id = str(payload.get("sub", "")).strip()
     role = str(payload.get("role", "")).strip()
-    if not user_id or role not in VALID_ROLES:
+    token_version = payload.get("ver", 1)
+    if not user_id or role not in VALID_ROLES or not isinstance(token_version, int):
         raise HTTPException(
             status_code=401,
             detail={
@@ -160,13 +164,12 @@ def verify_session_token(token: str) -> ActorContext:
 
     venues = payload.get("venues") or []
     owned = frozenset(str(v).strip() for v in venues if str(v).strip())
+    return user_id, role, token_version, owned
+
+
+def verify_session_token(token: str) -> ActorContext:
+    user_id, role, _ver, owned = decode_session_token(token)
     return ActorContext(user_id=user_id, role=role, owned_venue_ids=owned)
-
-
-def _parse_owned_venues(raw_venues: str | None) -> frozenset[str]:
-    if not raw_venues:
-        return frozenset()
-    return frozenset(v.strip() for v in raw_venues.split(",") if v.strip())
 
 
 def _enforce_actor_portal(request: Request, actor: ActorContext) -> ActorContext:
@@ -183,15 +186,57 @@ def _enforce_actor_portal(request: Request, actor: ActorContext) -> ActorContext
     return actor
 
 
+def _resolve_actor_from_db(db: Session, token: str) -> ActorContext:
+    user_id, _claimed_role, token_version, _claimed_venues = decode_session_token(token)
+    user = db.get(UserModel, user_id)
+    if user is None or user.status != "active":
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "INVALID_SESSION_TOKEN",
+                "message": "Account is unavailable or disabled.",
+            },
+        )
+    if (user.token_version or 1) != token_version:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "SESSION_EXPIRED",
+                "message": "Session has been revoked. Please sign in again.",
+            },
+        )
+    if user.role not in VALID_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "INVALID_ROLE",
+                "message": f"Unsupported actor role: {user.role}.",
+            },
+        )
+    venue_ids = frozenset(
+        db.scalars(
+            select(UserVenueMembershipModel.venue_id).where(
+                UserVenueMembershipModel.user_id == user.id
+            )
+        ).all()
+    )
+    return ActorContext(
+        user_id=user.id,
+        role=user.role,
+        owned_venue_ids=venue_ids,
+    )
+
+
+_DB_DEPENDENCY = Depends(get_db)
+
+
 def get_current_actor(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
     session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
-    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
-    x_user_role: str | None = Header(default=None, alias="X-User-Role"),
-    x_partner_venues: str | None = Header(default=None, alias="X-Partner-Venues"),
+    db: Session = _DB_DEPENDENCY,
 ) -> ActorContext:
-    """Resolve authenticated actor from Bearer token, HttpOnly cookie, or demo headers."""
+    """Resolve authenticated actor strictly from a verified Bearer token or HttpOnly cookie backed by DB."""
     if authorization:
         scheme, _, token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not token.strip():
@@ -202,45 +247,20 @@ def get_current_actor(
                     "message": "Authorization header must use Bearer token.",
                 },
             )
-        return _enforce_actor_portal(request, verify_session_token(token))
+        return _enforce_actor_portal(request, _resolve_actor_from_db(db, token))
 
     if session_cookie:
-        return _enforce_actor_portal(request, verify_session_token(session_cookie))
-
-    if not allow_demo_headers():
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "code": "AUTH_REQUIRED",
-                "message": "Signed session token or cookie is required.",
-            },
+        return _enforce_actor_portal(
+            request, _resolve_actor_from_db(db, session_cookie)
         )
 
-    if not x_user_id or not x_user_id.strip() or not x_user_role:
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "code": "AUTH_REQUIRED",
-                "message": "Authentication required (Bearer token, session cookie, or actor headers).",
-            },
-        )
-
-    role = x_user_role.strip()
-    if role not in VALID_ROLES:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "INVALID_ROLE",
-                "message": f"Unsupported actor role: {role}.",
-            },
-        )
-
-    actor = ActorContext(
-        user_id=x_user_id.strip(),
-        role=role,
-        owned_venue_ids=_parse_owned_venues(x_partner_venues),
+    raise HTTPException(
+        status_code=401,
+        detail={
+            "code": "AUTH_REQUIRED",
+            "message": "Signed session token or cookie is required.",
+        },
     )
-    return _enforce_actor_portal(request, actor)
 
 
 _ACTOR_DEPENDENCY = Depends(get_current_actor)

@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from app.auth import SESSION_COOKIE_NAME, issue_session_token
-from app.main import app
+from app.main import app, ensure_db_seeded
+from auth_helpers import bearer_headers, ensure_test_user
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -38,20 +39,20 @@ def test_cors_allows_configured_portal_origins_and_rejects_unknown_origin() -> N
 
 
 def test_signed_session_roundtrip_bearer_cookie_and_logout() -> None:
+    ensure_db_seeded()
     login = client.post(
-        "/api/auth/session",
+        "/api/auth/login",
         json={
-            "user_id": "partner-session-01",
-            "role": "partner_staff",
-            "venue_ids": ["v-hcmc-001"],
+            "identifier": "partner@dinevina.vn",
+            "password": "Demo12345",
         },
         headers={"Origin": "https://dinevina-partner.duckdns.org"},
     )
     assert login.status_code == 200, login.text
     body = login.json()
-    assert body["user_id"] == "partner-session-01"
+    assert body["user_id"] == "seed-partner-001"
     assert body["role"] == "partner_staff"
-    assert body["owned_venue_ids"] == ["v-hcmc-001"]
+    assert "v-hcmc-001" in body["owned_venue_ids"]
     assert body["access_token"]
     assert SESSION_COOKIE_NAME in login.cookies
 
@@ -60,7 +61,7 @@ def test_signed_session_roundtrip_bearer_cookie_and_logout() -> None:
         headers={"Authorization": f"Bearer {body['access_token']}"},
     )
     assert me_bearer.status_code == 200
-    assert me_bearer.json()["user_id"] == "partner-session-01"
+    assert me_bearer.json()["user_id"] == "seed-partner-001"
 
     partner_api = client.get(
         "/api/partner/venues/v-hcmc-001/availability-settings",
@@ -73,6 +74,8 @@ def test_signed_session_roundtrip_bearer_cookie_and_logout() -> None:
 
 
 def test_tampered_or_expired_token_returns_401() -> None:
+    ensure_db_seeded()
+    ensure_test_user("cust-1", "customer")
     token, _ = issue_session_token("cust-1", "customer")
     tampered = token[:-4] + "AAAA"
     res = client.get("/api/auth/session", headers={"Authorization": f"Bearer {tampered}"})
@@ -91,10 +94,8 @@ def test_tampered_or_expired_token_returns_401() -> None:
     assert res_expired.json()["detail"]["code"] == "SESSION_EXPIRED"
 
 
-def test_strict_mode_rejects_raw_demo_headers(monkeypatch) -> None:
-    monkeypatch.setenv("AUTH_ALLOW_DEMO_HEADERS", "false")
-    monkeypatch.setenv("AUTH_SECRET_KEY", "test-strict-secret-key-at-least-32b")
-
+def test_raw_demo_headers_always_rejected_and_demo_session_post_removed() -> None:
+    ensure_db_seeded()
     res_headers = client.get(
         "/api/reservations",
         headers={"X-User-Id": "spoofed", "X-User-Role": "customer"},
@@ -102,58 +103,53 @@ def test_strict_mode_rejects_raw_demo_headers(monkeypatch) -> None:
     assert res_headers.status_code == 401
     assert res_headers.json()["detail"]["code"] == "AUTH_REQUIRED"
 
-    token, _ = issue_session_token("real-cust-1", "customer")
-    res_bearer = client.get(
-        "/api/reservations",
-        headers={"Authorization": f"Bearer {token}"},
+    res_post_demo = client.post(
+        "/api/auth/session",
+        json={"user_id": "attacker", "role": "administrator"},
     )
+    assert res_post_demo.status_code == 405
+
+    cust_headers = bearer_headers("real-cust-1", "customer")
+    res_bearer = client.get("/api/reservations", headers=cust_headers)
     assert res_bearer.status_code == 200
 
 
 def test_portal_origin_isolation_enforced() -> None:
+    ensure_db_seeded()
     customer_origin = "https://dinevina-demo.duckdns.org"
     partner_origin = "https://dinevina-partner.duckdns.org"
     admin_origin = "https://dinevina-admin.duckdns.org"
 
+    partner_hdr = bearer_headers("partner-origin-01", "partner_staff", ["v-hcmc-001"])
+    admin_hdr = bearer_headers("admin-origin-01", "administrator")
+    cust_hdr = bearer_headers("cust-origin-01", "customer")
+
     res_web_partner = client.get(
         "/api/partner/reservations",
-        headers={
-            "Origin": customer_origin,
-            "X-User-Id": "partner-001",
-            "X-User-Role": "partner_staff",
-            "X-Partner-Venues": "v-hcmc-001",
-        },
+        headers={"Origin": customer_origin, **partner_hdr},
     )
     assert res_web_partner.status_code == 403
     assert res_web_partner.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
     assert res_web_partner.headers.get("access-control-allow-origin") == customer_origin
 
-    res_web_mint_admin = client.post(
-        "/api/auth/session",
-        json={"user_id": "attacker", "role": "administrator"},
+    res_web_login_admin = client.post(
+        "/api/auth/login",
+        json={"identifier": "admin@dinevina.vn", "password": "Demo12345"},
         headers={"Origin": customer_origin},
     )
-    assert res_web_mint_admin.status_code == 403
-    assert res_web_mint_admin.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
+    assert res_web_login_admin.status_code == 403
+    assert res_web_login_admin.json()["detail"]["code"] == "WRONG_PORTAL"
 
     res_partner_admin = client.get(
         "/api/admin/reservations/support",
-        headers={
-            "Origin": partner_origin,
-            "X-User-Id": "admin-001",
-            "X-User-Role": "administrator",
-        },
+        headers={"Origin": partner_origin, **admin_hdr},
     )
     assert res_partner_admin.status_code == 403
     assert res_partner_admin.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
 
     res_admin_customer = client.get(
         "/api/reservations",
-        headers={
-            "Origin": admin_origin,
-            "X-User-Id": "cust-1",
-            "X-User-Role": "customer",
-        },
+        headers={"Origin": admin_origin, **cust_hdr},
     )
     assert res_admin_customer.status_code == 403
     assert res_admin_customer.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"

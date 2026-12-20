@@ -1,9 +1,8 @@
 # F1 — Implementation Plan
 
-1. Define the provider-neutral magic-link/session contract, identity normalization and account/membership lifecycle. Review rate limits, session/cookie/CSRF policy, token redaction and provider failure modes before selecting provider. Do not mix public registration with privileged role provisioning.
-2. Add account, profile, venue membership and session mapping with idempotent PostgreSQL migrations; identify existing demo IDs without silently claiming old records. Keep rollback and seed behavior documented.
-3. Implement FastAPI authentication adapter, actor dependency and authorization policy; migrate F5/F7 to server-derived actor scopes. Gate demo headers explicitly to isolated development/test, never production. Add typed OpenAPI schemas and stable errors.
-4. Implement accessible email-link, verification, session and profile screens; preserve F3 public access and F5/F6 booking continuation.
-5. Verify real provider in a non-production project, expiry/replay, enumeration resistance, CSRF, role/scope bypass, audit redaction, storage failure and migration; E2E against real API and isolated delivery adapter. Document configuration without secrets.
-
-Dependencies: F2 membership and F5/F7 actor contracts. Decisions affecting existing sessions/data need a migration review; no deployment or external provider configuration is implied by this plan.
+1. Add `users`, `user_venue_memberships`, and `password_reset_tokens` models in `backend/app/models.py` and idempotent migration `backend/migrations/versions/0005_f1_accounts_auth.sql`.
+2. Implement `backend/app/auth_service.py` using stdlib `hashlib.scrypt`, role-aware validation, brute-force lockout, portal role checks, SMTP/log password reset tokens, and profile updates.
+3. Refactor `backend/app/auth.py` to remove demo headers/login flags and resolve `ActorContext` (role + `owned_venue_ids` + `token_version`) from the database on every request.
+4. Wire `/api/auth/register`, `/api/auth/partner/register`, `/api/auth/login`, `/api/auth/forgot-password`, `/api/auth/reset-password`, and `GET/PUT /api/me` in `backend/app/main.py`; remove `POST /api/auth/session` and `X-User-*` CORS headers; add env-guarded `seed_f1_accounts()`.
+5. Update `@dinevina/shared` (`authApi.ts`, `reservationApi.ts`, `staffReservationApi.ts`) and all three portal auth adapters (`customerAuth.ts`, `partnerAuth.ts`, `adminAuth.ts`) plus `ProfileModal.tsx`.
+6. Update backend tests (`auth_helpers.py`, `test_f1_auth.py`, regression suites), Playwright E2E specs, docs, ADR 0005, and test case matrix (`docs/test-cases/f1-account-auth.md`).

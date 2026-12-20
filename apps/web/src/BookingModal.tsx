@@ -181,13 +181,23 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
           ? 'Chưa xác định được yêu cầu đã được ghi nhận hay chưa. Hãy gửi lại với cùng thông tin hoặc kiểm tra Lịch của tôi.'
           : 'Không gửi được yêu cầu. Vui lòng kiểm tra lại thông tin.',
       ))
-      if (error instanceof ReservationApiError && ['SLOT_FULL', 'INVALID_SLOT', 'PAST_DATETIME', 'VENUE_NOT_FOUND'].includes(error.detail.code ?? '')) {
+      if (
+        error instanceof ReservationApiError &&
+        ['SLOT_FULL', 'SLOT_BLOCKED', 'VENUE_CLOSED', 'INVALID_SLOT', 'PAST_DATETIME', 'VENUE_NOT_FOUND'].includes(
+          error.detail.code ?? '',
+        )
+      ) {
         setTime('')
         setSuggestions(error.detail.suggested_slots ?? [])
         if (error.detail.code === 'SLOT_FULL') {
           setAvailability({
             status: 'ready',
-            slots: slots.map((slot) => slot.time === time ? { ...slot, status: 'Sold out' } : slot),
+            slots: slots.map((slot) => (slot.time === time ? { ...slot, status: 'Sold out' } : slot)),
+          })
+        } else if (error.detail.code === 'SLOT_BLOCKED') {
+          setAvailability({
+            status: 'ready',
+            slots: slots.map((slot) => (slot.time === time ? { ...slot, status: 'Blocked', is_blocked: true } : slot)),
           })
         } else if (error.detail.code === 'VENUE_NOT_FOUND') {
           setAvailability({ status: 'ready', slots: [] })
@@ -287,7 +297,17 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                               data-preferred={slot.time === query.preferredTime && isBookable(slot) ? 'true' : undefined}
                               onClick={() => chooseTime(slot.time)}>
                               <b>{slot.time}</b>
-                              {!isBookable(slot) && <span>Không khả dụng</span>}
+                              {!isBookable(slot) && (
+                                <span>
+                                  {slot.status === 'Blocked' || slot.is_blocked
+                                    ? 'Không khả dụng · Tạm khóa'
+                                    : slot.status === 'Past'
+                                      ? 'Không khả dụng · Đã qua'
+                                      : slot.status === 'Sold out'
+                                        ? 'Không khả dụng · Hết chỗ'
+                                        : 'Không khả dụng'}
+                                </span>
+                              )}
                             </button>
                           ))}
                         </div>

@@ -20,24 +20,18 @@ from app.reservations_service import (
     partner_confirm,
     partner_no_show,
 )
+from auth_helpers import bearer_headers, ensure_test_user
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
-CUST_1 = {"X-User-Id": "test-cust-1", "X-User-Role": "customer"}
-CUST_2 = {"X-User-Id": "test-cust-2", "X-User-Role": "customer"}
-PARTNER_V1 = {
-    "X-User-Id": "test-partner-1",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": "v-hcmc-001",
-}
-PARTNER_OTHER = {
-    "X-User-Id": "test-partner-other",
-    "X-User-Role": "partner_staff",
-    "X-Partner-Venues": "v-hcmc-002",
-}
-ADMIN_HDR = {"X-User-Id": "test-admin-1", "X-User-Role": "administrator"}
+ensure_db_seeded()
+CUST_1 = bearer_headers("test-cust-1", "customer")
+CUST_2 = bearer_headers("test-cust-2", "customer")
+PARTNER_V1 = bearer_headers("test-partner-1", "partner_staff", ["v-hcmc-001"])
+PARTNER_OTHER = bearer_headers("test-partner-other", "partner_staff", ["v-hcmc-002"])
+ADMIN_HDR = bearer_headers("test-admin-1", "administrator")
 
 
 @pytest.fixture(autouse=True)
@@ -239,12 +233,12 @@ def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
 
 def test_full_slot_rejects_with_409_and_adjacent_suggestions() -> None:
     target_date = _future_date_str(7)
-    # v-hcmc-008 max_capacity = 55; fill 50 seats on 19:00
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40; fill 36 seats on 19:00
     _create_booking(
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=50,
+        party_size=36,
     )
     res_full = client.post(
         "/api/reservations",
@@ -496,20 +490,20 @@ def test_partner_queue_list_filters_and_ownership_guardrail() -> None:
 
 def test_overlapping_capacity_and_release_on_decline() -> None:
     target_date = _future_date_str(18)
-    # v-hcmc-008 max_capacity = 50
+    # v-hcmc-008 default F7 slot capacity = min(50, 40) = 40
     b1 = _create_booking(
         headers=CUST_1,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=30,
+        party_size=25,
     )
     _create_booking(
         headers=CUST_2,
         venue_id="v-hcmc-008",
         reserved_date=target_date,
         reserved_time="19:00",
-        party_size=20,
+        party_size=15,
     )
 
     res_overflow = client.post(
@@ -526,11 +520,7 @@ def test_overlapping_capacity_and_release_on_decline() -> None:
     )
     assert res_overflow.status_code == 409
 
-    partner_v8 = {
-        "X-User-Id": "test-partner-8",
-        "X-User-Role": "partner_staff",
-        "X-Partner-Venues": "v-hcmc-008",
-    }
+    partner_v8 = bearer_headers("test-partner-8", "partner_staff", ["v-hcmc-008"])
     res_decline = client.post(
         f"/api/partner/reservations/{b1['id']}/decline",
         json={"reason": "Khách đổi ngày"},
@@ -688,9 +678,7 @@ def test_smtp_uses_starttls_and_shared_sender(monkeypatch: pytest.MonkeyPatch) -
     assert calls == ['ehlo', 'starttls', 'ehlo', 'login', 'send']
 
 
-def test_cancellation_email_requires_partner_session_for_owned_venue(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_cancellation_email_requires_partner_session_for_owned_venue() -> None:
     from app.auth import issue_session_token
     from app.models import CancellationEmailModel
 
@@ -702,7 +690,9 @@ def test_cancellation_email_requires_partner_session_for_owned_venue(
     assert client.post(
         f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
     ).status_code == 200
-    monkeypatch.setenv('AUTH_ALLOW_DEMO_HEADERS', 'false')
+    ensure_test_user('test-cust-1', 'customer')
+    ensure_test_user('test-foreign', 'partner_staff', ['v-hcmc-002'])
+    ensure_test_user('test-owner', 'partner_staff', ['v-hcmc-001'])
     customer, _ = issue_session_token('test-cust-1', 'customer')
     foreign, _ = issue_session_token('test-foreign', 'partner_staff', ['v-hcmc-002'])
     owner, _ = issue_session_token('test-owner', 'partner_staff', ['v-hcmc-001'])
@@ -713,7 +703,11 @@ def test_cancellation_email_requires_partner_session_for_owned_venue(
         assert response.status_code == 403
     with SessionLocal() as db:
         assert db.get(CancellationEmailModel, booking['id']) is None
-    assert client.post(url, json=payload, headers=PARTNER_V1).status_code == 401
+    assert client.post(
+        url,
+        json=payload,
+        headers={'X-User-Id': 'spoof', 'X-User-Role': 'partner_staff', 'X-Partner-Venues': 'v-hcmc-001'},
+    ).status_code == 401
     assert client.post(url, json=payload, headers={'Authorization': f'Bearer {owner}'}).status_code == 200
     with SessionLocal() as db:
         queued = db.get(CancellationEmailModel, booking['id'])

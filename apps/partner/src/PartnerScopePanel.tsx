@@ -3,7 +3,6 @@ import type { RbacProbeResult, StaffVenueOption } from '@dinevina/shared'
 export default function PartnerScopePanel({
   staffId,
   onStaffIdChange,
-  onStaffIdCommit,
   venueOptions,
   ownedVenues,
   onToggleVenue,
@@ -13,7 +12,6 @@ export default function PartnerScopePanel({
 }: {
   staffId: string
   onStaffIdChange: (value: string) => void
-  onStaffIdCommit?: () => void
   venueOptions: StaffVenueOption[]
   ownedVenues: string[]
   onToggleVenue: (venueId: string) => void
@@ -31,13 +29,6 @@ export default function PartnerScopePanel({
           <input
             value={staffId}
             onChange={(event) => onStaffIdChange(event.target.value)}
-            onBlur={() => onStaffIdCommit?.()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                onStaffIdCommit?.()
-              }
-            }}
             placeholder="partner-001"
           />
         </label>
@@ -75,7 +66,7 @@ export default function PartnerScopePanel({
             disabled={probing}
             onClick={() => onRunProbe('customer-role')}
           >
-            Thử gọi bằng quyền Thực khách (403)
+            Thử gọi Admin API (403)
           </button>
           <button
             type="button"

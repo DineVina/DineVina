@@ -1,14 +1,15 @@
-import { FormEvent, Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import {
   FALLBACK_DEMO_VENUES,
   PortalHeader,
   SiteFooter,
   apiFetch,
+  StatusScreen,
   clearAuthSession,
-  createAuthSession,
   getAuthSession,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
+import PartnerAuthPage from './auth/PartnerAuthPage'
 
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
 const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
@@ -28,11 +29,6 @@ export default function App() {
   const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'promotions'>('queue')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
 
-  const [staffIdInput, setStaffIdInput] = useState('partner-demo')
-  const [nameInput, setNameInput] = useState('Nhân viên đối tác')
-  const [selectedVenues, setSelectedVenues] = useState<string[]>(['v-hcmc-001', 'v-hcmc-002'])
-  const [authError, setAuthError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [venueReloadTick, setVenueReloadTick] = useState(0)
 
@@ -81,67 +77,20 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-  function toggleVenueSelection(venueId: string) {
-    setSelectedVenues((prev) =>
-      prev.includes(venueId) ? prev.filter((id) => id !== venueId) : [...prev, venueId],
-    )
-  }
-
-  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const cleanId = staffIdInput.trim()
-    if (!cleanId) {
-      setAuthError('Vui lòng nhập mã nhân viên đối tác.')
-      return
-    }
-    setSubmitting(true)
-    setAuthError('')
-    try {
-      const created = await createAuthSession({
-        user_id: cleanId,
-        role: 'partner_staff',
-        venue_ids: selectedVenues,
-      })
-      setSession({
-        userId: created.user_id,
-        displayName: nameInput.trim() || created.user_id,
-        venueIds: created.owned_venue_ids.length > 0 ? created.owned_venue_ids : selectedVenues,
-      })
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Không thể đăng nhập cổng đối tác.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   async function handleSignOut() {
     await clearAuthSession()
     setSession(null)
     setNotice('')
   }
 
-  async function handleActorScopeUpdate(nextActor: PartnerActor) {
-    const cleanId = nextActor.userId.trim()
-    if (!cleanId) return
-    try {
-      const updated = await createAuthSession({
-        user_id: cleanId,
-        role: 'partner_staff',
-        venue_ids: nextActor.venueIds,
-      })
-      setSession((prev) => ({
-        userId: updated.user_id,
-        displayName: prev?.displayName || updated.user_id,
-        venueIds: updated.owned_venue_ids,
-      }))
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Không cập nhật được phạm vi phân quyền.')
-    }
-  }
-
+  const isUnknownPath = !['', '/login/business'].includes(window.location.pathname.replace(/\/$/, ''))
   const actor: PartnerActor | null = session
     ? { userId: session.userId, venueIds: session.venueIds }
     : null
+
+  if (!restoring && !session) {
+    return <PartnerAuthPage onSignedIn={(signedIn) => { setSession(signedIn); setNotice('') }} />
+  }
 
   return (
     <div className="portal-shell">
@@ -157,39 +106,16 @@ export default function App() {
           <div className="portal-surface">
             <p className="staff-empty" role="status">Đang kiểm tra phiên đăng nhập đối tác…</p>
           </div>
-        ) : !actor || !session ? (
-          <form className="portal-login-card feature-form" onSubmit={handleSignIn}>
-            <p className="eyebrow">DineVina Partner · Xác thực vai trò</p>
-            <h1>Đăng nhập Cổng đối tác</h1>
-            <p>Cổng riêng cho nhân viên và quản lý nhà hàng trên domain độc lập.</p>
-            <label>
-              Tên hiển thị
-              <input value={nameInput} onChange={(e) => setNameInput(e.target.value)} required />
-            </label>
-            <label>
-              Mã nhân viên đối tác
-              <input value={staffIdInput} onChange={(e) => setStaffIdInput(e.target.value)} required placeholder="partner-demo" />
-            </label>
-            <div>
-              <span className="field-label">Nhà hàng được phân quyền</span>
-              <div className="portal-venue-checks">
-                {venues.map((venue) => (
-                  <label key={venue.id}>
-                    <input
-                      type="checkbox"
-                      checked={selectedVenues.includes(venue.id)}
-                      onChange={() => toggleVenueSelection(venue.id)}
-                    />
-                    <span>{venue.name} (<code>{venue.id}</code>)</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            {authError && <p className="reservation-error" role="alert">{authError}</p>}
-            <button type="submit" className="primary-button full" disabled={submitting}>
-              {submitting ? 'Đang tạo phiên…' : 'Đăng nhập cổng đối tác'}
-            </button>
-          </form>
+        ) : !actor || !session ? null : isUnknownPath ? (
+          <StatusScreen
+            code="404 · Không tìm thấy trang"
+            icon="none"
+            title="Trang này không tồn tại trong Partner Portal"
+            path={`dinevina.vn${window.location.pathname}`}
+            actions={<a className="auth-submit" href="/">Về Tổng quan</a>}
+          >
+            Đường dẫn có thể đã thay đổi hoặc bạn gõ nhầm. Dữ liệu nhà hàng của bạn không bị ảnh hưởng.
+          </StatusScreen>
         ) : (
           <>
             <section className="portal-hero" aria-label="Điều hướng vận hành đối tác">
@@ -256,7 +182,6 @@ export default function App() {
                     staffName={session.displayName}
                     initialActor={actor}
                     venues={venues}
-                    onActorChange={(next) => void handleActorScopeUpdate(next)}
                     onNotify={(title, msg) => setNotice(`${title}: ${msg}`)}
                   />
                 ) : tab === 'onboarding' ? (
