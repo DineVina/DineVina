@@ -15,3 +15,9 @@ Substring matching is simpler but conflates values such as District 1 and Distri
 ## Verification
 
 Run `PYTHONPATH=backend .venv/bin/pytest backend/tests/test_f3_bilingual_filters.py backend/tests/test_f3_discovery.py backend/tests/test_f9_recommendations.py -q` with a disposable database. Compare `/api/venues/filters` and recommendation options in both languages and check that equivalent raw query values return equivalent approved venues.
+
+## Product language (2026-12-20)
+
+The customer, partner, and administrator interfaces use Vietnamese; demo venue and menu content is authored in Vietnamese. F9 specifies Vietnamese for customer preferences and explanations. Existing API fields and aliases remain compatible with older records and integrations; they do not imply an English interface or translation of partner-authored content.
+
+The seed inserts missing demo records only. Changing the fixture does not overwrite records in an existing database; review any existing demo data separately. Do not use the destructive `force_refresh` option against a database containing real data. For a fresh demonstration, seed a new disposable database and check discovery, menu, and reservation flows.

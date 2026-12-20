@@ -4,7 +4,7 @@
 **Decisions (2026-12-19):**
 1. Core PA5 slice is **UC-AI01 (Explainable Restaurant Recommendation Engine)**; RAG (`FR-9.4` / `UC-AI02`) and OCR (`FR-9.5` / `UC-AI03`) remain optional candidate slices outside this sprint unless explicitly selected later.
 2. Core eligibility and ranking are **deterministic** over verified PostgreSQL venue (`status = 'approved'`), F4 menu (`DishModel`, `deleted_at IS NULL`, `is_available = true`), and live F7 slot/capacity (`calculate_public_availability`) snapshots.
-3. Both structured preference inputs and a free-text Vietnamese/English description (`natural_query`) are supported. An optional external LLM formatting/intent provider (configured via `.env`) may polish explanations strictly from verified facts, with automatic **< 500 ms rule-based deterministic fallback** when unconfigured, failing, or exceeding timeout.
+3. Both structured preference inputs and a free-text Vietnamese description (`natural_query`) are supported; the product interface and demo data use Vietnamese. An optional external LLM formatting/intent provider (configured via `.env`) may polish explanations strictly from verified facts, with automatic **< 500 ms rule-based deterministic fallback** when unconfigured, failing, or exceeding timeout.
 4. No identifiable customer preference histories or secrets are logged or persisted (`PRIV-01`).
 
 ## Core recommendation (`UC-AI01`)

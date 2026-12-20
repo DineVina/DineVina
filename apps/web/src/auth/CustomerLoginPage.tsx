@@ -65,7 +65,7 @@ function LoginCard({ onRegister, onForgot }: { onRegister: () => void; onForgot:
       <div className="auth-partner-hint">
         <img src={authIcons.store} alt="" width={16} height={16} />
         <span>Bạn là nhà hàng?</span>
-        <a href={getPortalUrl('partner')}>Đăng nhập Partner Portal</a>
+        <a href={getPortalUrl('partner')}>Đăng nhập cổng đối tác</a>
       </div>
     </form>
   )
