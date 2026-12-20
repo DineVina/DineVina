@@ -2,7 +2,7 @@
 
 - **Trạng thái:** Đã triển khai trên nhánh `feature/f6-event-inquiry` (đề xuất cho PR đóng #106)
 - **Ngày:** 2026-12-20
-- **Liên quan:** `src/specs/009-f6-event-inquiries/{spec,plan,tasks}.md`, issue #106, [ADR 0005](0005-f1-real-authentication-and-venue-memberships.md), `backend/migrations/versions/0006_f6_event_inquiries.sql`.
+- **Liên quan:** `src/specs/009-f6-event-inquiries/{spec,plan,tasks}.md`, issue #106, [ADR 0005](0005-f1-real-authentication-and-venue-memberships.md), `backend/migrations/versions/0007_f6_event_inquiries.sql`.
 
 ## Bối cảnh
 
@@ -36,7 +36,7 @@ Trước đây:
 
 ## Hệ quả và giới hạn
 
-- Phải áp dụng migration idempotent `0006_f6_event_inquiries.sql` trên PostgreSQL trước khi triển khai code mới.
+- Phải áp dụng migration idempotent `0007_f6_event_inquiries.sql` trên PostgreSQL trước khi triển khai code mới.
 - Sức chứa được tính ở cấp khung giờ toàn nhà hàng (trường `area` trên báo giá là thông tin mô tả, chưa có bảng inventory riêng từng phòng).
 - Kênh gửi thông báo/email cho F6 và thanh toán/đặt cọc nằm ngoài phạm vi ADR này.
 - Cơ chế `SELECT ... FOR UPDATE` phát huy hiệu lực đồng thời thực sự trên PostgreSQL; SQLite chỉ dùng cho dev/unit test đơn tiến trình.
