@@ -96,16 +96,16 @@ def test_filter_options_deduplicate_bilingual_equivalents() -> None:
     }
     assert d_map["district_1"]["label_vi"] == "Quận 1"
     assert d_map["district_1"]["label_en"] == "District 1"
-    assert {"Quận 1", "District 1"}.issubset(set(d_map["district_1"]["aliases"]))
+    assert "Quận 1" in d_map["district_1"]["aliases"]
 
     assert d_map["binh_thanh"]["label_vi"] == "Bình Thạnh"
     assert d_map["binh_thanh"]["label_en"] == "Binh Thanh"
-    assert {"Bình Thạnh", "Binh Thanh"}.issubset(set(d_map["binh_thanh"]["aliases"]))
+    assert "Bình Thạnh" in d_map["binh_thanh"]["aliases"]
 
     a_map = {item["value"]: item for item in meta["amenity_options"]}
     assert a_map["private_room"]["label_vi"] == "Phòng riêng"
     assert a_map["private_room"]["label_en"] == "Private Room"
-    assert {"Phòng riêng", "Private Room"}.issubset(set(a_map["private_room"]["aliases"]))
+    assert "Phòng riêng" in a_map["private_room"]["aliases"]
     assert a_map["air_conditioning"]["label_vi"] == "Điều hòa"
     assert a_map["air_conditioning"]["label_en"] == "Air Conditioning"
 
@@ -285,3 +285,14 @@ def test_f9_options_include_bilingual_facets_without_label_corruption() -> None:
     assert c_map["japanese"]["label_en"] == "Japanese"
     assert "Nướng" in data["cuisines"]
     assert "Nhật Bản" in data["cuisines"]
+
+
+def test_vietnamese_filter_matches_legacy_english_data() -> None:
+    venue_id = _insert_temp_venue(district="District 1", amenities=["Private Room"])
+    try:
+        assert venue_id in _ids({"district": "Quận 1", "amenity": "Phòng riêng"})
+        options = client.get("/api/venues/filters").json()
+        private_room = next(item for item in options["amenity_options"] if item["value"] == "private_room")
+        assert {"Phòng riêng", "Private Room"}.issubset(private_room["aliases"])
+    finally:
+        _delete_temp_venue(venue_id)

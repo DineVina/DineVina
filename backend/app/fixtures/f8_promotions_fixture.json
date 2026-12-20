@@ -1,7 +1,7 @@
 {
   "fixture_version": "PA5-F8-1.0",
   "description": "Labeled demonstration promotions for F8 moderation and public validity-window verification.",
-  "sample_label": "Sample Data — PA5 F8 Fixture",
+  "sample_label": "Dữ liệu mẫu — PA5 F8",
   "promotions": [
     {
       "id": "promo-f8-001",
@@ -125,7 +125,7 @@
       "venue_id": "v-unapproved-001",
       "kind": "promotion",
       "title": "Ưu đãi nội bộ nhà hàng chưa duyệt",
-      "description": "Không được phép lộ ra API công khai khi nhà hàng chưa approved.",
+      "description": "Không được phép lộ ra API công khai khi nhà hàng chưa được duyệt.",
       "discount_type": "percent",
       "discount_value": 40,
       "conditions": "Nhà hàng chưa công khai.",

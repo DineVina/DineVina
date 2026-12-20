@@ -93,7 +93,7 @@ export default function PartnerVenueForm({
 
       {returnReason && (
         <div className="promo-reason-alert" role="note">
-          <b>Ghi chú cần sửa từ Admin:</b> {returnReason}
+          <b>Ghi chú cần sửa từ quản trị viên:</b> {returnReason}
         </div>
       )}
 

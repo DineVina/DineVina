@@ -31,7 +31,7 @@ export default function AdminScopePanel({
           Kiểm tra phân quyền nâng cao
         </summary>
         <div className="staff-rbac-bar">
-          <span>Kiểm tra phân quyền Admin API:</span>
+          <span>Kiểm tra quyền truy cập quản trị:</span>
           <button
             type="button"
             className="outline-button"

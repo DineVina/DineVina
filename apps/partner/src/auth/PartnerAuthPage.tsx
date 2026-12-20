@@ -58,12 +58,12 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
   return (
     <form className="auth-card" onSubmit={submit} noValidate>
       <div className="auth-card-head">
-        <h2>Đăng nhập Partner Portal</h2>
+        <h2>Đăng nhập cổng đối tác</h2>
         <p className="auth-muted">Hệ thống chỉ mở chức năng và dữ liệu thuộc vai trò của bạn.</p>
       </div>
       {customerEmail && (
         <AuthBanner tone="info" title="Đây là tài khoản khách hàng" action={<a href={`${getPortalUrl('web')}/login/user`}>Đến /login/user</a>}>
-          {customerEmail} có vai trò customer nên không vào được Partner Portal. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
+          {customerEmail} có vai trò khách hàng nên không vào được cổng đối tác. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
         </AuthBanner>
       )}
       {failure && <AuthBanner tone="error" title="Không thể đăng nhập">{failure}</AuthBanner>}
@@ -178,7 +178,7 @@ export default function PartnerAuthPage({ onSignedIn }: { onSignedIn: (session: 
       emphasis="Phục vụ đúng gu khách."
       description="Một cổng duy nhất để nhận yêu cầu đặt bàn, trả lời yêu cầu tiệc, cập nhật thực đơn, lịch mở cửa và ưu đãi của nhà hàng."
       perks={PERKS}
-      footer={{ kind: 'tagline', text: 'Dine local. Feel Vietnam.' }}
+      footer={{ kind: 'tagline', text: 'Ăn ngon gần bạn, trọn vị Việt Nam.' }}
     >
       {view === 'signin' && <SignInCard onSignedIn={onSignedIn} onRegister={() => setView('register')} onForgot={() => setView('forgot')} />}
       {view === 'register' && <RegisterCard onSignIn={signIn} onDone={(name) => { setContactName(name); setView('done') }} />}

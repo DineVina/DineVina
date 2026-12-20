@@ -206,7 +206,7 @@ def test_database_contains_both_approved_and_unapproved_fixtures() -> None:
 
 
 def test_list_venues_returns_only_approved_venues() -> None:
-    """Public discovery strictly returns approved venues with Sample Data tags."""
+    """Public discovery strictly returns approved venues with sample data tags."""
     response = client.get("/api/venues")
     assert response.status_code == 200
     payload = response.json()
@@ -228,7 +228,7 @@ def test_list_venues_returns_only_approved_venues() -> None:
     for item in payload["items"]:
         assert item["status"] == "approved"
         assert item["is_sample"] is True
-        assert "Sample Data" in item["sample_label"]
+        assert "Dữ liệu mẫu" in item["sample_label"]
         assert len(item["signature_dishes_preview"]) >= 1
 
 
