@@ -20,8 +20,8 @@ Tài liệu kỹ thuật cho hệ thống authentication thật của DineVina (
 
 | Method | Endpoint | Quyền | Mô tả |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | Public | Đăng ký khách hàng (`role = customer`), tự mở phiên + đặt cookie `dinevina_session`. Trả `409 EMAIL_TAKEN` / `PHONE_TAKEN` khi trùng. |
-| `POST` | `/api/auth/partner/register` | Public | Đăng ký đối tác (`role = partner_staff`), tạo hồ sơ nhà hàng ở trạng thái `draft` (chưa công khai F3) và gắn membership trong `user_venue_memberships`. |
+| `POST` | `/api/auth/register` | Public | Đăng ký khách hàng (`role = customer`), yêu cầu xác minh email trước khi đăng nhập. Trả `409 EMAIL_TAKEN` / `PHONE_TAKEN` khi trùng. |
+| `POST` | `/api/auth/partner/register` | Public | Đăng ký đối tác (`role = partner_staff`), tạo hồ sơ nhà hàng ở trạng thái `draft`, gắn membership và yêu cầu xác minh email. |
 | `POST` | `/api/auth/login` | Public | Đăng nhập bằng email hoặc SĐT Việt Nam + mật khẩu. Khóa tạm 15 phút sau 5 lần sai (`423 ACCOUNT_LOCKED`). Kiểm tra đúng cổng (`403 WRONG_PORTAL` ở web/partner; `401 INVALID_CREDENTIALS` chung ở admin). |
 | `GET` | `/api/auth/session` | Đã đăng nhập | Trả thông tin phiên hiện tại từ DB (`user_id`, `role`, `owned_venue_ids`, `email`, `full_name`, `phone`, `preferences`). |
 | `DELETE` | `/api/auth/session` | Public | Đăng xuất, xóa cookie `dinevina_session`. |
@@ -63,3 +63,9 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ./scripts/frontend.sh build
 ./scripts/frontend.sh test:e2e
 ```
+
+## Xác minh email cho tài khoản mới
+
+Đăng ký khách hoặc đối tác tạo tài khoản chờ xác minh, không cấp session. Mở liên kết gửi đến email (hiệu lực 24 giờ), xác nhận và đăng nhập. Có thể gửi lại liên kết từ trang xác minh; yêu cầu gửi lại giới hạn một lần mỗi phút cho mỗi tài khoản. Nếu SMTP lỗi khi đăng ký, đăng ký được hoàn tác và người dùng có thể thử lại. Tài khoản đã tồn tại trước migration không bị thay đổi và chưa được coi là đã xác minh. Chi tiết: [ADR 0006](adr/0006-f1-email-ownership-verification.md).
+
+VPS cần cấu hình `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` và `DINEVINA_PUBLIC_URL` HTTPS; Compose chuyển các giá trị này vào API. Thiếu SMTP thì đăng ký mới trả lỗi thay vì tạo tài khoản không xác minh. Test tự động dùng hộp thư giả trong ứng dụng E2E riêng, không gửi email thật.
