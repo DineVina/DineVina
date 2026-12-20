@@ -1,9 +1,10 @@
-import { createAuthSession, normalizePhone } from '@dinevina/shared'
-
-// Integration seam for F1 (#103) in the Partner Portal. The UI only calls
-// these functions. They keep the existing demo session (role partner_staff,
-// demo venues) until the backend replaces each body with the real
-// /api/auth/* calls; venue scope must then come from the server, never the UI.
+import {
+  AuthApiError,
+  loginWithPassword,
+  normalizePhone,
+  registerPartnerAccount,
+  requestPasswordResetApi,
+} from '@dinevina/shared'
 
 export type PartnerSession = { userId: string; displayName: string; venueIds: string[] }
 
@@ -13,22 +14,35 @@ export type PartnerAuthFailure =
   | { ok: false; reason: 'email_taken' }
   | { ok: false; reason: 'unavailable' }
 
-const DEMO_VENUES = ['v-hcmc-001', 'v-hcmc-002']
-
 export async function signInPartner(
   identifier: string,
   password: string,
   remember = false,
 ): Promise<{ ok: true; session: PartnerSession } | PartnerAuthFailure> {
-  void password
-  void remember
-  const value = identifier.trim()
-  const userId = value.includes('@') ? value.split('@')[0] : `partner-${normalizePhone(value)}`
   try {
-    const created = await createAuthSession({ user_id: userId, role: 'partner_staff', venue_ids: DEMO_VENUES })
-    const venueIds = created.owned_venue_ids.length > 0 ? created.owned_venue_ids : DEMO_VENUES
-    return { ok: true, session: { userId: created.user_id, displayName: userId, venueIds } }
-  } catch {
+    const session = await loginWithPassword({
+      identifier: identifier.trim(),
+      password,
+      portal: 'partner',
+      remember,
+    })
+    return {
+      ok: true,
+      session: {
+        userId: session.user_id,
+        displayName: session.full_name || session.user_id,
+        venueIds: session.owned_venue_ids,
+      },
+    }
+  } catch (error) {
+    if (error instanceof AuthApiError) {
+      if (error.code === 'WRONG_PORTAL') {
+        return { ok: false, reason: 'wrong_portal', email: error.email || identifier.trim() }
+      }
+      if (error.code === 'INVALID_CREDENTIALS' || error.code === 'ACCOUNT_LOCKED') {
+        return { ok: false, reason: 'invalid_credentials' }
+      }
+    }
     return { ok: false, reason: 'unavailable' }
   }
 }
@@ -42,11 +56,28 @@ export type PartnerRegistration = {
 }
 
 export async function registerPartner(input: PartnerRegistration): Promise<{ ok: true } | PartnerAuthFailure> {
-  void input
-  return { ok: true }
+  try {
+    await registerPartnerAccount({
+      venue_name: input.venueName.trim(),
+      contact_name: input.contactName.trim(),
+      phone: normalizePhone(input.phone),
+      email: input.email.trim(),
+      password: input.password,
+    })
+    return { ok: true }
+  } catch (error) {
+    if (error instanceof AuthApiError && (error.code === 'EMAIL_TAKEN' || error.code === 'PHONE_TAKEN')) {
+      return { ok: false, reason: 'email_taken' }
+    }
+    return { ok: false, reason: 'unavailable' }
+  }
 }
 
 export async function requestPartnerPasswordReset(email: string): Promise<string | undefined> {
-  void email
-  return undefined
+  try {
+    await requestPasswordResetApi(email.trim())
+    return undefined
+  } catch {
+    return 'Chưa gửi được yêu cầu đặt lại mật khẩu, vui lòng thử lại.'
+  }
 }

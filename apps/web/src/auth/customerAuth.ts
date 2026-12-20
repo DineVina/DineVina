@@ -1,9 +1,13 @@
-import { createAuthSession, demoCustomerId, normalizePhone } from '@dinevina/shared'
-
-// Integration seam for F1 (#103). The UI only talks to these functions.
-// They currently keep the existing demo session so the portal stays usable;
-// the backend integration replaces each body with the real /api/auth/* and
-// /api/me calls and maps server errors onto the result types below.
+import {
+  AuthApiError,
+  getMyProfile,
+  loginWithPassword,
+  normalizePhone,
+  registerCustomerAccount,
+  requestPasswordResetApi,
+  resetPasswordApi,
+  updateMyProfile,
+} from '@dinevina/shared'
 
 export type CustomerAccount = { name: string; email: string; phone?: string; customerId: string }
 
@@ -24,22 +28,37 @@ export type CustomerProfile = {
   groupSize: string
 }
 
-async function openDemoSession(name: string, email: string, phone?: string): Promise<AuthResult> {
-  const customerId = demoCustomerId(email)
-  try {
-    await createAuthSession({ user_id: customerId, role: 'customer' })
-  } catch {
-    // The demo session is best-effort when the UI runs without a backend.
+function mapFailure(error: unknown): AuthFailure {
+  if (error instanceof AuthApiError) {
+    if (error.code === 'WRONG_PORTAL') return { ok: false, reason: 'wrong_portal' }
+    if (error.code === 'EMAIL_TAKEN' || error.code === 'PHONE_TAKEN') return { ok: false, reason: 'email_taken' }
+    if (error.code === 'INVALID_CREDENTIALS' || error.code === 'ACCOUNT_LOCKED') {
+      return { ok: false, reason: 'invalid_credentials', attemptsLeft: error.attemptsLeft }
+    }
   }
-  return { ok: true, account: { name, email, phone, customerId } }
+  return { ok: false, reason: 'unavailable' }
 }
 
 export async function signInCustomer(identifier: string, password: string, remember = false): Promise<AuthResult> {
-  void password
-  void remember
-  const value = identifier.trim()
-  const email = value.includes('@') ? value : `${normalizePhone(value)}@phone.dinevina.vn`
-  return openDemoSession(value.includes('@') ? value.split('@')[0] : value, email)
+  try {
+    const session = await loginWithPassword({
+      identifier: identifier.trim(),
+      password,
+      portal: 'web',
+      remember,
+    })
+    return {
+      ok: true,
+      account: {
+        name: session.full_name || session.user_id,
+        email: session.email || identifier.trim(),
+        phone: session.phone ?? undefined,
+        customerId: session.user_id,
+      },
+    }
+  } catch (error) {
+    return mapFailure(error)
+  }
 }
 
 export async function registerCustomer(input: {
@@ -48,25 +67,83 @@ export async function registerCustomer(input: {
   phone: string
   password: string
 }): Promise<AuthResult> {
-  return openDemoSession(input.name.trim(), input.email.trim(), normalizePhone(input.phone))
+  try {
+    const session = await registerCustomerAccount({
+      name: input.name.trim(),
+      email: input.email.trim(),
+      phone: normalizePhone(input.phone),
+      password: input.password,
+    })
+    return {
+      ok: true,
+      account: {
+        name: session.full_name || input.name.trim(),
+        email: session.email || input.email.trim(),
+        phone: session.phone ?? normalizePhone(input.phone),
+        customerId: session.user_id,
+      },
+    }
+  } catch (error) {
+    return mapFailure(error)
+  }
 }
 
 export async function requestPasswordReset(email: string): Promise<{ ok: true } | AuthFailure> {
-  void email
-  return { ok: true }
+  try {
+    await requestPasswordResetApi(email.trim())
+    return { ok: true }
+  } catch (error) {
+    return mapFailure(error)
+  }
 }
 
-/** Sets a new password from the e-mailed link. `invalid_token` covers expired, used or tampered links. */
 export async function resetPassword(
   token: string,
   password: string,
 ): Promise<{ ok: true; email: string } | { ok: false; reason: 'invalid_token' } | AuthFailure> {
-  void password
   if (!token) return { ok: false, reason: 'invalid_token' }
-  return { ok: true, email: 'minhanh@dinevina.vn' }
+  try {
+    const result = await resetPasswordApi(token, password)
+    return { ok: true, email: result.email }
+  } catch (error) {
+    if (error instanceof AuthApiError && error.code === 'INVALID_RESET_TOKEN') {
+      return { ok: false, reason: 'invalid_token' }
+    }
+    return mapFailure(error)
+  }
+}
+
+export async function loadCustomerProfile(signal?: AbortSignal): Promise<CustomerProfile | null> {
+  try {
+    const me = await getMyProfile(signal)
+    const prefs = me.preferences ?? {}
+    return {
+      name: me.full_name,
+      phone: me.phone ?? '',
+      cuisines: Array.isArray(prefs.cuisines) ? (prefs.cuisines as string[]) : [],
+      area: typeof prefs.area === 'string' ? prefs.area : 'Quận 1',
+      budget: typeof prefs.budget === 'string' ? prefs.budget : '150K – 300K',
+      groupSize: typeof prefs.groupSize === 'string' ? prefs.groupSize : '2 người',
+    }
+  } catch {
+    return null
+  }
 }
 
 export async function saveCustomerProfile(profile: CustomerProfile): Promise<{ ok: true } | AuthFailure> {
-  void profile
-  return { ok: true }
+  try {
+    await updateMyProfile({
+      full_name: profile.name.trim(),
+      phone: profile.phone.trim() ? normalizePhone(profile.phone) : null,
+      preferences: {
+        cuisines: profile.cuisines,
+        area: profile.area,
+        budget: profile.budget,
+        groupSize: profile.groupSize,
+      },
+    })
+    return { ok: true }
+  } catch (error) {
+    return mapFailure(error)
+  }
 }
