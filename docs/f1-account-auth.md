@@ -38,7 +38,7 @@ Hàm `seed_f1_accounts()` chạy idempotent trong `ensure_db_seeded()`:
 | --- | --- | --- | --- | --- |
 | `customer` | `minhanh@dinevina.vn` | `cust-demo-01` | — | `SEED_CUSTOMER_PASSWORD` |
 | `partner_staff` | `partner@dinevina.vn` | `seed-partner-001` | `v-hcmc-001`, `v-hcmc-002` | `SEED_PARTNER_PASSWORD` |
-| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-002` | `SEED_PARTNER2_PASSWORD` |
+| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-003` | `SEED_PARTNER2_PASSWORD` |
 | `administrator` | `admin@dinevina.vn` | `seed-admin-001` | — | `SEED_ADMIN_PASSWORD` |
 
 - Ở môi trường local/dev/test (không đặt `DINEVINA_ENV=production`), mật khẩu seed mặc định dùng giá trị dev khai báo trong `seed_f1_accounts()` (không dùng cho production). Hãy override bằng biến môi trường `SEED_*_PASSWORD` khi cần.

@@ -128,7 +128,7 @@ export default function PartnerReservationCard({
                   </b>
                   <span>
                     {formatVnTimestamp(entry.created_at)} ·{' '}
-                    {getActorRoleLabel(entry.actor_role)} (<code>{entry.actor_id}</code>)
+                    {getActorRoleLabel(entry.actor_role)}
                   </span>
                 </div>
                 {entry.reason && <p>{entry.reason}</p>}

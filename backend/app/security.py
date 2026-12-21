@@ -91,7 +91,7 @@ def is_path_allowed_for_portal(portal: str, path: str) -> bool:
     if portal == "partner":
         return not path.startswith(("/api/admin", "/api/reservations"))
     if portal == "admin":
-        return not path.startswith("/api/reservations")
+        return not path.startswith(("/api/partner", "/api/reservations"))
     return True
 
 

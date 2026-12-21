@@ -21,7 +21,7 @@ test.describe('Partner Portal & RBAC', () => {
     const created = await request.post('http://127.0.0.1:8000/api/reservations', {
       headers: { Authorization: `Bearer ${customerAuth.access_token}` },
       data: {
-        venue_id: 'v-hcmc-002',
+        venue_id: 'v-hcmc-003',
         reserved_date: futureDate,
         reserved_time: '19:00',
         party_size: 2,
@@ -34,7 +34,7 @@ test.describe('Partner Portal & RBAC', () => {
     const booking = await created.json()
 
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
-    // Seeded partner2 only owns v-hcmc-002 in DB memberships
+    // Seeded partner2 only owns v-hcmc-003 in DB memberships
     await signInPartner(page, SEED_PARTNER2_EMAIL)
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
 
@@ -48,10 +48,13 @@ test.describe('Partner Portal & RBAC', () => {
     await expect(page.locator('.staff-probe-result')).toContainText('HTTP 403')
     await expect(page.locator('.staff-probe-result')).toContainText('FORBIDDEN_VENUE')
 
-    // Filtering by out-of-scope venue shows 403 error, then resetting restores queue
-    await page.getByLabel('Lọc theo nhà hàng').selectOption('v-hcmc-001')
-    await expect(page.getByRole('alert')).toContainText('không có quyền quản lý nhà hàng này')
-    await page.getByLabel('Lọc theo nhà hàng').selectOption('')
+    // Venue scope is read-only and limited to the partner's own memberships
+    await expect(page.locator('.staff-scope-chip')).toHaveCount(1)
+    await expect(page.locator('button.staff-scope-chip')).toHaveCount(0)
+    const venueFilter = page.getByLabel('Lọc theo nhà hàng')
+    await expect(venueFilter.locator('option[value="v-hcmc-003"]')).toHaveCount(1)
+    await expect(venueFilter.locator('option[value="v-hcmc-001"]')).toHaveCount(0)
+    await expect(venueFilter.locator('option[value="v-hcmc-002"]')).toHaveCount(0)
 
     // Confirm the newly created customer reservation
     const card = page.locator('article.staff-reservation-card', { hasText: booking.reservation_code })

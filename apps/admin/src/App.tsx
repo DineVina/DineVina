@@ -168,7 +168,7 @@ export default function App() {
         )}
       </main>
 
-      <SiteFooter />
+      <SiteFooter portal="admin" />
     </div>
   )
 }

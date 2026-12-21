@@ -11,7 +11,7 @@ import {
 
 const PARTNER_URL = 'http://127.0.0.1:5174'
 const WEB_URL = 'http://127.0.0.1:5173'
-const VENUE_ID = 'v-hcmc-002'
+const VENUE_ID = 'v-hcmc-003'
 const LOCAL_DATE = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Ho_Chi_Minh',
   dateStyle: 'short',

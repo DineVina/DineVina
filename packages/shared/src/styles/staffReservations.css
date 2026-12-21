@@ -78,6 +78,16 @@
   cursor: pointer;
 }
 
+.staff-scope-chip.readonly {
+  cursor: default;
+}
+
+ul.staff-chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .staff-scope-chip.active {
   border-color: var(--red-dark, #a51928);
   background: #fff1ee;

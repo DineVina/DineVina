@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -563,6 +564,9 @@ class CancellationEmailModel(Base):
         String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
     )
     recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    recipient_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     partner_name: Mapped[str] = mapped_column(String(120), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")

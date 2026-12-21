@@ -172,6 +172,9 @@ class VenueSummaryOut(BaseModel):
     sample_label: str
     signature_dishes_preview: list[str] = Field(default_factory=list)
     active_promotions: list[PublicPromotionOut] = Field(default_factory=list)
+    has_deal: bool = False
+    deal_label: str = ""
+    max_discount_percent: int = 0
 
 
 class VenueDetailOut(VenueSummaryOut):
@@ -191,6 +194,8 @@ class AppliedFiltersOut(BaseModel):
     max_budget: int | None = None
     party_size: int | None = None
     amenity: str | None = None
+    offer: str | None = None
+    private_room: bool = False
     sort: str = "rating"
 
 

@@ -13,22 +13,28 @@ import {
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, NotificationItem, PublicPromotion,
+  ApiVenueListResponse, AvailableFilters, NotificationItem, PublicPromotion,
   RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
-import { DealsPromoSection, EventCtaSection, PartnerCtaSection } from './PromoAndCtaSections'
+import LivePromotionsSection from './LivePromotionsSection'
+import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
 import {
   initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
-import { buildF3FallbackState } from './recommenderFallback'
-import { CUISINE_CATEGORIES, buildActiveFilterChips } from './venueFilters'
+import {
+  DEFAULT_AMENITIES, DEFAULT_CUISINES, DEFAULT_DISTRICTS, buildF3FallbackState,
+} from './recommenderFallback'
+import {
+  DEFAULT_AMENITY, DEFAULT_AREA, DEFAULT_CUISINE, DEFAULT_OFFER,
+  DEFAULT_PRICE_RANGE, DEFAULT_SORT, buildActiveFilterChips, buildVenueSearchParams,
+} from './venueFilters'
 
 const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
@@ -40,18 +46,13 @@ const WorkspaceModal = lazy(() => import('./WorkspaceModal'))
 function App() {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [area, setArea] = useState('Tất cả khu vực')
-  const [category, setCategory] = useState('Tất cả')
-  const [amenity, setAmenity] = useState('Tất cả tiện ích')
-  const [sort, setSort] = useState('Đánh giá cao')
-  const [priceRange, setPriceRange] = useState('Giá trung bình')
-  const [purpose, setPurpose] = useState('Phù hợp')
-  const [offer, setOffer] = useState('Ưu đãi')
-  const [privateRoom, setPrivateRoom] = useState('Phòng riêng')
-  const [meal, setMeal] = useState('Bữa ăn hàng ngày')
-  const [businessType, setBusinessType] = useState('Loại hình kinh doanh')
-  const [serviceType, setServiceType] = useState('Kiểu phục vụ')
-  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const [area, setArea] = useState(DEFAULT_AREA)
+  const [cuisine, setCuisine] = useState(DEFAULT_CUISINE)
+  const [amenity, setAmenity] = useState(DEFAULT_AMENITY)
+  const [sort, setSort] = useState(DEFAULT_SORT)
+  const [priceRange, setPriceRange] = useState(DEFAULT_PRICE_RANGE)
+  const [offer, setOffer] = useState(DEFAULT_OFFER)
+  const [availableFilters, setAvailableFilters] = useState<AvailableFilters | null>(null)
 
   const [venuesData, setVenuesData] = useState<Venue[]>([])
   const [page, setPage] = useState(1)
@@ -114,40 +115,31 @@ function App() {
       return
     }
     const controller = new AbortController()
-    const params = new URLSearchParams()
-
-    const effectiveQ = debouncedQuery.trim() || (category === 'Đặt tiệc' ? 'tiệc' : category === 'Gia đình' ? 'gia đình' : '')
-    if (effectiveQ) params.set('q', effectiveQ)
-    if (area !== 'Tất cả khu vực') params.set('district', area)
-    if (CUISINE_CATEGORIES.includes(category)) params.set('cuisine', category)
-
-    if (priceRange === 'Dưới 200K') params.set('max_budget', '200000')
-    else if (priceRange === '200K – 400K') {
-      params.set('min_budget', '200000')
-      params.set('max_budget', '400000')
-    } else if (priceRange === 'Trên 400K') params.set('min_budget', '400000')
-
-    if (amenity !== 'Tất cả tiện ích') params.set('amenity', amenity)
-    if (privateRoom === 'Có phòng riêng') params.set('private_room', 'true')
-
-    params.set('sort', sort === 'Giá thấp trước' ? 'price_asc' : 'rating')
-    if (offer !== 'Ưu đãi') params.set('offer', offer === 'Có ưu đãi' ? 'any' : 'percent_15')
-    if (bookingDiscovery?.criteria.partySize) params.set('party_size', String(bookingDiscovery.criteria.partySize))
-    if (bookingDiscovery?.excludeVenueId) params.set('exclude_venue_id', bookingDiscovery.excludeVenueId)
-    params.set('exclude_demo', 'true')
-    params.set('page', String(page))
-    params.set('page_size', '20')
+    const params = buildVenueSearchParams({
+      q: debouncedQuery,
+      area,
+      cuisine,
+      priceRange,
+      offer,
+      amenity,
+      sort,
+      partySize: bookingDiscovery?.criteria.partySize,
+      excludeVenueId: bookingDiscovery?.excludeVenueId,
+      page,
+      pageSize: 20,
+    })
 
     setLoadingVenues(true)
     apiFetch(`/api/venues?${params.toString()}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<{ total: number; items: ApiVenueSummary[] }>
+        return response.json() as Promise<ApiVenueListResponse>
       })
       .then((data) => {
         if (controller.signal.aborted) return
         setVenuesData(data.items.map(mapSummaryToVenue))
         setTotalVenues(data.total)
+        if (data.available_filters) setAvailableFilters(data.available_filters)
         setApiConnected(true)
       })
       .catch(() => {
@@ -160,20 +152,27 @@ function App() {
       })
 
     return () => controller.abort()
-  }, [amenity, area, bookingDiscovery?.criteria.partySize, bookingDiscovery?.excludeVenueId, category, debouncedQuery, isAboutPage, offer, page, priceRange, privateRoom, sort, venueReloadTick])
+  }, [amenity, area, bookingDiscovery?.criteria.partySize, bookingDiscovery?.excludeVenueId, cuisine, debouncedQuery, isAboutPage, offer, page, priceRange, sort, venueReloadTick])
 
-  useEffect(() => { setPage(1) }, [amenity, area, bookingDiscovery?.criteria.partySize, bookingDiscovery?.excludeVenueId, category, debouncedQuery, offer, priceRange, privateRoom, sort])
+  useEffect(() => { setPage(1) }, [amenity, area, bookingDiscovery?.criteria.partySize, bookingDiscovery?.excludeVenueId, cuisine, debouncedQuery, offer, priceRange, sort])
 
   const filterState = useMemo(
-    () => ({ area, category, priceRange, purpose, offer, privateRoom, meal, businessType, serviceType, amenity }),
-    [amenity, area, businessType, category, meal, offer, priceRange, privateRoom, purpose, serviceType],
+    () => ({ area, cuisine, priceRange, offer, amenity }),
+    [amenity, area, cuisine, offer, priceRange],
   )
   const filteredVenues = venuesData
 
   useRevealOnScroll(filteredVenues)
 
   const activeFilters = useMemo(() => buildActiveFilterChips(filterState), [filterState])
-  const clearFilters = () => { setArea('Tất cả khu vực'); setCategory('Tất cả'); setAmenity('Tất cả tiện ích'); setPriceRange('Giá trung bình'); setPurpose('Phù hợp'); setOffer('Ưu đãi'); setPrivateRoom('Phòng riêng'); setMeal('Bữa ăn hàng ngày'); setBusinessType('Loại hình kinh doanh'); setServiceType('Kiểu phục vụ') }
+  const clearFilters = () => {
+    setArea(DEFAULT_AREA)
+    setCuisine(DEFAULT_CUISINE)
+    setAmenity(DEFAULT_AMENITY)
+    setPriceRange(DEFAULT_PRICE_RANGE)
+    setOffer(DEFAULT_OFFER)
+    setSort(DEFAULT_SORT)
+  }
 
   const unreadCount = notifications.filter((item) => !item.read).length
   const requireAccount = (action: () => void) => (userName ? action() : setAccountOpen(true))
@@ -216,12 +215,12 @@ function App() {
     filters: RecommendationF3Fallback,
     criteria?: { date?: string; preferredTime?: string },
   ) => {
-    const next = buildF3FallbackState(filters)
+    const next = buildF3FallbackState(filters, availableFilters)
     setAssistantOpen(false)
     clearFilters()
     setQuery(next.q)
     setArea(next.area)
-    setCategory(next.category)
+    setCuisine(next.cuisine)
     setPriceRange(next.priceRange)
     setAmenity(next.amenity)
     setBookingDiscovery({
@@ -311,27 +310,29 @@ function App() {
 
       <main>
         <HeroSection
-          query={query} area={area} heroTime={heroTime} loadingVenues={loadingVenues}
+          query={query} area={area} districtOptions={availableFilters?.districts ?? DEFAULT_DISTRICTS}
+          heroTime={heroTime} loadingVenues={loadingVenues}
           apiConnected={apiConnected} resultCount={totalVenues}
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
         />
 
-        <DiscoveryFilters
-          area={area} priceRange={priceRange} category={category} purpose={purpose} offer={offer}
-          privateRoom={privateRoom} meal={meal} businessType={businessType} serviceType={serviceType}
-          amenity={amenity} sort={sort} advancedFiltersOpen={advancedFiltersOpen} activeFilters={activeFilters}
-          onAreaChange={setArea} onPriceRangeChange={setPriceRange} onCategoryChange={setCategory}
-          onPurposeChange={setPurpose} onOfferChange={setOffer} onPrivateRoomChange={setPrivateRoom}
-          onMealChange={setMeal} onBusinessTypeChange={setBusinessType} onServiceTypeChange={setServiceType}
-          onAmenityChange={setAmenity} onSortChange={setSort}
-          onToggleAdvanced={() => setAdvancedFiltersOpen((value) => !value)} onClearFilters={clearFilters}
-        />
-
-        <DealsPromoSection
+        <PromoCardsSection
           onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
           onOpenAssistant={() => setAssistantOpen(true)}
-          onSelectPromotion={openPromoVenue}
         />
+
+        <DiscoveryFilters
+          priceRange={priceRange} cuisine={cuisine}
+          cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
+          offer={offer} amenity={amenity}
+          amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
+          sort={sort} activeFilters={activeFilters}
+          onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
+          onOfferChange={setOffer} onAmenityChange={setAmenity}
+          onSortChange={setSort} onClearFilters={clearFilters}
+        />
+
+        <LivePromotionsSection onSelectPromotion={openPromoVenue} />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
           <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${totalVenues} kết quả`}</span></div>

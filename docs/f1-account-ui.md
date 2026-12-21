@@ -37,6 +37,15 @@ Form rules (client side only, the API must repeat them): email format; Vietnames
 - Partner venue scope comes strictly from the database table `user_venue_memberships`; the old venue picker remains removed from sign-in (#58).
 - Playwright helpers in `tests-e2e/support/auth.ts` use real seeded accounts and API registration.
 
+## Password visibility toggle (#179)
+
+Every `AuthField` with `type="password"` renders an eye button inside the field, so all password inputs in the three portals (sign in, register, reset password, partner registration, admin sign in) get it without per-screen code.
+
+- Hidden by default; the button switches the input between `password` and `text`, keeps the typed value and does not submit the form.
+- Each field keeps its own state (e.g. "Mật khẩu" and "Nhập lại mật khẩu" toggle independently).
+- Accessible name "Hiện mật khẩu" / "Ẩn mật khẩu", `aria-pressed`, `aria-controls`; reachable by Tab and Enter/Space. The browser's built-in reveal button in Edge is hidden to avoid two eyes.
+- Styles: `.auth-password`, `.auth-password-toggle` in `packages/shared/src/styles/auth.css`. E2E: `tests-e2e/password-visibility.spec.ts`.
+
 ## How to check
 
 ```bash

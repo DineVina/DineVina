@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .availability_service import calculate_public_availability, get_or_create_settings
+from .email_verification import verified_customer_email
 from .event_capacity import active_event_seats_for_slot
 from .models import (
     CancellationEmailModel,
@@ -930,9 +931,10 @@ def partner_cancel(
         reason=reason.strip(),
         timestamp=ref_now,
     )
-    if row.customer_email:
+    recipient = verified_customer_email(db, row.customer_id, row.customer_email)
+    if recipient:
         db.add(CancellationEmailModel(
-            reservation_id=row.id, recipient=row.customer_email,
+            reservation_id=row.id, recipient=recipient, recipient_verified=True,
             partner_name=partner_name.strip() or actor.user_id, message=reason.strip(),
             status="pending", attempts=0, next_attempt_at=_to_utc(ref_now),
         ))

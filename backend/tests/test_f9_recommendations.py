@@ -460,6 +460,41 @@ def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
     assert resp_ok.json()["fallback_used"] is False
 
 
+def test_f9_grounded_llm_explanation_allows_reserved_date_parts(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_API_KEY", "dummy-test-key")
+    reserved_date = _future_non_monday_date()
+
+    def _dated_llm(candidates, intent):
+        return {
+            c.venue.id: (
+                f"{c.venue.name} tại {c.venue.district} phù hợp cho "
+                f"{intent.party_size} khách ngày {intent.reserved_date} "
+                f"lúc {c.recommended_slot.time}."
+            )
+            for c in candidates
+        }
+
+    monkeypatch.setattr(recommendation_service, "_call_llm_provider", _dated_llm)
+    resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": reserved_date,
+            "reserved_time": "19:00",
+            "district": "Quận 1",
+            "limit": 1,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["explanation_mode"] == "llm_grounded"
+    assert body["fallback_used"] is False
+    assert reserved_date in body["items"][0]["explanation"]
+
+
 def test_f9_offline_evaluation_30_scenarios() -> None:
     ensure_db_seeded()
     dataset = json.loads(EVAL_DATASET_PATH.read_text(encoding="utf-8"))
