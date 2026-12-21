@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time as time_mod
@@ -48,6 +49,7 @@ from .schemas import (
     VenueSummaryOut,
 )
 
+logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
 
 DISTRICT_CANONICAL: dict[str, tuple[str, str]] = {
@@ -698,11 +700,21 @@ def _is_grounded_explanation(text: str, candidate: _EvaluatedCandidate, party_si
     return True
 
 
+def _llm_provider_config() -> tuple[str, str, float]:
+    provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
+    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "5.0")
+    model = (
+        os.getenv("F9_LLM_MODEL", "").strip()
+        or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
+    )
+    return provider, model, timeout_sec
+
+
 def _call_llm_provider(
     candidates: list[_EvaluatedCandidate],
     intent: RecommendationParsedIntentOut,
 ) -> dict[str, str]:
-    provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
+    provider, model, timeout_sec = _llm_provider_config()
     api_key = (
         os.getenv("F9_LLM_API_KEY", "").strip()
         or os.getenv("GEMINI_API_KEY", "").strip()
@@ -710,12 +722,6 @@ def _call_llm_provider(
     )
     if not api_key:
         raise RuntimeError("LLM_API_KEY_MISSING")
-
-    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "5.0")
-    model = (
-        os.getenv("F9_LLM_MODEL", "").strip()
-        or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
-    )
     facts = [
         {
             "id": c.venue.id,
@@ -993,6 +999,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     intent = _parse_intent(payload)
     _validate_intent(intent)
 
+    db_started = time_mod.perf_counter()
     approved_venues = (
         db.query(VenueModel)
         .options(selectinload(VenueModel.dishes))
@@ -1010,6 +1017,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     availability_by_venue = _batch_calculate_availability(
         db, candidate_venues, intent.reserved_date, intent.party_size
     )
+    db_latency_ms = round((time_mod.perf_counter() - db_started) * 1000.0, 2)
 
     eligible: list[_EvaluatedCandidate] = []
     nearby_time_pool: set[str] = set()
@@ -1075,24 +1083,57 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     llm_map: dict[str, str] = {}
 
     llm_enabled = os.getenv("F9_LLM_ENABLED", "false").strip().lower() == "true"
+    llm_latency_ms = 0.0
     if top_candidates and llm_enabled:
+        provider, model, _ = _llm_provider_config()
+        llm_started = time_mod.perf_counter()
         try:
             llm_map = _call_llm_provider(top_candidates, intent)
+            llm_latency_ms = round((time_mod.perf_counter() - llm_started) * 1000.0, 2)
             if all(
                 c.venue.id in llm_map and _is_grounded_explanation(llm_map[c.venue.id], c, intent.party_size)
                 for c in top_candidates
             ):
                 explanation_mode = "llm_grounded"
+                logger.info(
+                    "F9 LLM explanation succeeded provider=%s model=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                    provider,
+                    model,
+                    db_latency_ms,
+                    llm_latency_ms,
+                )
             else:
                 llm_map = {}
                 explanation_mode = "rule_based_fallback"
                 fallback_used = True
                 fallback_reason = "llm_ungrounded_output"
-        except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, RuntimeError, OSError):
+                logger.warning(
+                    "F9 LLM fallback reason=%s provider=%s model=%s error_type=%s http_status=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                    fallback_reason,
+                    provider,
+                    model,
+                    None,
+                    None,
+                    db_latency_ms,
+                    llm_latency_ms,
+                )
+        except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
+            llm_latency_ms = round((time_mod.perf_counter() - llm_started) * 1000.0, 2)
+            http_status = exc.code if isinstance(exc, urllib.error.HTTPError) else None
             llm_map = {}
             explanation_mode = "rule_based_fallback"
             fallback_used = True
             fallback_reason = "llm_provider_unavailable"
+            logger.warning(
+                "F9 LLM fallback reason=%s provider=%s model=%s error_type=%s http_status=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                fallback_reason,
+                provider,
+                model,
+                type(exc).__name__,
+                http_status,
+                db_latency_ms,
+                llm_latency_ms,
+            )
 
     promos_by_venue = get_active_public_promotions_by_venue(
         db, [c.venue.id for c in top_candidates]
