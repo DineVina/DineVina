@@ -2,10 +2,12 @@ import type { FormEvent } from 'react'
 import '@fontsource/lora/latin-500.css'
 import '@fontsource/lora/vietnamese-500.css'
 import './home-hero.css'
+import { DEFAULT_AREA, ensureOptionIncluded } from './venueFilters'
 
 export default function HeroSection({
   query,
   area,
+  districtOptions,
   heroTime,
   loadingVenues,
   apiConnected,
@@ -17,6 +19,7 @@ export default function HeroSection({
 }: {
   query: string
   area: string
+  districtOptions: string[]
   heroTime: string
   loadingVenues: boolean
   apiConnected: boolean
@@ -26,6 +29,7 @@ export default function HeroSection({
   onHeroTimeChange: (value: string) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }) {
+  const districts = ensureOptionIncluded(districtOptions, area, DEFAULT_AREA)
   return (
     <section className="hero" aria-labelledby="home-title">
       <div className="hero-copy">
@@ -52,16 +56,11 @@ export default function HeroSection({
           <span className="search-field-icon" aria-hidden="true">⌖</span>
           <span className="search-field-control">
             <small>Khu vực</small>
-            <select value={area} onChange={(event) => onAreaChange(event.target.value)}>
-              <option>Tất cả khu vực</option>
-              <option>Quận 1</option>
-              <option>Quận 3</option>
-              <option>Quận 5</option>
-              <option>Quận 7</option>
-              <option>Bình Thạnh</option>
-              <option>Phú Nhuận</option>
-              <option>Tân Bình</option>
-              <option>Thủ Đức</option>
+            <select aria-label="Khu vực" value={area} onChange={(event) => onAreaChange(event.target.value)}>
+              <option value={DEFAULT_AREA}>{DEFAULT_AREA}</option>
+              {districts.map((district) => (
+                <option key={district} value={district}>{district}</option>
+              ))}
             </select>
           </span>
         </label>

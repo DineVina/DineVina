@@ -4,12 +4,12 @@ Tài liệu tóm tắt các lỗi UI, state và đồng bộ API đã được k
 
 ## 1. Cổng Khách hàng (`apps/web`)
 
-- **Bộ lọc F3 & Fallback từ F9 (`App.tsx`, `venueFilters.ts`, `DiscoveryFilters.tsx`, `HeroSection.tsx`, `recommenderFallback.ts`):**
-  - Tách logic lọc client-side sang `apps/web/src/venueFilters.ts` để giữ `App.tsx` gọn dưới ngưỡng 20 KB / 350 dòng.
-  - Sửa logic lọc bữa ăn (`Bữa trưa`, `Bữa tối`, `Ăn khuya`) theo khoảng giờ mở cửa thực tế thay vì chỉ kiểm tra tiền tố `17`.
-  - Sửa lọc loại hình `Sân vườn` để khớp cả `sân vườn` và `ngoài trời`.
-  - Bổ sung đủ các quận (`Quận 5`, `Tân Bình`) và danh mục ẩm thực (`Lẩu`, `Gia đình`, `Ẩm thực Âu`, `Dimsum & Hoa`) vào `<select>` để đồng bộ với category icon và F9 fallback (`Chỗ đậu ô tô` → `Bãi đỗ xe`, `Bàn ngoài trời` → `Sân vườn`).
-  - Dùng khóa duy nhất `{ key, label }` cho các chip bộ lọc đang bật (`activeFilters`), sửa số đếm kết quả hiển thị theo `bookingVenues.length`.
+- **Bộ lọc F3 & Fallback từ F9 (`backend/app/schemas.py`, `backend/app/main.py`, `packages/shared/src/types/venue.ts`, `App.tsx`, `venueFilters.ts`, `DiscoveryFilters.tsx`, `HeroSection.tsx`, `recommenderFallback.ts`, `base.css`):**
+  - Đồng bộ contract `VenueSummaryOut` với dữ liệu khuyến mãi F8 đang có hiệu lực (`has_deal`, `deal_label`, `max_discount_percent`), bổ sung `offer`/`private_room` vào `AppliedFiltersOut`, dùng `amenity_matches(..., "private_room")` thay cho kiểm tra chuỗi thủ công, tránh truy vấn khuyến mãi 2 lần khi lọc `offer`, và thêm cờ `exclude_demo` cho `_compute_filter_options` / `GET /api/venues/filters` (mặc định `false`).
+  - Loại bỏ trùng lặp bộ lọc trên trang chủ: giữ duy nhất một dropdown `Khu vực` trong `HeroSection`, bỏ dropdown `Phòng riêng` trùng lặp, bỏ dải `.category-section` và ngăn kéo `.advanced-filter-panel`, đồng thời gom 5 bộ lọc được backend hỗ trợ (`Giá trung bình`, `Ẩm thực`, `Ưu đãi`, `Tiện ích`, `Sắp xếp` đủ 5 chế độ `rating`, `price_asc`, `price_desc`, `capacity`, `name`) vào `.pasgo-filter-bar`.
+  - Đọc trực tiếp tùy chọn `Khu vực`, `Ẩm thực`, `Tiện ích` từ `available_filters` của `/api/venues` (giữ `ensureOptionIncluded` để bảo toàn giá trị đang chọn khi tải) và map fallback từ F9 qua `district_options` / `cuisine_options` / `amenity_options` thay vì map cứng nhãn cũ.
+  - Sửa `mapSummaryToVenue` ưu tiên `deal_label` và bỏ qua `editorial_content` khi hiển thị badge ưu đãi trên thẻ nhà hàng.
+  - Dùng khóa duy nhất `{ key, label }` cho các chip bộ lọc đang bật (`activeFilters`), bao gồm cả `Khu vực` từ Hero, và giữ nguyên handoff F5 (`bookingDiscovery`).
 - **Trang `/gioi-thieu`, phím `Escape` & Đăng xuất (`App.tsx`):**
   - Bật đầy đủ `onWorkspace`, `onNotifications`, `NotificationPanel` và `WorkspaceModal` khi ở `/gioi-thieu`.
   - Đóng `notificationsOpen` và `eventOpen` khi đăng xuất; không đóng `RecommenderModal` bằng listener `Escape` ngoài khi modal đang bận (`busy`).

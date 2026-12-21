@@ -70,6 +70,37 @@ export type ApiVenueSummary = {
   sample_label: string
   signature_dishes_preview: string[]
   active_promotions?: PublicPromotion[]
+  has_deal?: boolean
+  deal_label?: string
+  max_discount_percent?: number
+}
+
+export type FilterOptionItem = {
+  value: string
+  label_vi: string
+  label_en: string
+  aliases: string[]
+}
+
+export type AvailableFilters = {
+  districts: string[]
+  cuisines: string[]
+  amenities: string[]
+  district_options: FilterOptionItem[]
+  cuisine_options: FilterOptionItem[]
+  amenity_options: FilterOptionItem[]
+  min_budget_vnd: number
+  max_budget_vnd: number
+  max_capacity: number
+  total_approved_venues: number
+}
+
+export type ApiVenueListResponse = {
+  total: number
+  page: number
+  page_size: number
+  items: ApiVenueSummary[]
+  available_filters?: AvailableFilters
 }
 
 export type ApiVenueDetail = ApiVenueSummary & {
@@ -122,7 +153,10 @@ export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
     maxCapacity: item.max_capacity,
     rating: item.rating,
     reviews: item.review_count,
-    deal: item.active_promotions?.[0]?.discount_label || '',
+    deal:
+      item.deal_label
+      || item.active_promotions?.find((p) => p.kind === 'promotion' && p.discount_label)?.discount_label
+      || '',
     image: item.cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85',
     tags: [
       ...item.amenities.slice(0, 2),

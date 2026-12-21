@@ -60,8 +60,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .discovery-controls label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .72rem; font-weight: 700; }
 .discovery-controls select { border: 1px solid var(--line); border-radius: 9px; background: white; padding: 9px 30px 9px 11px; color: var(--ink); outline: none; }
 .pasgo-filter-shell { margin: -8px 0 28px; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 8px 24px rgba(58,43,30,.06); }
-.pasgo-filter-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto; align-items: stretch; }
-.pasgo-filter-bar label { min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-right: 1px solid var(--line); }
+.pasgo-filter-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
+.pasgo-filter-bar label { min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 12px; border-right: 1px solid var(--line); }
+.pasgo-filter-bar label:last-child { border-right: 0; }
 .pasgo-filter-bar label:focus-within { outline: 2px solid var(--red-dark); outline-offset: -2px; }
 .pasgo-filter-bar label > span { color: var(--red); font-size: .8rem; font-weight: 800; }
 .pasgo-filter-bar select { min-width: 0; width: 100%; height: 52px; border: 0; background: transparent; color: #514b45; font-size: .74rem; font-weight: 700; }
@@ -348,10 +349,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .event-inner { align-items: flex-start; flex-direction: column; gap: 30px; }
   .partner-tools { grid-template-columns: 1fr; }
   .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
-  .pasgo-filter-bar { grid-template-columns: repeat(3, 1fr); }
-  .pasgo-filter-bar label:nth-of-type(3) { border-right: 0; }
-  .pasgo-filter-bar label:nth-of-type(n+4), .pasgo-filter-bar > button { border-top: 1px solid var(--line); }
-  .pasgo-filter-bar > button { border-radius: 0 0 13px 0; }
+  .pasgo-filter-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pasgo-filter-bar label:nth-of-type(3), .pasgo-filter-bar label:last-child { border-right: 0; }
+  .pasgo-filter-bar label:nth-of-type(n+4) { border-top: 1px solid var(--line); }
   .advanced-filter-panel { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 680px) {
@@ -377,7 +377,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .pasgo-filter-bar label:nth-of-type(-n+2) { border-top: 0; }
   .pasgo-filter-bar label:nth-of-type(even) { border-right: 0; }
   .pasgo-filter-bar label:nth-of-type(3) { border-right: 1px solid var(--line); }
-  .pasgo-filter-bar > button { grid-column: 1 / -1; min-height: 48px; border-radius: 0 0 13px 13px; }
+  .pasgo-filter-bar label:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
   .advanced-filter-panel { grid-template-columns: 1fr; }
   .active-filter-row button { margin-left: 0; }
   .restaurants-section { padding-top: 55px; }
