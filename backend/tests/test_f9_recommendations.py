@@ -3,14 +3,14 @@ from __future__ import annotations
 import json
 import time
 import urllib.error
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from app import recommendation_service
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
-from app.models import VenueModel
+from app.models import ReservationModel, VenueModel
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -188,7 +188,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     }
 
     # 2) v-hcmc-001 has blocked slot day_offset=3 from 14:00 to 16:00 (when not Monday)
-    day3 = date.today() + timedelta(days=3)
+    day3 = datetime.now(VN_TZ).date() + timedelta(days=3)
     if day3.weekday() != 0:
         block_resp = client.post(
             "/api/recommendations",
@@ -206,15 +206,39 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             item["venue"]["id"] for item in block_resp.json()["items"]
         }
 
-    # 3) v-hcmc-001 has 24 capacity minus 10 occupied at day_offset=1 18:00 -> 14 left
-    day1 = date.today() + timedelta(days=1)
-    if day1.weekday() != 0:
+
+
+def test_f9_respects_live_capacity() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date(30)
+    reservation_id = f"f9-capacity-{uuid4().hex}"
+    now = datetime.now(UTC)
+    with SessionLocal() as db:
+        db.add(ReservationModel(
+            id=reservation_id,
+            reservation_code=f"F9{uuid4().hex[:16]}",
+            venue_id="v-hcmc-001",
+            customer_id=reservation_id,
+            customer_name="F9 capacity test",
+            customer_phone="0900000000",
+            reserved_date=target_date,
+            reserved_time="18:00",
+            party_size=10,
+            status="Confirmed",
+            response_deadline=now + timedelta(hours=1),
+            cancellation_deadline=now + timedelta(days=1),
+            created_at=now,
+            updated_at=now,
+        ))
+        db.commit()
+
+    try:
         fit_resp = client.post(
             "/api/recommendations",
             json={
                 "consent_granted": True,
                 "party_size": 10,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -233,7 +257,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             json={
                 "consent_granted": True,
                 "party_size": 15,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -243,6 +267,13 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
         assert "v-hcmc-001" not in {
             item["venue"]["id"] for item in over_resp.json()["items"]
         }
+
+    finally:
+        with SessionLocal() as db:
+            reservation = db.get(ReservationModel, reservation_id)
+            if reservation is not None:
+                db.delete(reservation)
+                db.commit()
 
 
 def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
