@@ -11,6 +11,13 @@ test.describe('Admin Portal', () => {
 
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
+    const headerName = page.locator('header .portal-user-chip')
+    const adminName = page.locator('.admin-support .staff-subtitle b')
+    await expect(headerName).toHaveText('Quản trị viên DineVina (seed-admin-001)')
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(headerName).toHaveText('Quản trị viên DineVina (seed-admin-001)')
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
 
     // Admin portal header and footer must not expose Partner Portal links
     const headerNav = page.locator('header.site-header nav')

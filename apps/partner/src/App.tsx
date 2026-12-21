@@ -72,7 +72,7 @@ export default function App() {
         if (!controller.signal.aborted && active && active.role === 'partner_staff') {
           setSession({
             userId: active.user_id,
-            displayName: active.user_id,
+            displayName: active.full_name || active.user_id,
             venueIds: active.owned_venue_ids,
           })
         }

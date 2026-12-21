@@ -54,6 +54,12 @@ PASSWORD_RESET_EMAIL_ENABLED=false
 DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
 
+## Khôi phục tên hiển thị trong phiên đối tác và quản trị (#193)
+
+Khi đăng nhập và khi tải lại trang, hai cổng lấy tên từ `full_name` trong phản hồi xác thực, với `user_id` làm giá trị dự phòng nếu không có tên. Header và dòng **Nhân viên phụ trách** (đối tác) hoặc **Quản trị viên** (quản trị) hiển thị cùng tên trước và sau khi tải lại. Quyền và phạm vi nhà hàng vẫn dựa trên phiên xác thực từ API.
+
+Hai E2E `partner-portal.spec.ts` và `admin-portal.spec.ts` kiểm tra tên ở cả hai vị trí trước và sau khi tải lại, rồi tiếp tục kiểm tra RBAC và đăng xuất.
+
 ## 5. Kiểm tra nhanh
 
 ```bash
