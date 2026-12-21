@@ -74,7 +74,8 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
       .getByRole('button', { name: 'Chuyển sang tìm kiếm F3 với bộ lọc gần nhất' })
       .click()
 
+    const expectedDateLabel = targetDate.split('-').reverse().join('/')
     await expect(dialogRetry).toHaveCount(0)
-    await expect(page.locator('#restaurants')).toContainText('50 khách')
+    await expect(page.locator('#restaurants')).toContainText(`${expectedDateLabel} · 50 khách · 19:00`)
   })
 })

@@ -212,7 +212,10 @@ function App() {
     setBookingDiscovery({ criteria: { date, partySize, preferredTime: item.recommended_slot } })
     openBooking(mapSummaryToVenue(item.venue))
   }
-  const applyF3Fallback = (filters: RecommendationF3Fallback) => {
+  const applyF3Fallback = (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => {
     const next = buildF3FallbackState(filters)
     setAssistantOpen(false)
     clearFilters()
@@ -221,7 +224,13 @@ function App() {
     setCategory(next.category)
     setPriceRange(next.priceRange)
     setAmenity(next.amenity)
-    setBookingDiscovery({ criteria: { date: todayInVietnam(), partySize: next.partySize, preferredTime: '' } })
+    setBookingDiscovery({
+      criteria: {
+        date: criteria?.date || todayInVietnam(),
+        partySize: next.partySize,
+        preferredTime: criteria?.preferredTime ?? '',
+      },
+    })
     showRestaurants()
   }
   const openPromoVenue = (promo: PublicPromotion) => {

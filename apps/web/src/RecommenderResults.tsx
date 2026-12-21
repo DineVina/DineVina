@@ -25,7 +25,10 @@ export default function RecommenderResults({
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
   onSelectSuggestedTime: (slotTime: string) => void
-  onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
+  onApplyF3Fallback: (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => void
 }) {
   const { items, parsed_intent: intent } = response
 
@@ -135,7 +138,12 @@ export default function RecommenderResults({
           <button
             type="button"
             className="primary-button"
-            onClick={() => onApplyF3Fallback(response.f3_fallback_filters)}
+            onClick={() =>
+              onApplyF3Fallback(response.f3_fallback_filters, {
+                date: intent.reserved_date,
+                preferredTime: intent.reserved_time ?? '',
+              })
+            }
           >
             Chuyển sang tìm kiếm F3 với bộ lọc gần nhất
           </button>

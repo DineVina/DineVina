@@ -33,7 +33,10 @@ export default function RecommenderModal({
   onClose: () => void
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
-  onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
+  onApplyF3Fallback: (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => void
 }) {
   const today = todayInVietnam()
   const [options, setOptions] = useState<RecommendationOptions | null>(null)
@@ -314,7 +317,7 @@ export default function RecommenderModal({
                   max_budget: BUDGET_PRESETS.find((p) => p.id === budgetPreset)?.max ?? null,
                   party_size: Number(partySize) || 2,
                   amenity: selectedAmenities[0] ?? null,
-                })
+                }, { date: reservedDate || undefined, preferredTime: reservedTime || '' })
               }
             >
               Dùng bộ lọc F3 thông thường
