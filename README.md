@@ -41,7 +41,7 @@ Seeded accounts created automatically in local/dev (override via `SEED_CUSTOMER_
 | --- | --- | --- |
 | `customer` | `minhanh@dinevina.vn` | — |
 | `partner_staff` | `partner@dinevina.vn` | `v-hcmc-001`, `v-hcmc-002` |
-| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-002` |
+| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-003` |
 | `administrator` | `admin@dinevina.vn` | — |
 
 In non-production environments, the local dev seed password defaults to `Demo12345` unless overridden via the `SEED_*_PASSWORD` environment variables. Never use this default in production.

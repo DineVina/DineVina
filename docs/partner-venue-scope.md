@@ -14,6 +14,14 @@ Liên quan: issue #172.
 - Đối tác đăng ký hoặc tạo nhà hàng ở tab "Hồ sơ nhà hàng"; backend tự tạo membership `owner`.
 - Không thêm membership bằng tay trên DB prod nếu không có thống nhất của nhóm. Kiểm tra membership bằng câu SQL trong hướng dẫn vận hành VPS.
 
+## Tài khoản seed
+
+- Mỗi quán seed chỉ có một partner seed sở hữu: `partner@dinevina.vn` có `v-hcmc-001`, `v-hcmc-002`; `partner2@dinevina.vn` có `v-hcmc-003`.
+- Database đã seed bởi bản cũ (partner2 dùng chung `v-hcmc-002`) được dọn tự động khi backend khởi động: `seed_f1_accounts()` chỉ xóa đúng cặp `seed-partner-002` / `v-hcmc-002` trong `_RETIRED_SEED_MEMBERSHIPS`, không đụng membership của tài khoản thật.
+- Trên prod, tài khoản seed chỉ tồn tại khi đặt `SEED_*_PASSWORD`; membership thêm tay cho tài khoản khác không bị seed thay đổi.
+
 ## Kiểm tra
 
-- `tests-e2e/partner-portal.spec.ts`: đăng nhập `partner2@dinevina.vn` (chỉ sở hữu `v-hcmc-002`), kiểm tra chỉ có 1 chip, không có nút thêm quán và bộ lọc không có `v-hcmc-001`.
+- `backend/tests/test_f1_auth.py::test_seeded_partners_do_not_share_venues`: giả lập DB cũ có membership dùng chung, chạy lại seed và kiểm tra partner2 chỉ còn `v-hcmc-003`, mỗi quán seed chỉ có một partner seed.
+
+- `tests-e2e/partner-portal.spec.ts`: đăng nhập `partner2@dinevina.vn` (chỉ sở hữu `v-hcmc-003`), kiểm tra chỉ có 1 chip, không có nút thêm quán và bộ lọc không có `v-hcmc-001`, `v-hcmc-002`.
