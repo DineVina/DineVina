@@ -10,7 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
-from .availability_service import calculate_public_availability, get_or_create_settings
+from .availability_service import (
+    RESERVATION_EXPIRED_REASON,
+    calculate_public_availability,
+    get_or_create_settings,
+)
 from .email_verification import verified_customer_email
 from .event_capacity import active_event_seats_for_slot
 from .models import (
@@ -222,7 +226,7 @@ def _expire_if_stale(
             to_state=STATE_EXPIRED,
             actor_id="system",
             actor_role="system",
-            reason="Partner response window (30 minutes) elapsed.",
+            reason=RESERVATION_EXPIRED_REASON,
             timestamp=now,
         )
         return True
@@ -504,7 +508,7 @@ def create_reservation(
             to_state=STATE_PENDING,
             actor_id=actor.user_id,
             actor_role=actor.role,
-            reason="Customer submitted table reservation request.",
+            reason="Khách đã gửi yêu cầu đặt bàn.",
             timestamp=ref_now,
         )
         db.commit()
@@ -838,7 +842,7 @@ def partner_confirm(
         to_state=STATE_CONFIRMED,
         actor_id=actor.user_id,
         actor_role=actor.role,
-        reason="Partner staff confirmed reservation after capacity recheck.",
+        reason="Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.",
         timestamp=ref_now,
     )
     db.commit()
@@ -980,7 +984,7 @@ def partner_check_in(
         to_state=STATE_COMPLETED,
         actor_id=actor.user_id,
         actor_role=actor.role,
-        reason="Partner validated customer arrival and check-in.",
+        reason="Nhà hàng đã xác nhận khách đến nhận bàn.",
         timestamp=ref_now,
     )
     db.commit()
@@ -1026,7 +1030,7 @@ def partner_no_show(
         actor_id=actor.user_id,
         actor_role=actor.role,
         reason=reason.strip()
-        or "Customer did not arrive within 30-minute grace period.",
+        or "Khách không đến trong thời gian chờ 30 phút.",
         timestamp=ref_now,
     )
     db.commit()

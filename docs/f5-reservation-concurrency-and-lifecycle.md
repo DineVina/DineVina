@@ -47,6 +47,12 @@ For a `Confirmed` reservation at `reserved_dt`:
 
 Once `now > reserved_dt + 30m`, `partner_cancel` is rejected with `PARTNER_CANCEL_WINDOW_PASSED`, directing partner staff to record the outcome via `partner_no_show` instead.
 
+## 4. Vietnamese status messages (#192)
+
+New automatically generated reservation history entries use Vietnamese for creation, confirmation, expiry, check-in, and the default no-show reason. Public availability and F9 batch availability share the Vietnamese closed-day reason. Existing history entries and user-provided reasons retain their stored text. API state values and error codes retain their existing contracts.
+
+On booking step 3, submitting with an empty phone field displays "Vui lòng nhập số điện thoại." inline and focuses the field. An incorrectly formatted phone retains the existing Vietnamese validation message. Entering a valid number allows normal submission.
+
 ## Verification
 
 Run backend lint and tests:

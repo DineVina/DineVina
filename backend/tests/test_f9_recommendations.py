@@ -171,6 +171,12 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     ensure_db_seeded()
     # 1) v-hcmc-001 is closed on Monday (closed_days=[0])
     monday = _next_monday_date()
+    with SessionLocal() as db:
+        venue = db.get(VenueModel, "v-hcmc-001")
+        assert venue is not None
+        availability = recommendation_service._batch_calculate_availability(db, [venue], monday, 4)
+        assert availability[venue.id].closed_reason == "Nhà hàng đóng cửa vào ngày này."
+        assert availability[venue.id].slots == []
     monday_resp = client.post(
         "/api/recommendations",
         json={

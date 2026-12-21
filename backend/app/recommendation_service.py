@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 from .availability_service import (
     ACTIVE_HOLD_STATES,
     SLOT_STEP,
+    VENUE_CLOSED_REASON,
     _overlaps,
     expire_due_reservations,
     get_or_create_settings,
@@ -942,7 +943,7 @@ def _batch_calculate_availability(
                 date=date_value,
                 party_size=party_size,
                 slot_granularity_minutes=30,
-                closed_reason="Venue is closed on this date.",
+                closed_reason=VENUE_CLOSED_REASON,
                 slots=[],
             )
             continue
