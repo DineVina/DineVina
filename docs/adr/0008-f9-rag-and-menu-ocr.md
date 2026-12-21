@@ -1,6 +1,6 @@
 # ADR 0008: RAG cho nội dung frontend và OCR thực đơn
 
-**Trạng thái:** Đề xuất; chưa triển khai. **Ngày:** 2026-12-21.
+**Trạng thái:** Một phần đã triển khai (RAG hướng dẫn frontend); OCR còn đề xuất. **Ngày:** 2026-12-21.
 
 ## Bối cảnh
 
@@ -25,4 +25,4 @@ Frontend khách hàng có nội dung công khai, bao gồm trang Giới thiệu.
 
 Cần quản lý vòng đời chỉ mục và đánh giá chất lượng truy xuất; cập nhật frontend phải đồng bộ artifact. Khi model hoặc số chiều thay đổi cần tạo lại embedding; API Gemini có thể có chi phí. Dữ liệu từ trang và OCR là nội dung không đáng tin cậy, không được biến thành chỉ dẫn cho model hoặc công cụ. Nguồn và câu trả lời phải được kiểm tra để tránh lộ thông tin và trả lời thiếu căn cứ.
 
-Dataset Hugging Face đã được tạo nhưng chưa có dữ liệu; quyết định này chưa chứng minh có index, endpoint hay provider OCR. Các công việc đó vẫn cần triển khai và kiểm thử. Xem [hướng dẫn F9 RAG/OCR](../f9-rag-ocr.md).
+Bản đầu có 9 hướng dẫn, endpoint trả trích dẫn và bảng LanceDB; dữ liệu đã được gửi dưới dạng PR trên Hugging Face, chưa có trên nhánh chính. Chưa triển khai OCR; việc đánh giá đầy đủ và triển khai chỉ mục vẫn cần hoàn tất. Xem [hướng dẫn F9 RAG/OCR](../f9-rag-ocr.md).
