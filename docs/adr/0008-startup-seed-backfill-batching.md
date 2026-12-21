@@ -55,3 +55,24 @@ inserting duplicates.
 - If the backfill is ever interrupted mid-run, committed batches persist and
   the next start resumes with the remaining unlinked venues; no data is lost
   or duplicated because revision IDs are deterministic (`{venue_id}-rev-1`).
+
+## Update 2026-12-21: bulk statements per batch
+
+Batching commits was not enough. Each venue still cost several round trips
+(`db.get` for an existing revision, a `flush`, and a refresh of the expired
+venue after every commit). With about 41k imported venues and a remote GCP
+database, the backfill ran far longer than the container health check window,
+so every `Deploy dev` run since PR #176 marked the API unhealthy, and the
+rollback to the previous image (which ran the same slow seed) failed too.
+
+`seed_f2_onboarding()` now loads only the IDs of unlinked venues, then for each
+batch of 500 issues a fixed set of statements: one venue select, one select of
+existing `rev-1` rows, bulk inserts of revisions and audits, and two set-based
+`UPDATE venues` statements for `latest_revision_id` / `published_revision_id`.
+A 1,200-venue backfill went from about 5,500 SQL statements to about 20.
+`backend/tests/test_seed_backfill.py` guards that the statement count does not
+grow per venue.
+
+The deployment also gives the API more room on a first start against a large
+database: the compose healthcheck has `start_period: 60s` and
+`deployment/rollout.sh` waits up to 300 seconds for a healthy container.
