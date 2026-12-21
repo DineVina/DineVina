@@ -252,20 +252,48 @@ def _build_venue_summary(
     if not signature_names:
         signature_names = [str(d.name) for d in dishes_list if d.is_available][:3]
 
+    promos = list(active_promotions or [])
+    deal_promos = [p for p in promos if p.kind == "promotion"]
+    has_deal = len(deal_promos) > 0
+    max_discount_percent = max(
+        (p.discount_value for p in deal_promos if p.discount_type == "percent"),
+        default=0,
+    )
+    best_percent_promo = max(
+        (
+            p
+            for p in deal_promos
+            if p.discount_type == "percent" and p.discount_label
+        ),
+        key=lambda p: p.discount_value,
+        default=None,
+    )
+    deal_label = (
+        best_percent_promo.discount_label
+        if best_percent_promo is not None
+        else next((p.discount_label for p in deal_promos if p.discount_label), "")
+    )
+
     base_summary = VenueSummaryOut.model_validate(venue)
     return base_summary.model_copy(
         update={
             "amenities": list(base_summary.amenities or []),
             "signature_dishes_preview": signature_names[:4],
-            "active_promotions": list(active_promotions or []),
+            "active_promotions": promos,
+            "has_deal": has_deal,
+            "deal_label": deal_label,
+            "max_discount_percent": max_discount_percent,
         }
     )
 
 
-def _compute_filter_options(db: Session) -> FilterOptionsOut:
-    approved_venues = (
-        db.query(VenueModel).filter(VenueModel.status == "approved").all()
-    )
+def _compute_filter_options(
+    db: Session, *, exclude_demo: bool = False
+) -> FilterOptionsOut:
+    query = db.query(VenueModel).filter(VenueModel.status == "approved")
+    if exclude_demo:
+        query = query.filter(VenueModel.sample_label != "F5 branch selection demo")
+    approved_venues = query.all()
     if not approved_venues:
         return FilterOptionsOut(
             districts=[],
@@ -554,13 +582,16 @@ def supabase_status() -> dict[str, Any]:
 
 
 @app.get("/api/venues/filters", response_model=FilterOptionsOut)
-def get_venue_filter_options(db: Session = _DB_DEPENDENCY) -> FilterOptionsOut:
+def get_venue_filter_options(
+    exclude_demo: bool = Query(default=False),
+    db: Session = _DB_DEPENDENCY,
+) -> FilterOptionsOut:
     """
     Returns distinct districts, cuisines, amenities, budget bounds, and maximum capacity
     aggregated strictly from administrator-approved venues (`status == 'approved'`).
     """
     ensure_db_seeded()
-    return _compute_filter_options(db)
+    return _compute_filter_options(db, exclude_demo=exclude_demo)
 
 
 @app.get("/api/recommendations/options", response_model=RecommendationOptionsOut)
@@ -738,17 +769,29 @@ def list_approved_venues(
         ]
 
     if private_room:
-        candidates = [venue for venue in candidates if any(
-            "phòng riêng" in value.lower() or "vip" in value.lower()
-            or "private room" in value.lower() for value in (venue.amenities or [])
-        )]
+        candidates = [
+            v
+            for v in candidates
+            if amenity_matches(list(v.amenities or []), "private_room")
+        ]
 
+    promotions_by_venue: dict[str, list[PublicPromotionOut]] | None = None
     if offer:
-        promotions = get_active_public_promotions_by_venue(db, [venue.id for venue in candidates])
-        candidates = [venue for venue in candidates if any(
-            promo.kind == "promotion" and (offer == "any" or (promo.discount_type == "percent" and promo.discount_value >= 15))
-            for promo in promotions.get(venue.id, [])
-        )]
+        promotions_by_venue = get_active_public_promotions_by_venue(
+            db, [venue.id for venue in candidates]
+        )
+        candidates = [
+            venue
+            for venue in candidates
+            if any(
+                promo.kind == "promotion"
+                and (
+                    offer == "any"
+                    or (promo.discount_type == "percent" and promo.discount_value >= 15)
+                )
+                for promo in promotions_by_venue.get(venue.id, [])
+            )
+        ]
 
     if sort == "price_asc":
         candidates.sort(key=lambda v: (v.min_budget_vnd, -v.rating, v.name))
@@ -766,8 +809,10 @@ def list_approved_venues(
     end_idx = start_idx + page_size
     paged_venues = candidates[start_idx:end_idx]
 
-    promos_by_venue = get_active_public_promotions_by_venue(
-        db, [v.id for v in paged_venues]
+    promos_by_venue = (
+        promotions_by_venue
+        if promotions_by_venue is not None
+        else get_active_public_promotions_by_venue(db, [v.id for v in paged_venues])
     )
     items = [
         _build_venue_summary(v, promos_by_venue.get(v.id, []))
@@ -787,9 +832,11 @@ def list_approved_venues(
             max_budget=max_budget,
             party_size=party_size,
             amenity=clean_amenity,
+            offer=offer,
+            private_room=private_room,
             sort=sort,
         ),
-        available_filters=_compute_filter_options(db),
+        available_filters=_compute_filter_options(db, exclude_demo=exclude_demo),
     )
 
 
