@@ -22,6 +22,7 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 - **Dịp, tiện ích & món ăn F4 (`20` điểm):** khớp dịp (`Gia đình`, `Sinh nhật`, `Hẹn hò`, `Tiếp khách`, `Đặt tiệc`), tiện ích (`Phòng riêng`, `Chỗ đậu ô tô`, ...) và món ăn khả dụng (`DishModel.deleted_at IS NULL AND is_available = true`).
 - **Chất lượng & ưu đãi khung giờ (`10` điểm):** `rating` đã duyệt (`<= 8` điểm) + `discount_percent > 0` (`+2` điểm).
 - **Tie-breaker ổn định:** `(-total_score, -len(matched_attributes), -rating, -review_count, venue_id)`.
+- **Trích xuất `natural_query`:** Chỉ ánh xạ khu vực (`district`) và ẩm thực (`cuisine`) khi câu mô tả khớp alias chuẩn hóa theo ranh giới từ; không gán nguyên câu mô tả chưa khớp vào `parsed_intent` hay `f3_fallback_filters` (tránh phạt điểm ẩm thực và báo nới lỏng sai).
 
 ## 3. Cơ chế Fallback & LLM tùy chọn
 

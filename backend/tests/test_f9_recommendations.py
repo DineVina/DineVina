@@ -296,10 +296,73 @@ def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
     assert parsed["party_size"] == 8
     assert parsed["reserved_time"] == "19:00"
     assert parsed["district"] == "Quận 1"
+    assert parsed["cuisine"] is None
     assert parsed["occasion"] == "Sinh nhật"
     assert "Phòng riêng" in parsed["amenities"]
     assert first["items"][0]["venue"]["id"] in ("v-hcmc-001", "v-hcmc-007")
     assert first["items"][0]["explanation"]
+
+
+def test_f9_natural_query_does_not_leak_full_sentence_into_district_or_cuisine() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date()
+
+    # Exact dish + district + amenity query with no explicit cuisine alias
+    wagyu_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Tối 19:00 tìm quán có Phở bò Wagyu cho 4 người ở Quận 1 có phòng riêng",
+        },
+    )
+    assert wagyu_resp.status_code == 200
+    wagyu = wagyu_resp.json()
+    assert wagyu["parsed_intent"]["district"] == "Quận 1"
+    assert wagyu["parsed_intent"]["cuisine"] is None
+    assert wagyu["f3_fallback_filters"]["cuisine"] is None
+    assert wagyu["relaxed_constraints"] == []
+    assert wagyu["items"][0]["venue"]["id"] == "v-hcmc-001"
+    assert wagyu["items"][0]["score_breakdown"]["cuisine_score"] == 15.0
+
+    # Dish-only query with neither district nor cuisine alias
+    dish_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 2,
+            "reserved_date": target_date,
+            "reserved_time": "12:00",
+            "natural_query": "Tìm quán có Mì Quảng tầm 150k",
+        },
+    )
+    assert dish_resp.status_code == 200
+    dish = dish_resp.json()
+    assert dish["parsed_intent"]["district"] is None
+    assert dish["parsed_intent"]["cuisine"] is None
+    assert dish["f3_fallback_filters"]["district"] is None
+    assert dish["f3_fallback_filters"]["cuisine"] is None
+    assert dish["relaxed_constraints"] == []
+    assert dish["items"][0]["venue"]["id"] == "v-hcmc-008"
+
+    # Explicit cuisine keyword inside natural_query still matches canonically
+    cua_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Muốn ăn Cua Cà Mau",
+        },
+    )
+    assert cua_resp.status_code == 200
+    cua = cua_resp.json()
+    assert cua["parsed_intent"]["district"] is None
+    assert cua["parsed_intent"]["cuisine"] == "Hải sản"
+    assert cua["items"][0]["venue"]["id"] == "v-hcmc-003"
 
 
 def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
