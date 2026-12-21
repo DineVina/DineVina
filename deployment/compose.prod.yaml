@@ -27,3 +27,5 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+      # Startup seeding runs before the API accepts requests.
+      start_period: 60s
