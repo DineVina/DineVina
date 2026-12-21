@@ -48,10 +48,12 @@ test.describe('Partner Portal & RBAC', () => {
     await expect(page.locator('.staff-probe-result')).toContainText('HTTP 403')
     await expect(page.locator('.staff-probe-result')).toContainText('FORBIDDEN_VENUE')
 
-    // Filtering by out-of-scope venue shows 403 error, then resetting restores queue
-    await page.getByLabel('Lọc theo nhà hàng').selectOption('v-hcmc-001')
-    await expect(page.getByRole('alert')).toContainText('không có quyền quản lý nhà hàng này')
-    await page.getByLabel('Lọc theo nhà hàng').selectOption('')
+    // Venue scope is read-only and limited to the partner's own memberships
+    await expect(page.locator('.staff-scope-chip')).toHaveCount(1)
+    await expect(page.locator('button.staff-scope-chip')).toHaveCount(0)
+    const venueFilter = page.getByLabel('Lọc theo nhà hàng')
+    await expect(venueFilter.locator('option[value="v-hcmc-002"]')).toHaveCount(1)
+    await expect(venueFilter.locator('option[value="v-hcmc-001"]')).toHaveCount(0)
 
     // Confirm the newly created customer reservation
     const card = page.locator('article.staff-reservation-card', { hasText: booking.reservation_code })
