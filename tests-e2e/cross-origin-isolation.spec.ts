@@ -44,20 +44,22 @@ test.describe('Cross-origin portal isolation', () => {
     }, API_URL)
     expect(partnerProbes).toEqual([403, 403])
 
-    // 3. Admin origin (:5175) does not inherit tokens and is blocked from Customer booking endpoints
+    // 3. Admin origin (:5175) does not inherit tokens and is blocked from Customer & Partner endpoints
     await page.goto('http://127.0.0.1:5175', { waitUntil: 'domcontentloaded' })
     expect(await page.evaluate(() => window.sessionStorage.getItem('dinevina:access-token'))).toBeNull()
     await expectAdminSignIn(page)
 
     const adminProbes = await page.evaluate(async (api) => {
       const custRes = await fetch(`${api}/api/reservations`)
+      const partnerRes = await fetch(`${api}/api/partner/reservations`)
+      const partnerDashRes = await fetch(`${api}/api/partner/venues/v-hcmc-001/dashboard`)
       const demoPost = await fetch(`${api}/api/auth/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: 'cust-1', role: 'customer' }),
       })
-      return [custRes.status, demoPost.status]
+      return [custRes.status, partnerRes.status, partnerDashRes.status, demoPost.status]
     }, API_URL)
-    expect(adminProbes).toEqual([403, 405])
+    expect(adminProbes).toEqual([403, 403, 403, 405])
   })
 })

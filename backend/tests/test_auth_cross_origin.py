@@ -154,3 +154,35 @@ def test_portal_origin_isolation_enforced() -> None:
     )
     assert res_admin_customer.status_code == 403
     assert res_admin_customer.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
+
+    for path in (
+        "/api/partner/reservations",
+        "/api/partner/venues",
+        "/api/partner/venues/v-hcmc-001/dashboard",
+        "/api/partner/venues/v-hcmc-001/availability-settings",
+        "/api/partner/venues/v-hcmc-001/blocked-slots",
+    ):
+        for hdr in (admin_hdr, partner_hdr):
+            res_admin_partner = client.get(
+                path,
+                headers={"Origin": admin_origin, **hdr},
+            )
+            assert res_admin_partner.status_code == 403, f"{path}: {res_admin_partner.status_code}"
+            assert res_admin_partner.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
+            assert res_admin_partner.headers.get("access-control-allow-origin") == admin_origin
+
+    res_partner_login_admin = client.post(
+        "/api/auth/login",
+        json={"identifier": "admin@dinevina.vn", "password": "Demo12345"},
+        headers={"Origin": partner_origin},
+    )
+    assert res_partner_login_admin.status_code == 403
+    assert res_partner_login_admin.json()["detail"]["code"] == "WRONG_PORTAL"
+
+    res_admin_login_partner = client.post(
+        "/api/auth/login",
+        json={"identifier": "partner@dinevina.vn", "password": "Demo12345"},
+        headers={"Origin": admin_origin},
+    )
+    assert res_admin_login_partner.status_code == 401
+    assert res_admin_login_partner.json()["detail"]["code"] == "INVALID_CREDENTIALS"

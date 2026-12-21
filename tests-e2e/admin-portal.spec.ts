@@ -12,6 +12,13 @@ test.describe('Admin Portal', () => {
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
 
+    // Admin portal header and footer must not expose Partner Portal links
+    const headerNav = page.locator('header.site-header nav')
+    await expect(headerNav.getByRole('link', { name: 'Trang thực khách' })).toBeVisible()
+    await expect(headerNav.getByRole('link', { name: 'Cổng quản trị' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Cổng đối tác' })).toHaveCount(0)
+    await expect(page.locator('footer').getByRole('link', { name: 'Đối tác', exact: true })).toHaveCount(0)
+
     // Search for seeded F5 reservation and inspect immutable audit timeline
     await page.getByLabel('Tìm theo mã đơn, mã khách hàng hoặc tên khách').fill('DV-F50003')
     await page.getByRole('button', { name: 'Tra cứu' }).click()

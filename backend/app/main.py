@@ -183,7 +183,7 @@ _ANY_ACTOR = Depends(get_current_actor)
 _CUSTOMER_ACTOR = Depends(require_roles("customer"))
 _PARTNER_ACTOR = Depends(require_roles("partner_staff"))
 _ADMIN_ACTOR = Depends(require_roles("administrator"))
-_PARTNER_DEPENDENCY = Depends(require_roles("partner_staff", "administrator"))
+_PARTNER_DEPENDENCY = Depends(require_roles("partner_staff"))
 _PARTNER_WRITE_DEPENDENCY = Depends(require_roles("partner_staff"))
 
 

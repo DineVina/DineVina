@@ -119,7 +119,14 @@ def get_venue_or_404(
 
 
 def ensure_partner_access(actor: ActorContext, venue_id: str) -> None:
-    if actor.role != "administrator" and venue_id not in actor.owned_venue_ids:
+    if actor.role != "partner_staff":
+        _api_error(
+            403,
+            "FORBIDDEN_ROLE",
+            "You do not have permission to perform this action.",
+            venue_id=venue_id,
+        )
+    if venue_id not in actor.owned_venue_ids:
         _api_error(
             403,
             "VENUE_ACCESS_DENIED",
