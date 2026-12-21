@@ -35,17 +35,14 @@ export default function PartnerReservations({
   const venueOptions = useMemo(() => (venues.length > 0 ? venues : FALLBACK_DEMO_VENUES), [venues])
   const venueNameMap = useMemo(() => new Map(venueOptions.map((item) => [item.id, item.name])), [venueOptions])
 
-  const [staffId, setStaffId] = useState(initialActor?.userId || 'partner-001')
-  const [ownedVenues, setOwnedVenues] = useState<string[]>(
-    initialActor?.venueIds ?? ['v-hcmc-001', 'v-hcmc-002'],
+  // Venue scope comes only from the signed-in session (DB memberships); partners cannot change it here.
+  const staffId = initialActor?.userId ?? ''
+  const venueScopeKey = (initialActor?.venueIds ?? []).join(',')
+  const ownedVenues = useMemo(() => (venueScopeKey ? venueScopeKey.split(',') : []), [venueScopeKey])
+  const ownedVenueOptions = useMemo(
+    () => ownedVenues.map((id) => ({ id, name: venueNameMap.get(id) ?? id })),
+    [ownedVenues, venueNameMap],
   )
-
-  useEffect(() => {
-    if (initialActor) {
-      setStaffId(initialActor.userId)
-      setOwnedVenues(initialActor.venueIds)
-    }
-  }, [initialActor])
   const [venueFilter, setVenueFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
@@ -106,14 +103,6 @@ export default function PartnerReservations({
 
     return () => controller.abort()
   }, [actor, venueFilter, statusFilter, dateFilter, page, reloadTick])
-
-  function toggleOwnedVenue(venueId: string) {
-    setPage(1)
-    setActionTarget(null)
-    setOwnedVenues((current) =>
-      current.includes(venueId) ? current.filter((id) => id !== venueId) : [...current, venueId],
-    )
-  }
 
   function applyUpdatedReservation(updated: StaffReservation, successText: string) {
     setItems((current) => current.map((row) => (row.id === updated.id ? updated : row)))
@@ -235,14 +224,7 @@ export default function PartnerReservations({
       </div>
 
       <PartnerScopePanel
-        staffId={staffId}
-        onStaffIdChange={(value) => {
-          setStaffId(value)
-          setPage(1)
-        }}
-        venueOptions={venueOptions}
-        ownedVenues={ownedVenues}
-        onToggleVenue={toggleOwnedVenue}
+        ownedVenues={ownedVenueOptions}
         probing={probing}
         rbacProbe={rbacProbe}
         onRunProbe={runRbacProbe}
@@ -253,10 +235,9 @@ export default function PartnerReservations({
           <span>Lọc theo nhà hàng</span>
           <select value={venueFilter} onChange={(event) => { setVenueFilter(event.target.value); setPage(1); setActionTarget(null) }}>
             <option value="">Tất cả nhà hàng được quyền</option>
-            {venueOptions.map((venue) => (
+            {ownedVenueOptions.map((venue) => (
               <option key={venue.id} value={venue.id}>
-                {venue.id} — {venue.name}
-                {!ownedVenues.includes(venue.id) ? ' (Ngoài quyền → test 403)' : ''}
+                {venue.name}
               </option>
             ))}
           </select>
