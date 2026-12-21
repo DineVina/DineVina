@@ -4,10 +4,16 @@
 /* Field (Figma "Input / Field") */
 .auth-field { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .auth-field > label { color: var(--ink); font-size: 13px; line-height: 18px; font-weight: 700; }
-.auth-field > input { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); font-size: 14px; font-weight: 500; }
-.auth-field > input::placeholder { color: #a39d96; font-weight: 400; }
-.auth-field > input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(217,33,45,.09); outline: none; }
-.auth-field.has-error > input { border: 1.5px solid var(--red); }
+.auth-field > input, .auth-password > input { width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); font-size: 14px; font-weight: 500; }
+.auth-field > input::placeholder, .auth-password > input::placeholder { color: #a39d96; font-weight: 400; }
+.auth-field > input:focus, .auth-password > input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(217,33,45,.09); outline: none; }
+.auth-field.has-error > input, .auth-field.has-error .auth-password > input { border: 1.5px solid var(--red); }
+.auth-password { position: relative; width: 100%; }
+.auth-password > input { padding-right: 48px; }
+.auth-password-toggle { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.auth-password-toggle:hover { color: var(--ink); background: rgba(0,0,0,.04); }
+.auth-password-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.auth-password > input::-ms-reveal, .auth-password > input::-ms-clear { display: none; }
 .auth-field-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 18px; }
 .auth-field.has-error .auth-field-note { color: var(--red); }
 
