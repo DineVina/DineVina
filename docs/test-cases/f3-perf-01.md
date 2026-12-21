@@ -45,9 +45,9 @@ Khi vượt ngưỡng, k6 trả mã 99 và vẫn ghi kết quả. Dừng API và
 - Phân bổ theo 10 lượt: 4 lượt danh sách mặc định, 2 lượt tìm kiếm tiếng Việt, 2 lượt tương đương tiếng Anh, 1 lượt facets và 1 lượt chi tiết xoay vòng qua 1.000 slug. Tìm kiếm kết hợp từ khóa, khu vực, ẩm thực, ngân sách, số khách, phòng riêng và sắp xếp theo giá.
 - Tính throughput bằng số request của scenario đo chia cho 300 giây. Thống kê độ trễ theo `http_req_duration` của k6, báo chung và theo biến thể. Đối chiếu riêng tỷ lệ HTTP 200, timeout và `dropped_iterations`. Phân vị đo trên request thành công được tách riêng khi có lỗi để thấy rõ độ lệch do những request không hoàn thành.
 
-## Kết quả ngày 21/12/2026
+## Trước tối ưu — 21/12/2026
 
-**PERF-01 chưa đạt.** Lượt đo tại commit ứng dụng `cceab5b` bắt đầu lúc 15:33:16 (UTC+7), phát tải trong 300 giây và kết thúc lúc 15:38:22 sau khi thu các phản hồi còn lại. k6 ghi nhận **15.001 lượt gửi**, **0 lượt bị bỏ**, tương ứng **50,00 req/s trong cửa sổ phát tải**. Khi tính cả thời gian chuẩn bị và thu phản hồi, tốc độ báo cáo của k6 là **49,13 req/s**. Chỉ **70 request trả HTTP 200** (0,23 phản hồi thành công/giây trong cửa sổ phát tải), còn **14.931 request timeout**, tương đương **99,53% lỗi**.
+**Bản cơ sở chưa đạt PERF-01.** Lượt đo tại commit ứng dụng `cceab5b` bắt đầu lúc 15:33:16 (UTC+7), phát tải trong 300 giây và kết thúc lúc 15:38:22 sau khi thu các phản hồi còn lại. k6 ghi nhận **15.001 lượt gửi**, **0 lượt bị bỏ**, tương ứng **50,00 req/s trong cửa sổ phát tải**. Khi tính cả thời gian chuẩn bị và thu phản hồi, tốc độ báo cáo của k6 là **49,13 req/s**. Chỉ **70 request trả HTTP 200** (0,23 phản hồi thành công/giây trong cửa sổ phát tải), còn **14.931 request timeout**, tương đương **99,53% lỗi**.
 
 | Tình huống | Request | HTTP 200 | Lỗi | p50 (ms) | p95 (ms) | p99 (ms) | p95 HTTP 200 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -75,3 +75,36 @@ Ba cột p50/p95/p99 gồm cả request timeout nên tập trung quanh giới h�
 ### Kiểm tra bổ sung
 
 Bộ pytest F3 và bộ lọc song ngữ chạy trên một database PostgreSQL 17 riêng sau benchmark, đạt **56 pass, 2 skip**. Hai bài bị skip cần cấu hình Supabase. Ruff và kiểm tra file JavaScript benchmark đều đạt.
+
+## Thay đổi ở luồng F3
+
+1. Trước tối ưu, dependency session mặc định đợi hết vòng đời request mới đóng kết nối. Route đồng bộ còn cần worker thread để FastAPI validate response model. Khi cả 15 kết nối đã checkout, các request mới chờ kết nối trong cùng nhóm worker mà các response cũ cần để hoàn tất. Đây là cơ chế phù hợp với lỗi `QueuePool` cùng 15 phiên PostgreSQL `idle in transaction` quan sát được. [FastAPI và SQLAlchemy session trong thread pool](https://github.com/fastapi/fastapi/discussions/6628).
+2. Ba route discovery sử dụng context manager session ngay trong worker đồng bộ. Kết nối được đưa về pool trước khi FastAPI validate và gửi response. Cấu hình số worker và kích thước pool giữ nguyên.
+3. Danh sách lọc và sắp xếp từ các cột ứng viên cần thiết. Sau phân trang mới tải nhà hàng đầy đủ, món và ưu đãi cho trang cần trả. Khi dùng bộ lọc ưu đãi, API vẫn kiểm tra ưu đãi trên tập ứng viên trước phân trang.
+4. SQL gom nhóm các giá trị facet và tính số nhà hàng cùng các biên ngân sách/sức chứa. Những hàm chuẩn hóa tên khu vực, ẩm thực và tiện ích song ngữ vẫn chạy trên các giá trị đã thu gọn. Bộ lọc đọc dữ liệu hiện hành ở mỗi request.
+
+## Sau tối ưu — 21/12/2026
+
+**Đạt PERF-01 trên môi trường local**. Lượt đo từ 15:43:48 đến 15:48:49 (UTC+7) sử dụng cùng database mẫu, PostgreSQL 17.12, một Uvicorn worker và cùng kịch bản k6. Cửa sổ phát tải là 300 giây; k6 gửi **15.000 request**, không bỏ lượt nào và nhận đủ **15.000 HTTP 200**.
+
+| Chỉ số chung | Trước | Sau |
+| --- | ---: | ---: |
+| Response HTTP 200 | 70 / 15.001 | 15.000 / 15.000 |
+| Tỷ lệ lỗi | 99,53% | 0,00% |
+| HTTP 200/giây trong cửa sổ phát tải | 0,23 | 50,00 |
+| p50 (ms) | 5.000,19 | 11,60 |
+| p95 (ms) | 5.000,90 | 20,93 |
+| p99 (ms) | 5.001,01 | 91,66 |
+| p95 của riêng HTTP 200 (ms) | 4.883,86 | 20,93 |
+
+| Tình huống | p95 trước (ms) | p50 sau (ms) | p95 sau (ms) | p99 sau (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Danh sách mặc định | 5.000,90 | 11,38 | 22,47 | 91,31 |
+| Tìm kiếm kết hợp tiếng Việt | 5.000,91 | 12,67 | 21,54 | 91,24 |
+| Tìm kiếm kết hợp tiếng Anh | 5.000,86 | 12,52 | 23,01 | 100,97 |
+| Facets | 5.000,92 | 2,82 | 7,52 | 85,58 |
+| Chi tiết nhà hàng | 5.000,90 | 3,96 | 7,90 | 64,01 |
+
+Mẫu giữa lượt đo và sau lượt đo ghi nhận 5 phiên PostgreSQL ở trạng thái `idle` và 0 phiên `idle in transaction`; log Uvicorn không có lỗi QueuePool trong lượt này. `pg_stat_statements` ghi nhận truy vấn facet trả **36 nhóm/lần** thay cho 1.000 dòng; truy vấn món cho trang danh sách trả **60 món/lần** cho 20 nhà hàng. Lần đo này áp dụng riêng cho môi trường local và bộ dữ liệu 1.000 nhà hàng.
+
+Bốn test hồi quy xác nhận ba route discovery trả kết nối trước khi gửi phản hồi và danh sách chỉ nạp món của trang đang xem. Cả bốn test phát hiện đúng hồi quy khi chạy trên bản cơ sở, rồi đạt trên bản tối ưu. Bộ backend và migration trên PostgreSQL đạt **209 pass, 3 skip**; ba test cần Supabase được bỏ qua.
