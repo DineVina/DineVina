@@ -154,7 +154,7 @@ test.describe('F7 Availability & Partner Portal', () => {
     await expect(page.getByText(/Đã lưu cấu hình giờ mở cửa và sức chứa/)).toBeVisible()
   })
 
-  test('UC-P04 Case 3: conflicts, capacity reduction, concurrent stale revision, 360px, and admin read-only', async ({
+  test('UC-P04 Case 3: conflicts, capacity reduction, concurrent stale revision, 360px, and admin blocked', async ({
     browser,
     request,
   }) => {
@@ -211,23 +211,26 @@ test.describe('F7 Availability & Partner Portal', () => {
     expect(overflow).toBe(false)
     await page2.setViewportSize({ width: 1280, height: 800 })
 
-    // 5. Admin read-only enforcement (GET 200, PUT/POST 403 FORBIDDEN_ROLE)
+    // 5. Admin blocked from all partner F7 endpoints (GET/PUT/POST 403 FORBIDDEN_ROLE)
     const adminAuth = await apiLogin(request, SEED_ADMIN_EMAIL, undefined, 'admin')
     const adminHeaders = { Authorization: `Bearer ${adminAuth.access_token}` }
-    const adminGet = await request.get(
-      `${API_URL}/api/partner/venues/v-hcmc-001/availability-settings`,
-      { headers: adminHeaders },
-    )
-    expect(adminGet.status()).toBe(200)
-    const adminSettings = await adminGet.json()
+    for (const path of [
+      '/api/partner/venues/v-hcmc-001/availability-settings',
+      '/api/partner/venues/v-hcmc-001/blocked-slots',
+      '/api/partner/venues/v-hcmc-001/dashboard',
+    ]) {
+      const adminGet = await request.get(`${API_URL}${path}`, { headers: adminHeaders })
+      expect(adminGet.status()).toBe(403)
+      expect((await adminGet.json()).detail.code).toBe('FORBIDDEN_ROLE')
+    }
 
     const adminPut = await request.put(
       `${API_URL}/api/partner/venues/v-hcmc-001/availability-settings`,
       {
         headers: adminHeaders,
         data: {
-          default_slot_capacity: adminSettings.default_slot_capacity,
-          operating_hours: adminSettings.operating_hours,
+          default_slot_capacity: 20,
+          operating_hours: [],
         },
       },
     )
