@@ -51,7 +51,9 @@
 - [ ] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
   * **Files**: `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `backend/app/schemas.py`
   * **Gap**: Frontend hardcodes filter options instead of reading `available_filters`, and `offer` / `serviceType` dropdowns are no-ops against `VenueSummaryOut`.
-- [ ] **TASK-F3-09: Verify `PERF-01` Load Target & Add F3 Playwright E2E (`#82`)**
-  * **Gap**: `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) is unverified, and no dedicated Playwright E2E test exists for F3 discovery/filter/detail flows.
+- [ ] **TASK-F3-09a: Add F3 Playwright E2E (`#82`)**
+  * **Gap**: A dedicated Playwright suite for discovery, filters and detail is tracked separately.
+- [x] **TASK-F3-09b: Execute the `PERF-01` benchmark (`#148`)**
+  * **Result**: Ran the five-minute local 50 req/s workload with 1,000 labeled venues on PostgreSQL 17. The p95 target was missed. See the [workload, measured results and bottleneck notes](../../../docs/test-cases/f3-perf-01.md).
 - [ ] **TASK-F3-10: Verify Optional Supabase Rollout Sync Tests**
   * **Gap**: `test_supabase_rollout_venues_and_approval_status_guardrail` and `test_supabase_rollout_menu_categories_and_dishes_integrity` remain `SKIPPED` in offline/CI environments without Supabase credentials.

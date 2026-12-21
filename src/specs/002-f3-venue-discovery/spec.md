@@ -4,12 +4,12 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Sprint / Milestone**: PA3 (Sprint 3 — Build B2)  
-**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59), Load Benchmark (`PERF-01`), & F3 E2E Pending  
+**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59) & F3 E2E Pending; PERF-01 Measured Locally\
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
 **Scope**: End-to-End Implementation of Functional Group F3 ([PA3 Vision §5.3](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md))  
 **Functional Requirements Realized**: `FR-3.1` – `FR-3.5`, `PERF-01`, `PERF-04`  
 **Use Cases Covered**: `UC-C04`, `UC-C05`  
-**Related Issues**: `#53`, `#59`, `#82`, `#98`  
+**Related Issues**: `#53`, `#59`, `#82`, `#98`, `#148`\
 
 ---
 
@@ -64,7 +64,7 @@ As a customer who selected a venue card from the discovery list, I want to open 
 * **Public Access**: No authentication token or geolocation permission is required for any F3 endpoint.
 * **Approved-Only Guardrail**: Enforced at the SQLAlchemy query layer (`VenueModel.status == "approved"`).
 * **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label` (`"Dữ liệu mẫu — PA3"` for newly seeded F3 fixture venues).
-* **Performance (`PERF-01`, `PERF-04`)**: List APIs default to 20 and cap at 50 items per page (verified). Vision targets $p95 \le 300\text{ ms}$ at 50 req/s against 1,000 labeled fixture venues for 5 minutes (**unverified**: no load test recorded yet).
+* **Performance (`PERF-01`, `PERF-04`)**: List APIs default to 20 and cap at 50 items per page (verified). Vision targets $p95 \le 300\text{ ms}$ at 50 req/s against 1,000 labeled fixture venues for 5 minutes (see the [local measurement](../../../docs/test-cases/f3-perf-01.md)).
 
 ---
 
@@ -74,5 +74,5 @@ As a customer who selected a venue card from the discovery list, I want to open 
 | :--- | :--- | :--- |
 | `FR-3.1`–`FR-3.5` Backend API (`UC-C04`, `UC-C05`) | `backend/app/main.py` (`/api/venues`, `/api/venues/filters`, `/api/venues/{venue_id}` + `/api/v1/restaurants/*` aliases); `backend/tests/test_f3_discovery.py` | **Verified (SQLite & PostgreSQL 17):** 24/24 local integration tests pass on both SQLite and `postgres:17-alpine`; 2 Supabase rollout tests skipped without `.env`. |
 | `FR-3.2`, `FR-3.5` Frontend Discovery UI | `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `frontend/src/VenueDetailModal.tsx` | **Partial / Contract Drift (`#59`):** `bun run build` passes, but UI filter options are hardcoded instead of reading `/api/venues/filters`, and `offer`/`serviceType` dropdowns are no-ops because `VenueSummaryOut` lacks deal/service-type fields. |
-| `PERF-01` Load Benchmark | — | **Unverified:** No 5-minute / 50 req/s / 1,000-venue load test has been executed. |
+| `PERF-01` Load Benchmark | [PostgreSQL 17 benchmark and results](../../../docs/test-cases/f3-perf-01.md) | **Measured, target missed:** search p95 ≈ 5,001 ms with 99.53% timeouts across the local workload. |
 | UI / Playwright E2E for F3 | — | **Unverified:** `frontend/tests/` and `frontend/tests-e2e/` cover F5 and F7; no dedicated F3 discovery/filter/detail E2E spec exists yet (`#82`, `#59`). |
