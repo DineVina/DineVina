@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   adminDecideEventCancellation,
   eventActionLabel,
+  getActorRoleLabel,
   eventStatusLabel,
   eventStatusTone,
   formatBookingDate,
@@ -210,7 +211,7 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
                 <ul className="event-timeline">
                   {selected.activities.map((a) => (
                     <li key={a.id}>
-                      <strong>{eventActionLabel(a.action)}</strong> ({a.actor_role})
+                      <strong>{eventActionLabel(a.action)}</strong> ({getActorRoleLabel(a.actor_role)})
                       {a.message && <div>{a.message}</div>}
                       <small>{new Date(a.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
                     </li>

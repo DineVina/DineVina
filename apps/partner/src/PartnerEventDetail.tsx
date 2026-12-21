@@ -3,6 +3,7 @@ import {
   EVENT_END_TIME_SLOTS,
   EVENT_TIME_SLOTS,
   eventActionLabel,
+  getActorRoleLabel,
   eventStatusLabel,
   eventStatusTone,
   formatBookingDate,
@@ -339,7 +340,7 @@ export default function PartnerEventDetail({
         <ul className="event-timeline">
           {inquiry.activities.map((a) => (
             <li key={a.id}>
-              <strong>{eventActionLabel(a.action)}</strong> ({a.actor_role})
+              <strong>{eventActionLabel(a.action)}</strong> ({getActorRoleLabel(a.actor_role)})
               {a.message && <div>{a.message}</div>}
               <small>{new Date(a.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
             </li>
