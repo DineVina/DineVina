@@ -697,6 +697,9 @@ def _allowed_numbers_for_candidate(candidate: _EvaluatedCandidate, party_size: i
         for seg in t_str.split(":"):
             nums.add(seg)
             nums.add(str(int(seg)))
+    for seg in candidate.availability.date.split("-"):
+        nums.add(seg)
+        nums.add(str(int(seg)))
     for text in (v.price_range, v.address, v.district, " ".join(v.amenities or [])):
         for m in re.findall(r"\d+(?:[.,]\d+)?", text or ""):
             nums.add(m.replace(",", "."))

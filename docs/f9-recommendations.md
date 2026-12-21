@@ -30,7 +30,7 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 2. **Không có kết quả (`AF-2`):** Trả `items = []`, `fallback_used = true`, `fallback_reason = "no_eligible_venues"`, gợi ý khung giờ lân cận (`suggested_times`) và `f3_fallback_filters` để chuyển sang F3 (`UC-C04`).
 3. **LLM tùy chọn & Rule-based Fallback (`AF-3`):**
    - Cấu hình qua `.env`: `F9_LLM_ENABLED`, `F9_LLM_PROVIDER` (`gemini` hoặc `openai`), `F9_LLM_MODEL`, `F9_LLM_API_KEY`, `F9_LLM_TIMEOUT_SECONDS` (mặc định `5.0s`, gửi Gemini key qua header `x-goog-api-key`, biến rỗng `""` tự fallback về giá trị mặc định). Không commit key thật.
-   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
+   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); tập số được phép gồm số liệu nhà hàng/slot đã duyệt cùng các tham số yêu cầu (`party_size`, `reserved_date`, khung giờ/slot). Nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
    - Logging quan sát qua `logging.getLogger(__name__)`: ghi `provider`, `model`, `error_type`, `http_status` (nếu là `urllib.error.HTTPError`), `db_latency_ms` và `llm_latency_ms` khi fallback/thành công để kiểm tra nhanh trên `docker compose logs`; không ghi API key, prompt thô hay `natural_query` (`PRIV-01`).
 
 ## 4. API Endpoints & Giao diện (`apps/web`)
