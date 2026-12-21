@@ -346,8 +346,8 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                         <div className="form-grid">
                           <label>Họ và tên<input required autoComplete="name" maxLength={120} value={contactName ?? customer.name} onChange={(event) => setContactName(event.target.value)} /></label>
                           <label>Số điện thoại
-                            <input required type="tel" autoComplete="tel" maxLength={32} aria-invalid={phoneError} aria-describedby={phoneError ? 'booking-phone-error' : undefined} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(false) }} />
-                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).</span>}
+                            <input required type="tel" autoComplete="tel" maxLength={32} aria-invalid={phoneError} aria-describedby={phoneError ? 'booking-phone-error' : undefined} value={phone} onInvalid={(event) => { event.preventDefault(); setErrorMessage(''); setPhoneError(true); event.currentTarget.focus() }} onChange={(event) => { setPhone(event.target.value); setPhoneError(false) }} />
+                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">{phone.trim() ? 'Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).' : 'Vui lòng nhập số điện thoại.'}</span>}
                           </label>
                         </div>
                         <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} aria-describedby="booking-email-hint" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
