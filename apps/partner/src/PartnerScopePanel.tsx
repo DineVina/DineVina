@@ -1,57 +1,33 @@
 import type { RbacProbeResult, StaffVenueOption } from '@dinevina/shared'
 
 export default function PartnerScopePanel({
-  staffId,
-  onStaffIdChange,
-  venueOptions,
   ownedVenues,
-  onToggleVenue,
   probing,
   rbacProbe,
   onRunProbe,
 }: {
-  staffId: string
-  onStaffIdChange: (value: string) => void
-  venueOptions: StaffVenueOption[]
-  ownedVenues: string[]
-  onToggleVenue: (venueId: string) => void
+  ownedVenues: StaffVenueOption[]
   probing: boolean
   rbacProbe: RbacProbeResult | null
   onRunProbe: (kind: 'customer-role' | 'foreign-venue') => void
 }) {
-  const quickScopeVenues = venueOptions.slice(0, 6)
-
   return (
     <div className="staff-scope-box">
-      <div className="staff-scope-row">
-        <label className="staff-inline-field">
-          <span>Mã nhân viên</span>
-          <input
-            value={staffId}
-            onChange={(event) => onStaffIdChange(event.target.value)}
-            placeholder="partner-001"
-          />
-        </label>
-        <div className="staff-chip-group">
-          <span>Nhà hàng được phân quyền:</span>
-          <div className="staff-chips">
-            {quickScopeVenues.map((venue) => {
-              const active = ownedVenues.includes(venue.id)
-              return (
-                <button
-                  key={venue.id}
-                  type="button"
-                  aria-pressed={active}
-                  className={`staff-scope-chip ${active ? 'active' : ''}`}
-                  onClick={() => onToggleVenue(venue.id)}
-                >
-                  {active ? '✓ ' : '+ '}
-                  {venue.name}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+      <div className="staff-chip-group">
+        <span id="partner-owned-venues-label">Nhà hàng bạn quản lý:</span>
+        {ownedVenues.length > 0 ? (
+          <ul className="staff-chips" aria-labelledby="partner-owned-venues-label">
+            {ownedVenues.map((venue) => (
+              <li key={venue.id} className="staff-scope-chip active readonly">
+                {venue.name}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="staff-subtitle">
+            Tài khoản chưa được gán nhà hàng nào. Hãy đăng ký nhà hàng ở tab “Hồ sơ nhà hàng”.
+          </p>
+        )}
       </div>
 
       <details>
