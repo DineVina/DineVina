@@ -1,4 +1,4 @@
-import type { RbacProbeResult, StaffVenueOption } from '@dinevina/shared'
+import { isRbacDebugEnabled, type RbacProbeResult, type StaffVenueOption } from '@dinevina/shared'
 
 export default function PartnerScopePanel({
   ownedVenues,
@@ -11,6 +11,7 @@ export default function PartnerScopePanel({
   rbacProbe: RbacProbeResult | null
   onRunProbe: (kind: 'customer-role' | 'foreign-venue') => void
 }) {
+  const showRbacProbe = isRbacDebugEnabled(import.meta.env.DEV)
   return (
     <div className="staff-scope-box">
       <div className="staff-chip-group">
@@ -30,46 +31,48 @@ export default function PartnerScopePanel({
         )}
       </div>
 
-      <details>
-        <summary className="staff-rbac-summary">
-          Kiểm tra phân quyền nâng cao
-        </summary>
-        <div className="staff-rbac-bar">
-          <span>Kiểm tra phân quyền API:</span>
-          <button
-            type="button"
-            className="outline-button"
-            disabled={probing}
-            onClick={() => onRunProbe('customer-role')}
-          >
-            Thử gọi Admin API (403)
-          </button>
-          <button
-            type="button"
-            className="outline-button"
-            disabled={probing}
-            onClick={() => onRunProbe('foreign-venue')}
-          >
-            Thử xem quán ngoài quyền (403)
-          </button>
-        </div>
-
-        {rbacProbe && (
-          <div
-            className={`staff-probe-result ${rbacProbe.blocked ? 'ok' : 'warn'}`}
-            role="status"
-          >
-            <b>
-              {rbacProbe.blocked ? '✓ Phân quyền đã chặn đúng:' : 'Kết quả kiểm tra:'} HTTP{' '}
-              {rbacProbe.status} · {rbacProbe.code}
-            </b>
-            <span>
-              Endpoint: <code>{rbacProbe.endpoint}</code> · Role gửi đi:{' '}
-              <code>{rbacProbe.roleSent}</code> — {rbacProbe.message}
-            </span>
+      {showRbacProbe && (
+        <details>
+          <summary className="staff-rbac-summary">
+            Kiểm tra phân quyền nâng cao
+          </summary>
+          <div className="staff-rbac-bar">
+            <span>Kiểm tra phân quyền API:</span>
+            <button
+              type="button"
+              className="outline-button"
+              disabled={probing}
+              onClick={() => onRunProbe('customer-role')}
+            >
+              Thử gọi Admin API (403)
+            </button>
+            <button
+              type="button"
+              className="outline-button"
+              disabled={probing}
+              onClick={() => onRunProbe('foreign-venue')}
+            >
+              Thử xem quán ngoài quyền (403)
+            </button>
           </div>
-        )}
-      </details>
+
+          {rbacProbe && (
+            <div
+              className={`staff-probe-result ${rbacProbe.blocked ? 'ok' : 'warn'}`}
+              role="status"
+            >
+              <b>
+                {rbacProbe.blocked ? '✓ Phân quyền đã chặn đúng:' : 'Kết quả kiểm tra:'} HTTP{' '}
+                {rbacProbe.status} · {rbacProbe.code}
+              </b>
+              <span>
+                Endpoint: <code>{rbacProbe.endpoint}</code> · Role gửi đi:{' '}
+                <code>{rbacProbe.roleSent}</code> — {rbacProbe.message}
+              </span>
+            </div>
+          )}
+        </details>
+      )}
     </div>
   )
 }

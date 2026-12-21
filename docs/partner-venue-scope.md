@@ -7,7 +7,7 @@ Liên quan: issue #172.
 - Đối tác chỉ thấy và thao tác trên các nhà hàng mình sở hữu. Danh sách này lấy từ `owned_venue_ids` của phiên đăng nhập, tức bảng `user_venue_memberships` trong DB (`backend/app/auth.py`, `_resolve_actor_from_db`).
 - Tab "Xử lý đặt bàn" hiển thị "Nhà hàng bạn quản lý" ở dạng chỉ đọc. Đã bỏ ô "Mã nhân viên" và các nút "+ <tên quán>" còn sót lại từ demo F5 (thời client tự gửi header `X-Partner-Venues`).
 - "Lọc theo nhà hàng" chỉ liệt kê nhà hàng của tài khoản.
-- Mục "Kiểm tra phân quyền nâng cao" vẫn giữ để chứng minh backend chặn đúng (403 `FORBIDDEN_ROLE`, `FORBIDDEN_VENUE`).
+- Mục "Kiểm tra phân quyền nâng cao" (403 `FORBIDDEN_ROLE`, `FORBIDDEN_VENUE`) chỉ hiện khi chạy dev hoặc mở URL kèm `?debug=rbac`. Xem [rbac-debug-panel.md](rbac-debug-panel.md).
 
 ## Cấp quyền nhà hàng
 

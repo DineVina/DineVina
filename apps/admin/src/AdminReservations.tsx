@@ -209,7 +209,7 @@ export default function AdminReservations({
             <option value="">Tất cả nhà hàng</option>
             {venueOptions.map((venue) => (
               <option key={venue.id} value={venue.id}>
-                {venue.id} — {venue.name}
+                {venue.name}
               </option>
             ))}
           </select>
