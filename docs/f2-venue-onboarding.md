@@ -40,7 +40,7 @@ F2 mở rộng `venues` và bổ sung 2 bảng lịch sử trong PostgreSQL (`ba
 ## 3. Migration & Seed tương thích
 
 - Migration forward-only: `backend/migrations/versions/0004_f2_venue_onboarding.sql` (thêm cột mới trên `venues` và tạo `venue_revisions`, `venue_moderation_audits` với `IF NOT EXISTS`).
-- `seed_f2_onboarding()` trong `backend/app/seed.py` backfill revision #1 và audit lịch sử idempotent cho các nhà hàng fixture F3 (giữ nguyên số lượng 26 bản ghi / 20 bản ghi `approved`).
+- `seed_f2_onboarding()` trong `backend/app/seed.py` backfill revision #1 và audit lịch sử idempotent cho các nhà hàng fixture F3 (giữ nguyên số lượng 26 bản ghi / 20 bản ghi `approved`). Hàm chỉ query các venue còn thiếu `latest_revision_id` (`WHERE latest_revision_id IS NULL`) và commit theo batch 500 bản ghi, nên startup không còn load/insert toàn bộ bảng venues mỗi lần deploy — chi tiết xem [ADR 0008](adr/0008-startup-seed-backfill-batching.md). Regression test: `backend/tests/test_seed_backfill.py`.
 
 ## 4. Lệnh kiểm tra
 

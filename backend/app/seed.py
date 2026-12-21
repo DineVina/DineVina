@@ -488,8 +488,16 @@ def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, in
     return {"inserted_promotions": inserted, "total_promotions": total}
 
 
+_F2_BACKFILL_BATCH_SIZE = 500
+
+
 def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, int]:
-    """Idempotently backfill F2 venue revisions and audit logs for existing venues."""
+    """Idempotently backfill F2 venue revisions and audit logs for existing venues.
+
+    Only venues still missing ``latest_revision_id`` are loaded, so steady-state
+    startups stay cheap even with large venue tables. Inserts are committed in
+    batches to avoid one giant transaction on remote PostgreSQL.
+    """
     if force_refresh:
         db.query(VenueModerationAuditModel).delete()
         db.query(VenueRevisionModel).delete()
@@ -500,22 +508,29 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
 
     now_utc = datetime.now(UTC)
     created_revs = 0
-    venues = db.query(VenueModel).order_by(VenueModel.id.asc()).all()
+    venues = (
+        db.query(VenueModel)
+        .filter(VenueModel.latest_revision_id.is_(None))
+        .order_by(VenueModel.id.asc())
+        .all()
+    )
 
     default_reasons = {
         "returned": "Vui lòng bổ sung ảnh bìa rõ nét, cập nhật số điện thoại liên hệ và mô tả không gian chi tiết hơn.",
         "rejected": "Hồ sơ chưa đáp ứng điều kiện vận hành tại thời điểm kiểm duyệt.",
     }
 
+    processed = 0
     for venue in venues:
-        if venue.latest_revision_id is not None:
-            continue
         rev_id = f"{venue.id}-rev-1"
         existing_rev = db.get(VenueRevisionModel, rev_id)
         if existing_rev is not None:
             venue.latest_revision_id = rev_id
             if venue.status == "approved":
                 venue.published_revision_id = rev_id
+            processed += 1
+            if processed % _F2_BACKFILL_BATCH_SIZE == 0:
+                db.commit()
             continue
 
         status = venue.status or "pending"
@@ -616,6 +631,9 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
                 )
             )
         created_revs += 1
+        processed += 1
+        if processed % _F2_BACKFILL_BATCH_SIZE == 0:
+            db.commit()
 
     db.commit()
     return {"backfilled_revisions": created_revs}
