@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { SEED_PARTNER_EMAIL, apiLogin, apiRegisterCustomer, signInPartner } from './support/auth'
 
@@ -8,7 +7,8 @@ test.skip(process.env.SMTP_LIVE_E2E !== '1', 'Requires explicit local SMTP live-
 
 test('partner cancellation reaches Gmail SMTP for the selected customer', async ({ page, request }) => {
   const api = 'http://127.0.0.1:8000'
-  const recipient = 'luongthiennhana2@gmail.com'
+  const recipient = process.env.SMTP_LIVE_RECIPIENT
+  if (!recipient) throw new Error('Set SMTP_LIVE_RECIPIENT to an inbox approved for this test')
   let date = ''
   let time = ''
   for (let offset = 2; offset < 20 && !time; offset += 1) {
@@ -20,7 +20,7 @@ test('partner cancellation reaches Gmail SMTP for the selected customer', async 
     time = slots.find((slot) => slot.status.toLowerCase() === 'available' && !slot.is_blocked)?.time ?? ''
   }
   expect(time).not.toBe('')
-  const custAuth = await apiRegisterCustomer(request, `smtp-e2e-${randomUUID().slice(0, 8)}@example.test`)
+  const custAuth = await apiRegisterCustomer(request, recipient)
   const created = await request.post(`${api}/api/reservations`, {
     headers: { Authorization: `Bearer ${custAuth.access_token}` },
     data: {

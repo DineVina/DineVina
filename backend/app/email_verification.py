@@ -42,6 +42,30 @@ def _send_verification_email(user: UserModel, token: str) -> None:
         smtp.send_message(msg)
 
 
+def verified_customer_email(db: Session, user_id: str, contact_email: str | None) -> str | None:
+    if not contact_email:
+        return None
+    user = db.get(UserModel, user_id)
+    if (
+        user is None
+        or user.role != "customer"
+        or user.status != "active"
+        or user.email != contact_email.strip().lower()
+    ):
+        return None
+    # Resends consume older tokens and create a new unused token atomically.
+    # Only the latest token can prove verification. Manual activation alone cannot.
+    latest = db.scalar(
+        select(EmailVerificationTokenModel)
+        .where(EmailVerificationTokenModel.user_id == user_id)
+        .order_by(EmailVerificationTokenModel.created_at.desc(), EmailVerificationTokenModel.id.desc())
+        .limit(1)
+    )
+    if latest and latest.used_at and latest.created_at <= latest.used_at < latest.expires_at:
+        return user.email
+    return None
+
+
 def issue_verification(db: Session, user: UserModel) -> None:
     now = datetime.now(UTC)
     existing = db.scalars(
