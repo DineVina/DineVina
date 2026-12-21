@@ -31,6 +31,7 @@ MODEL = "gemini-embedding-001"
 DIMENSIONS = 768
 GROUP = 50
 BATCH = 50
+MAX_VENUES = 50
 
 
 def gemini(method: str, payload: dict) -> dict:
@@ -103,6 +104,8 @@ def build(snapshot: Path, output: Path, interval: float = 60.0) -> None:
     ]
     if not venues or any(v.get("status") != "approved" for v in venues):
         raise ValueError("Snapshot must contain only approved venues")
+    if len(venues) > MAX_VENUES:
+        raise ValueError("Select at most 50 venues before building the catalog")
     ids = [v["id"] for v in venues]
     if len(ids) != len(set(ids)):
         raise ValueError("Snapshot has duplicate venue IDs")
@@ -131,7 +134,7 @@ def build(snapshot: Path, output: Path, interval: float = 60.0) -> None:
                 "venue_id": v["id"],
                 "title": v["name"],
                 "text": text,
-                "source_path": "venues/all/raw/venues.jsonl.gz",
+                "source_path": "venues/catalog/raw/venues.jsonl.gz",
                 "is_sample": v["is_sample"],
                 "sample_label": v["sample_label"],
                 "sha256": hashlib.sha256(text.encode()).hexdigest(),

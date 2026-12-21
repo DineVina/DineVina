@@ -59,3 +59,10 @@ def test_catalog_rejects_unapproved_or_oversized(tmp_path, monkeypatch):
     monkeypatch.setattr(builder, "gemini", lambda *_: {"totalTokens": 351})
     with pytest.raises(ValueError, match="350"):
         builder.count_text("x")
+
+
+def test_catalog_rejects_more_than_fifty_venues(tmp_path):
+    source = tmp_path / "source.jsonl"
+    source.write_text("".join(json.dumps(_venue(str(i))) + "\n" for i in range(51)))
+    with pytest.raises(ValueError, match="at most 50"):
+        builder.build(source, tmp_path / "output")
