@@ -30,3 +30,13 @@ API `POST /api/assistant/guides` nhận `{"question": "..."}`, trả đoạn tr�
 3. Với Compose, mặc định mount thư mục này ở `/app/rag-index` chỉ đọc; `F9_RAG_INDEX_DIR_HOST` thay đổi vị trí host. Chạy local với `F9_RAG_INDEX_DIR` trỏ tới thư mục chứa `manifest.json` và `lancedb/`.
 4. Để tạo lại, tải các file `raw/` từ revision dataset đã duyệt, rồi chạy `python scripts/build-rag-index.py <thu-muc-trong> --source-dir <thu-muc-raw>` với Gemini key đã được inject. Tài liệu thô không nằm trong GitHub. Script kiểm tra token bằng Gemini, tạo `embeddings.jsonl`, `manifest.json`, và bảng LanceDB. Nếu tài liệu trên 350 token, tách theo mục và xem xét overlap trước khi thử lại.
 5. Rà soát nguồn công khai, cập nhật raw và embedding cùng phiên bản, kiểm tra truy xuất và không công khai dữ liệu cá nhân. Chỉ mục đã công bố phải được thay thế và triển khai có kiểm soát.
+
+## Chỉ mục nhà hàng (đang tạo)
+
+Snapshot PostgreSQL chỉ đọc ngày 2026-12-21 có 41.536 quán ở trạng thái `approved`: 41.513 bản nhập Foody 2022, 20 fixture dự án và 3 bản nhập Supabase; tất cả đều mang cờ dữ liệu mẫu. Nhóm đã xác nhận quyền công khai tập Foody. Dữ liệu này là ảnh chụp và không chứng minh quán, giá hay chỗ còn đúng hiện tại.
+
+Đã gửi riêng 20 quán fixture và vector vào `venues/demo/` trong PR dataset; đây chưa phải tập đầy đủ. Bộ dựng `scripts/build-venue-catalog.py` kiểm tra trạng thái, đếm tối đa 350 token cho từng quán, tạo vector Gemini theo lô và lưu checkpoint. Mặc định nghỉ 60 giây giữa các lô tối đa 50 quán để dành một phần quota free tier cho ứng dụng; tốc độ thực tế phụ thuộc giới hạn và lỗi từ Gemini. Nguồn JSONL và chỉ mục được giữ dưới `data/` bị Git bỏ qua, không đưa dữ liệu quán lên GitHub.
+
+Chỉ mục nhà hàng riêng chưa được nối vào endpoint trợ lý. Trước khi sử dụng phải đối chiếu PostgreSQL về trạng thái duyệt và dữ liệu hiện tại, kiểm tra sức chứa F7, xử lý dữ liệu bị thu hồi/sửa và đánh giá chất lượng tìm kiếm. Không lấy giá, khuyến mãi hoặc sức chứa từ snapshot vector. Chỉ công bố artifact đầy đủ sau khi số vector, ID và manifest khớp snapshot; nhánh chính của dataset vẫn cần người duyệt PR.
+
+Lượt chạy chậm cục bộ dùng user service `dinevina-venue-catalog`, checkpoint và log nằm trong `data/venue-index-job/` (được Git bỏ qua). Kiểm tra bằng `systemctl --user status dinevina-venue-catalog` và `tail -n 20 data/venue-index-job/job.log`. Dịch vụ tạm không tự khởi động lại sau khi máy hoặc phiên user dừng. Trước khi upload, runner kiểm tra lại snapshot đã duyệt; nếu nguồn thay đổi, API lỗi, quota hết hoặc dữ liệu vượt giới hạn, job dừng và không upload bộ đầy đủ. Giữ log và checkpoint để điều tra và chạy tiếp; không đưa snapshot vào GitHub.
