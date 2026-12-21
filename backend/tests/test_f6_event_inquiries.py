@@ -94,7 +94,9 @@ def _setup_client() -> tuple[TestClient, dict[str, str], dict[str, str], dict[st
 def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
     client, cust_a, cust_b, partner_1, partner_2 = _setup_client()
     admin = bearer_headers("f6-admin-1", "administrator")
-    target_date = _future_date(20)
+    # Pick an open day: v-hcmc-001 is closed on Mondays, so a fixed offset fails on some weekdays (#190).
+    open_days = _open_days_ahead(client, "v-hcmc-001", 20)
+    target_date = _future_date(open_days)
 
     # Check initial availability on v-hcmc-001 at 18:00, 18:30, 19:00, 19:30
     before = client.get(f"/api/venues/v-hcmc-001/availability?date={target_date}&party_size=2")
@@ -105,7 +107,7 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
 
     # 1. Customer submits inquiry (with idempotency key)
     idem = f"f6-idem-{target_date}-full"
-    r1 = _create_inquiry(client, cust_a, days_ahead=20, party_size=10, idempotency_key=idem)
+    r1 = _create_inquiry(client, cust_a, days_ahead=open_days, party_size=10, idempotency_key=idem)
     assert r1.status_code == 201
     inq = r1.json()
     assert inq["status"] == "Submitted"
@@ -113,7 +115,7 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
     assert inq["allocations"] == []
 
     # Idempotent retry returns same inquiry without duplicating
-    r1_dup = _create_inquiry(client, cust_a, days_ahead=20, party_size=10, idempotency_key=idem)
+    r1_dup = _create_inquiry(client, cust_a, days_ahead=open_days, party_size=10, idempotency_key=idem)
     assert r1_dup.status_code == 201
     assert r1_dup.json()["id"] == inq["id"]
 
