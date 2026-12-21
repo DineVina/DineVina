@@ -14,7 +14,7 @@ Tài liệu mô tả bản đầu của tra cứu hướng dẫn frontend có ng
 
 ## OCR thực đơn
 
-OCR hỗ trợ đối tác trích xuất thực đơn để rà soát, không tự tạo hoặc xuất bản món. Chỉ đối tác có quyền trên nhà hàng được tải ảnh lên; giới hạn định dạng, dung lượng và thời gian xử lý, cô lập tệp tải lên và xóa theo chính sách lưu giữ. Kết quả phải nêu trường độ tin cậy thấp; đối tác kiểm tra, chỉnh sửa và xác nhận qua luồng F4 hiện có. Chưa chọn và triển khai OCR provider hay chính sách lưu giữ cụ thể.
+OCR tạm hoãn và không thuộc phạm vi PR chỉ mục nhà hàng hiện tại. OCR hỗ trợ đối tác trích xuất thực đơn để rà soát, không tự tạo hoặc xuất bản món. Chỉ đối tác có quyền trên nhà hàng được tải ảnh lên; giới hạn định dạng, dung lượng và thời gian xử lý, cô lập tệp tải lên và xóa theo chính sách lưu giữ. Kết quả phải nêu trường độ tin cậy thấp; đối tác kiểm tra, chỉnh sửa và xác nhận qua luồng F4 hiện có. Chưa chọn và triển khai OCR provider hay chính sách lưu giữ cụ thể.
 
 ## Vận hành và trạng thái
 
