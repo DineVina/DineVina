@@ -35,6 +35,13 @@ Mã lỗi xung đột chính (HTTP `409`): `INVALID_TRANSITION`, `STALE_VERSION`
 - **Partner Portal (`apps/partner`):** tab **Yêu cầu tiệc** (`PartnerEvents.tsx`, `PartnerEventDetail.tsx`) xử lý hàng đợi thật, soạn báo giá `start–end` 30 phút và `seats_to_reserve`, xác nhận giữ chỗ F7, yêu cầu/duyệt hủy. Dashboard F7 hiển thị nhãn trạng thái tiếng Việt và cộng thêm ghế tiệc hôm nay.
 - **Admin Portal (`apps/admin`):** tab **Yêu cầu tiệc** (`AdminEvents.tsx`) tra cứu kiểm toán toàn nền tảng và duyệt/từ chối yêu cầu hủy.
 
+### Hoàn thiện giao diện (#194)
+
+- Form **Soạn báo giá** bên đối tác, ô làm rõ và ô lý do hủy dùng chung style F6 cho nhãn và trường nhập.
+- Chi tiết yêu cầu phía khách chỉ hiện mã `EV-...`. Lịch sử F6 của cả ba cổng hiển thị tên vai trò tiếng Việt.
+- Bấm **Chấp nhận báo giá v1** để xem lại tổng giá, ngày, khung giờ và số ghế. Chọn **Quay lại** hoặc nhấn Esc để đóng xác nhận và tiếp tục xem báo giá. Chỉ **Xác nhận chấp nhận** mới gửi thao tác chấp nhận.
+- Kiểm tra bằng `npx playwright test tests-e2e/f6-event-inquiries.spec.ts` (hoặc `bunx playwright test ...`), gồm cả việc quay lại, dùng Esc và xác nhận giữ chỗ trong luồng F6.
+
 ## Lệnh kiểm tra
 
 ```bash
