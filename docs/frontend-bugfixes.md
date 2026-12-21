@@ -13,6 +13,8 @@ Tài liệu tóm tắt các lỗi UI, state và đồng bộ API đã được k
 - **Trang `/gioi-thieu`, phím `Escape` & Đăng xuất (`App.tsx`):**
   - Bật đầy đủ `onWorkspace`, `onNotifications`, `NotificationPanel` và `WorkspaceModal` khi ở `/gioi-thieu`.
   - Đóng `notificationsOpen` và `eventOpen` khi đăng xuất; không đóng `RecommenderModal` bằng listener `Escape` ngoài khi modal đang bận (`busy`).
+- **Thứ tự section trang chủ (`App.tsx`, `PromoAndCtaSections.tsx`):**
+  - Tách `PromoCardsSection` (hai thẻ `ƯU ĐÃI ĐẶT BÀN` và `GỢI Ý BỞI DINE AI`) khỏi `DealsPromoSection` và render lên trên `DiscoveryFilters`; `LivePromotionsSection` vẫn nằm dưới bộ lọc, trước danh sách kết quả.
 - **Đặt bàn F5 (`BookingModal.tsx`, `CustomerReservations.tsx`):**
   - Clamp `partySize` khởi tạo theo sức chứa tối đa của nhà hàng, xóa lỗi chéo giữa tên/SĐT, và tải lại availability khi gặp `INVALID_SLOT` / `PAST_DATETIME`.
   - Bỏ lọc cứng mã `DV-FB5CC7` trong `CustomerReservations.tsx` và giữ dữ liệu hiển thị khi bấm `Cập nhật` chi tiết.

@@ -1,6 +1,35 @@
 import type { PublicPromotion } from '@dinevina/shared'
 import LivePromotionsSection from './LivePromotionsSection'
 
+export function PromoCardsSection({
+  onSelectParty,
+  onOpenAssistant,
+}: {
+  onSelectParty: () => void
+  onOpenAssistant: () => void
+}) {
+  return (
+    <section id="deals" className="promo-section content-width">
+      <article className="promo-card coral" data-reveal>
+        <div>
+          <span>ƯU ĐÃI ĐẶT BÀN</span>
+          <h2>Đi đông, vui hơn.<br />Khám phá quán có ưu đãi</h2>
+          <button type="button" onClick={onSelectParty}>Lọc quán có ưu đãi →</button>
+        </div>
+        <div className="promo-illustration" aria-hidden="true">🍽️</div>
+      </article>
+      <article className="promo-card dark" data-reveal>
+        <div>
+          <span>GỢI Ý BỞI DINE AI</span>
+          <h2>Chưa biết ăn gì?<br />Kể mình nghe nhé.</h2>
+          <button type="button" onClick={onOpenAssistant}>Thử trợ lý AI →</button>
+        </div>
+        <div className="promo-illustration" aria-hidden="true">✦</div>
+      </article>
+    </section>
+  )
+}
+
 export function DealsPromoSection({
   onSelectParty,
   onOpenAssistant,
@@ -12,24 +41,7 @@ export function DealsPromoSection({
 }) {
   return (
     <>
-      <section id="deals" className="promo-section content-width">
-        <article className="promo-card coral" data-reveal>
-          <div>
-            <span>ƯU ĐÃI ĐẶT BÀN</span>
-            <h2>Đi đông, vui hơn.<br />Khám phá quán có ưu đãi</h2>
-            <button type="button" onClick={onSelectParty}>Lọc quán có ưu đãi →</button>
-          </div>
-          <div className="promo-illustration" aria-hidden="true">🍽️</div>
-        </article>
-        <article className="promo-card dark" data-reveal>
-          <div>
-            <span>GỢI Ý BỞI DINE AI</span>
-            <h2>Chưa biết ăn gì?<br />Kể mình nghe nhé.</h2>
-            <button type="button" onClick={onOpenAssistant}>Thử trợ lý AI →</button>
-          </div>
-          <div className="promo-illustration" aria-hidden="true">✦</div>
-        </article>
-      </section>
+      <PromoCardsSection onSelectParty={onSelectParty} onOpenAssistant={onOpenAssistant} />
       <LivePromotionsSection onSelectPromotion={onSelectPromotion} />
     </>
   )

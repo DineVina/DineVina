@@ -20,7 +20,8 @@ import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
-import { DealsPromoSection, EventCtaSection, PartnerCtaSection } from './PromoAndCtaSections'
+import LivePromotionsSection from './LivePromotionsSection'
+import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
 import { demoLocations } from './branchBookingDemo'
@@ -316,6 +317,11 @@ function App() {
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
         />
 
+        <PromoCardsSection
+          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
+          onOpenAssistant={() => setAssistantOpen(true)}
+        />
+
         <DiscoveryFilters
           area={area} priceRange={priceRange} category={category} purpose={purpose} offer={offer}
           privateRoom={privateRoom} meal={meal} businessType={businessType} serviceType={serviceType}
@@ -327,11 +333,7 @@ function App() {
           onToggleAdvanced={() => setAdvancedFiltersOpen((value) => !value)} onClearFilters={clearFilters}
         />
 
-        <DealsPromoSection
-          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
-          onOpenAssistant={() => setAssistantOpen(true)}
-          onSelectPromotion={openPromoVenue}
-        />
+        <LivePromotionsSection onSelectPromotion={openPromoVenue} />
 
         <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
           <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${totalVenues} kết quả`}</span></div>
