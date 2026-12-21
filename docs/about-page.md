@@ -34,3 +34,7 @@ bun run dev:web # mở http://127.0.0.1:5173/gioi-thieu
 ```
 
 Chuyển động (reveal, hover) tự tắt khi người dùng bật `prefers-reduced-motion`.
+
+## Lưu ý về hiệu ứng reveal
+
+Các khối có `data-reveal` bắt đầu ở `opacity: 0` và chỉ hiện khi được gắn class `is-visible`. `App` hiển thị trạng thái "Đang kiểm tra phiên đăng nhập…" trước khi render trang này, nên observer của `App` chạy khi trang chưa có trong DOM. Vì vậy `AboutContent` tự gọi `useRevealOnScroll` khi mount. Regression test: `tests-e2e/about-page.spec.ts`.
