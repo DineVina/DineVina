@@ -11,6 +11,7 @@ from app.models import (
     UserVenueMembershipModel,
     VenueModel,
 )
+from app.seed import seed_f1_accounts
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -58,6 +59,40 @@ def test_seeded_accounts_for_all_three_roles_and_memberships() -> None:
             .all()
         }
         assert {"v-hcmc-001", "v-hcmc-002"} <= venues
+
+
+def test_seeded_partners_do_not_share_venues() -> None:
+    ensure_db_seeded()
+    with SessionLocal() as db:
+        partner2 = db.query(UserModel).filter_by(email="partner2@dinevina.vn").first()
+        assert partner2 is not None
+        # Simulate a database seeded by an older version that shared v-hcmc-002.
+        if db.get(UserVenueMembershipModel, "uvm-seed-partner-002-v-hcmc-002") is None:
+            db.add(
+                UserVenueMembershipModel(
+                    id="uvm-seed-partner-002-v-hcmc-002",
+                    user_id=partner2.id,
+                    venue_id="v-hcmc-002",
+                    role="owner",
+                )
+            )
+            db.commit()
+
+        seed_f1_accounts(db)
+
+        partner2_venues = {
+            row.venue_id
+            for row in db.query(UserVenueMembershipModel).filter_by(user_id=partner2.id).all()
+        }
+        assert partner2_venues == {"v-hcmc-003"}
+
+        owners_by_venue: dict[str, set[str]] = {}
+        seed_ids = {"seed-partner-001", "seed-partner-002"}
+        for row in db.query(UserVenueMembershipModel).filter(
+            UserVenueMembershipModel.user_id.in_(seed_ids)
+        ):
+            owners_by_venue.setdefault(row.venue_id, set()).add(row.user_id)
+        assert all(len(owners) == 1 for owners in owners_by_venue.values())
 
 
 def test_register_customer_hashes_password_and_rejects_duplicates_and_invalid(verification_mail) -> None:
