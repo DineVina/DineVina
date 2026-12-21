@@ -283,7 +283,7 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     data: {
       venue_id: 'v-hcmc-001', reserved_date: mailDate, reserved_time: time,
       party_size: 2, customer_name: 'Khách mail', customer_phone: '0900000000',
-      customer_email: 'guest@example.test',
+      customer_email: custAuth.email,
     },
   })
   expect(created.status()).toBe(201)

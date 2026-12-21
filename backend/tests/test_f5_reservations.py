@@ -12,7 +12,7 @@ import pytest
 from app.auth import ActorContext
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
-from app.models import ReservationModel
+from app.models import ReservationModel, UserModel
 from app.reservations_service import (
     VN_TZ,
     _load_reservation_or_404,
@@ -586,7 +586,26 @@ def test_supabase_reservations_table_reachability() -> None:
         pytest.skip(f"Supabase network unavailable: {exc}")
 
 
-def test_partner_cancel_queues_email_and_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def verified_contact(monkeypatch: pytest.MonkeyPatch) -> str:
+    from app.email_verification import issue_verification, verify_email
+
+    tokens: list[str] = []
+    monkeypatch.setattr(
+        'app.email_verification._send_verification_email',
+        lambda _user, token: tokens.append(token),
+    )
+    with SessionLocal() as db:
+        user = db.get(UserModel, 'test-cust-1')
+        user.status = 'pending_verification'
+        issue_verification(db, user)
+        verify_email(db, tokens[0])
+        return user.email
+
+
+def test_partner_cancel_queues_email_and_retries(
+    monkeypatch: pytest.MonkeyPatch, verified_contact: str
+) -> None:
     from app.cancellation_email import process_one
     from app.models import CancellationEmailModel
 
@@ -594,7 +613,7 @@ def test_partner_cancel_queues_email_and_retries(monkeypatch: pytest.MonkeyPatch
         "venue_id": "v-hcmc-001", "reserved_date": _future_date_str(20),
         "reserved_time": "19:00", "party_size": 2,
         "customer_name": "Khách Test", "customer_phone": "0909888777",
-        "customer_email": "customer@example.test",
+        "customer_email": verified_contact.upper(),
     }
     response = client.post('/api/reservations', json=payload, headers=CUST_1)
     assert response.status_code == 201
@@ -611,7 +630,7 @@ def test_partner_cancel_queues_email_and_retries(monkeypatch: pytest.MonkeyPatch
         item = db.get(CancellationEmailModel, reservation_id)
         assert item is not None
         assert (item.recipient, item.partner_name, item.message) == (
-            'customer@example.test', 'Chủ quán An', 'Xin lỗi vì sự cố điện'
+            verified_contact, 'Chủ quán An', 'Xin lỗi vì sự cố điện'
         )
     monkeypatch.setenv('CANCELLATION_EMAIL_ENABLED', 'true')
     monkeypatch.setenv('DINEVINA_PUBLIC_URL', 'https://dinevina.example')
@@ -631,7 +650,7 @@ def test_partner_cancel_queues_email_and_retries(monkeypatch: pytest.MonkeyPatch
         db.commit()
     monkeypatch.setattr('app.cancellation_email.send_message', messages.append)
     assert process_one()
-    assert messages[0]['To'] == 'customer@example.test'
+    assert messages[0]['To'] == verified_contact
     assert 'Chủ quán An' in messages[0].get_content()
     assert 'Xin lỗi vì sự cố điện' in messages[0].get_content()
     assert 'https://dinevina.example/' in messages[0].get_content()
@@ -682,14 +701,14 @@ def test_smtp_uses_starttls_and_shared_sender(monkeypatch: pytest.MonkeyPatch) -
     assert calls == ['ehlo', 'starttls', 'ehlo', 'login', 'send']
 
 
-def test_cancellation_email_requires_partner_session_for_owned_venue() -> None:
+def test_cancellation_email_requires_partner_session_for_owned_venue(verified_contact: str) -> None:
     from app.auth import issue_session_token
     from app.models import CancellationEmailModel
 
     booking = _create_booking(reserved_date=_future_date_str(22))
     with SessionLocal() as db:
         row = db.get(ReservationModel, booking['id'])
-        row.customer_email = 'signed-session@example.test'
+        row.customer_email = verified_contact
         db.commit()
     assert client.post(
         f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
@@ -716,12 +735,12 @@ def test_cancellation_email_requires_partner_session_for_owned_venue() -> None:
     with SessionLocal() as db:
         queued = db.get(CancellationEmailModel, booking['id'])
         assert queued is not None
-        assert queued.recipient == 'signed-session@example.test'
+        assert queued.recipient == verified_contact
         db.delete(queued)
         db.commit()
 
 
-def test_concurrent_partner_cancellations_queue_one_email() -> None:
+def test_concurrent_partner_cancellations_queue_one_email(verified_contact: str) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
@@ -733,7 +752,7 @@ def test_concurrent_partner_cancellations_queue_one_email() -> None:
     booking = _create_booking(reserved_date=_future_date_str(24))
     with SessionLocal() as db:
         row = db.get(ReservationModel, booking['id'])
-        row.customer_email = 'concurrent@example.test'
+        row.customer_email = verified_contact
         db.commit()
     assert client.post(
         f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
@@ -753,6 +772,61 @@ def test_concurrent_partner_cancellations_queue_one_email() -> None:
         assert sorted(pool.map(lambda _: cancel(), range(2))) == [200, 409]
     with SessionLocal() as db:
         assert db.query(CancellationEmailModel).filter_by(reservation_id=booking['id']).count() == 1
+
+
+@pytest.mark.parametrize('contact_kind', ['absent', 'different', 'unverified'])
+def test_partner_cancel_skips_unverified_contact(
+    contact_kind: str, verified_contact: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.email_verification import issue_verification
+    from app.models import CancellationEmailModel
+
+    booking = _create_booking(reserved_date=_future_date_str(25))
+    contacts = {'absent': None, 'different': 'other@example.test', 'unverified': verified_contact}
+    with SessionLocal() as db:
+        db.get(ReservationModel, booking['id']).customer_email = contacts[contact_kind]
+        if contact_kind == 'unverified':
+            # A resent token remains unused even after manual activation.
+            user = db.get(UserModel, 'test-cust-1')
+            monkeypatch.setattr('app.email_verification._send_verification_email', lambda *_: None)
+            issue_verification(db, user)
+        db.commit()
+    url = f"/api/partner/reservations/{booking['id']}"
+    assert client.post(f'{url}/confirm', headers=PARTNER_V1).status_code == 200
+    response = client.post(f'{url}/cancel', headers=PARTNER_V1, json={
+        'reason': 'Bảo trì', 'partner_name': 'Chủ quán',
+    })
+    assert response.status_code == 200
+    assert response.json()['status'] == 'Cancelled by restaurant'
+    with SessionLocal() as db:
+        assert db.get(CancellationEmailModel, booking['id']) is None
+
+
+def test_worker_never_sends_legacy_pending_mail(
+    verified_contact: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.cancellation_email import process_one
+    from app.models import CancellationEmailModel
+
+    booking = _create_booking(reserved_date=_future_date_str(27))
+    with SessionLocal() as db:
+        db.get(ReservationModel, booking['id']).customer_email = verified_contact
+        db.add(CancellationEmailModel(
+            reservation_id=booking['id'], recipient=verified_contact,
+            partner_name='Chủ quán', message='Thông báo cũ',
+            status='pending', next_attempt_at=datetime.now(UTC) - timedelta(minutes=2),
+        ))
+        db.commit()
+    monkeypatch.setenv('CANCELLATION_EMAIL_ENABLED', 'true')
+    messages: list[Any] = []
+    monkeypatch.setattr('app.cancellation_email.send_message', messages.append)
+    assert process_one()
+    assert messages == []
+    with SessionLocal() as db:
+        row = db.get(CancellationEmailModel, booking['id'])
+        assert (row.status, row.attempts) == ('failed', 0)
+        db.delete(row)
+        db.commit()
 
 
 def test_create_reservation_recovers_from_idempotency_integrity_error(

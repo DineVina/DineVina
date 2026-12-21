@@ -170,6 +170,9 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tab
         applied = apply_migrations(conn, VERSIONS)
         assert applied >= 4
         assert apply_migrations(conn, VERSIONS) == 0
+        assert "recipient_verified" in {
+            col["name"] for col in inspect(conn).get_columns("cancellation_emails")
+        }
         dish_cols = {col["name"] for col in inspect(conn).get_columns("dishes")}
         assert {"revision", "deleted_at", "created_at", "updated_at", "updated_by"} <= dish_cols
         venue_cols = {col["name"] for col in inspect(conn).get_columns("venues")}
