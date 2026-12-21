@@ -14,6 +14,7 @@ import type {
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
+import GuideAssistant from './GuideAssistant'
 import RecommenderResults from './RecommenderResults'
 import {
   BUDGET_PRESETS,
@@ -161,6 +162,7 @@ export default function RecommenderModal({
       </header>
 
       <div className="feature-modal-body recommender-body">
+        <GuideAssistant />
         <form className="recommender-form" onSubmit={handleSubmit}>
           <div className="recommender-quick-chips" role="group" aria-label="Gợi ý mẫu">
             {QUICK_PROMPTS.map((sample) => (

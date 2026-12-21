@@ -83,6 +83,7 @@ from .promotions_service import (
     update_partner_promotion,
     withdraw_partner_promotion,
 )
+from .rag_service import router as rag_router
 from .recommendation_service import get_recommendation_options, recommend_venues
 from .reservations_service import (
     admin_get_reservation,
@@ -234,6 +235,7 @@ app.add_middleware(
 )
 
 app.include_router(event_router)
+app.include_router(rag_router)
 
 
 def _build_venue_summary(
