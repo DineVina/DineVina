@@ -665,7 +665,8 @@ def seed_f1_accounts(db: Session) -> dict[str, int]:
             "full_name": "Quản lý Nhà hàng 02",
             "role": "partner_staff",
             "password": os.getenv("SEED_PARTNER2_PASSWORD", "").strip() or dev_fallback,
-            "venue_ids": ["v-hcmc-002"],
+            # Each seeded venue has exactly one seeded owner (issue #172).
+            "venue_ids": ["v-hcmc-003"],
             "preferences": {},
         },
         {
@@ -731,8 +732,37 @@ def seed_f1_accounts(db: Session) -> dict[str, int]:
                 )
                 created_memberships += 1
 
+    removed_memberships = _remove_retired_seed_memberships(db)
+
     db.commit()
     return {
         "created_users": created_users,
         "created_memberships": created_memberships,
+        "removed_memberships": removed_memberships,
     }
+
+
+# Seed memberships that older versions created and that no longer match the
+# seed spec. Only these exact (user, venue) pairs owned by seed accounts are
+# removed; memberships created by real users are never touched.
+_RETIRED_SEED_MEMBERSHIPS: tuple[tuple[str, str], ...] = (
+    ("seed-partner-002", "v-hcmc-002"),
+)
+
+
+def _remove_retired_seed_memberships(db: Session) -> int:
+    removed = 0
+    for user_id, venue_id in _RETIRED_SEED_MEMBERSHIPS:
+        # (user_id, venue_id) is unique, so at most one row matches.
+        retired = (
+            db.query(UserVenueMembershipModel)
+            .filter(
+                UserVenueMembershipModel.user_id == user_id,
+                UserVenueMembershipModel.venue_id == venue_id,
+            )
+            .first()
+        )
+        if retired is not None:
+            db.delete(retired)
+            removed += 1
+    return removed
