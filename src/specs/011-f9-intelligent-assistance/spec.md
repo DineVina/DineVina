@@ -33,7 +33,7 @@ Each recommendation returns:
 ### Relaxation, Zero-Match & Provider Fallback
 - **Soft-constraint relaxation (`AF-1`):** If zero eligible venues match all soft preferences simultaneously, soft preferences (`query_keywords`, `amenities/occasion`, `budget`, `cuisine`, `district`) are relaxed progressively while preserving all hard constraints, and every relaxed criterion is explicitly listed in `relaxed_constraints[]`.
 - **Zero eligible venues (`AF-2`):** If no approved venue satisfies hard constraints, return `items = []`, `fallback_triggered = true`, `fallback_reason = "no_eligible_venues"`, nearby `suggested_times[]` (±30/60 min open slots if any), and `f3_fallback_filters` so the UI navigates smoothly to F3 manual search (`UC-C04`).
-- **Provider failure / timeout (`AF-3`):** When external LLM formatting fails, times out (`> F9_LLM_TIMEOUT_SECONDS`, default `2.0s`), produces ungrounded numbers/claims, or is disabled/unconfigured, the deterministic rule-based template generator produces grounded explanations within `< 500 ms` (`explanation_mode = "rule_based_fallback"` on failure/timeout, `"deterministic"` when local-only), keeping the UI responsive.
+- **Provider failure / timeout (`AF-3`):** When external LLM formatting fails, times out (`> F9_LLM_TIMEOUT_SECONDS`, default `5.0s`), produces ungrounded numbers/claims, or is disabled/unconfigured, the deterministic rule-based template generator produces grounded explanations within `< 500 ms` (`explanation_mode = "rule_based_fallback"` on failure/timeout, `"deterministic"` when local-only), keeping the UI responsive.
 
 ## API Contract
 

@@ -702,7 +702,7 @@ def _is_grounded_explanation(text: str, candidate: _EvaluatedCandidate, party_si
 
 def _llm_provider_config() -> tuple[str, str, float]:
     provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
-    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "2.0")
+    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "5.0")
     model = (
         os.getenv("F9_LLM_MODEL", "").strip()
         or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
