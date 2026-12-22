@@ -317,7 +317,7 @@ export default function PartnerMenu({
         <div className="empty-inline" role="status">Tài khoản chưa được phân quyền quản lý nhà hàng nào.</div>
       ) : loading ? (
         <div className="empty-inline" role="status">Đang tải thực đơn nhà hàng…</div>
-      ) : !menu || menu.menu_categories.length === 0 ? (
+      ) : error && !menu ? null : !menu || menu.menu_categories.length === 0 ? (
         <div className="empty-inline" role="status">Nhà hàng chưa có món ăn nào. Nhấn “+ Thêm món mới” để bắt đầu.</div>
       ) : (
         <div className="menu-category-list">

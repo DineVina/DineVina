@@ -102,7 +102,7 @@ export default function PartnerEvents({
       {error && <div className="event-error-banner" role="alert">{error}</div>}
       {loading ? (
         <p className="staff-empty" role="status">Đang tải danh sách yêu cầu tiệc...</p>
-      ) : filtered.length === 0 ? (
+      ) : error && !items.length ? null : filtered.length === 0 ? (
         <div className="empty-inline">Không có yêu cầu đặt tiệc trong nhóm này.</div>
       ) : (
         <div className="event-panel-grid">

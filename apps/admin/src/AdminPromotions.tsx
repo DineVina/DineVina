@@ -259,7 +259,7 @@ export default function AdminPromotions({
         </div>
         {loading ? (
           <p className="av2-empty" role="status">Đang tải danh sách kiểm duyệt khuyến mãi…</p>
-        ) : items.length === 0 ? (
+        ) : error && !items.length ? null : items.length === 0 ? (
           <div className="av2-empty-state">
             <p className="av2-empty-title">
               {statusFilter === 'pending' ? 'Không có nội dung chờ kiểm duyệt' : 'Không có khuyến mãi nào phù hợp bộ lọc'}

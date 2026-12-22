@@ -113,7 +113,7 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
 
         {loading ? (
           <p className="av2-empty" role="status">Đang tải yêu cầu tiệc...</p>
-        ) : items.length === 0 ? (
+        ) : error && !items.length ? null : items.length === 0 ? (
           <p className="av2-empty">Không tìm thấy yêu cầu đặt tiệc phù hợp.</p>
         ) : (
           <ul className="av2-queue-list">

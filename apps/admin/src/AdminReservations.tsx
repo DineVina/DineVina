@@ -263,7 +263,7 @@ export default function AdminReservations({
             <p className="av2-empty" role="status">
               Đang tải danh sách đặt bàn toàn hệ thống…
             </p>
-          ) : items.length === 0 ? (
+          ) : errorMessage && !items.length ? null : items.length === 0 ? (
             <p className="av2-empty">Không tìm thấy đơn đặt bàn nào phù hợp.</p>
           ) : (
             <div className="av2-table-wrap">

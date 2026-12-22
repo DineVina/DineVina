@@ -264,7 +264,7 @@ export default function PartnerOnboarding({
       <div className="pv2-split-main">
       {loading ? (
         <div className="empty-inline" role="status">Đang tải danh sách hồ sơ nhà hàng…</div>
-      ) : items.length === 0 ? (
+      ) : error && !items.length ? null : items.length === 0 ? (
         <div className="empty-inline" role="status">
           Chưa có hồ sơ nhà hàng nào ở bộ lọc này. Nhấn “+ Tạo hồ sơ nhà hàng” để bắt đầu.
         </div>
