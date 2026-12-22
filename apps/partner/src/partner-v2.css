@@ -14,11 +14,11 @@
   --pv2-line: #e8e1d8;
   --pv2-cream: #f4efe6;
   --pv2-bg: #fbfaf7;
-  --pv2-accent: #8a6a3b;
+  --pv2-accent: #7a5c30;
   --pv2-accent-tint: #f3ece1;
   --pv2-green: #315d4b;
   --pv2-green-tint: #e8f1ec;
-  --pv2-amber: #a8650f;
+  --pv2-amber: #955809;
   --pv2-amber-tint: #fdf1dc;
   --pv2-blue: #2f5d8a;
   --pv2-blue-tint: #e7eef6;
@@ -74,7 +74,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-user-text { flex: 1; }
 .pv2-signout { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--pv2-ink-2); }
 .pv2-signout .pv2-icon { width: 18px; height: 18px; }
-.pv2-signout:hover { background: var(--pv2-red-tint); color: var(--pv2-red); }
+.pv2-signout:hover { background: var(--pv2-red-tint); color: var(--pv2-red-dark); }
 
 /* Thu gọn: chỉ còn biểu tượng */
 .pv2-sidebar.is-collapsed { padding-inline: 12px; }
@@ -117,7 +117,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-shell .status-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pv2-shell .status-chip.pending { background: var(--pv2-amber-tint); color: var(--pv2-amber); }
 .pv2-shell .status-chip.confirmed { background: var(--pv2-green-tint); color: var(--pv2-green); }
-.pv2-shell .status-chip.cancelled, .pv2-shell .status-chip.rejected { background: var(--pv2-red-tint); color: var(--pv2-red); }
+.pv2-shell .status-chip.cancelled, .pv2-shell .status-chip.rejected { background: var(--pv2-red-tint); color: var(--pv2-red-dark); }
 
 /* ---------- Nội dung các tab ---------- */
 .pv2-main .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -182,7 +182,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-main .staff-badge.pending, .pv2-main .staff-badge.warning { background: var(--pv2-amber-tint); color: var(--pv2-amber); }
 .pv2-main .staff-badge.confirmed { background: var(--pv2-green-tint); color: var(--pv2-green); }
 .pv2-main .staff-badge.completed, .pv2-main .staff-badge.info { background: var(--pv2-blue-tint); color: var(--pv2-blue); }
-.pv2-main .staff-badge.declined, .pv2-main .staff-badge.cancelled { background: var(--pv2-red-tint); color: var(--pv2-red); }
+.pv2-main .staff-badge.declined, .pv2-main .staff-badge.cancelled { background: var(--pv2-red-tint); color: var(--pv2-red-dark); }
 .pv2-main .staff-badge.muted { background: var(--pv2-grey-tint); color: var(--pv2-muted); }
 
 /* Yêu cầu tiệc: hộp yêu cầu bên trái + chi tiết bên phải */
@@ -215,7 +215,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-res-cell small { overflow: hidden; color: var(--pv2-muted); font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .pv2-res-code b { font-size: 14px; letter-spacing: .01em; }
 .pv2-res-status { justify-items: start; gap: 6px; }
-.pv2-res-status small.pv2-deadline { padding: 2px 8px; border-radius: 999px; background: var(--pv2-red-tint); color: var(--pv2-red); font-weight: 700; }
+.pv2-res-status small.pv2-deadline { padding: 2px 8px; border-radius: 999px; background: var(--pv2-red-tint); color: var(--pv2-red-dark); font-weight: 700; }
 .pv2-main .pv2-res-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; }
 .pv2-main .pv2-res-actions > button { white-space: nowrap; }
 .pv2-main .pv2-view { min-width: 64px; }
@@ -307,7 +307,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-main .record-list > article.dish-row:last-child { border-bottom: 0; }
 .pv2-main .dish-row.unavailable { background: white; }
 .pv2-main .dish-row.unavailable .record-main, .pv2-main .dish-row.unavailable .pv2-dish-price { opacity: .55; }
-.pv2-dish-thumb { width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--pv2-red-tint); color: var(--pv2-red); font-size: 18px; }
+.pv2-dish-thumb { width: 44px; height: 44px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: var(--pv2-red-tint); color: var(--pv2-red-dark); font-size: 18px; }
 .pv2-main .record-list .pv2-dish-thumb img { width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
 .pv2-main .dish-row .record-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pv2-main .dish-row .record-title h4 { margin: 0; font-size: 15px; line-height: 22px; }
@@ -323,7 +323,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-switch.is-on .pv2-switch-track { background: var(--pv2-green); }
 .pv2-switch.is-on .pv2-switch-track::after { transform: translateX(16px); }
 .pv2-text-button { padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--pv2-ink); font-size: 13px; font-weight: 700; }
-.pv2-text-button:hover { background: var(--pv2-red-tint); color: var(--pv2-red); }
+.pv2-text-button:hover { background: var(--pv2-red-tint); color: var(--pv2-red-dark); }
 .pv2-main .partner-menu-form { padding: 20px; border-radius: 16px; background: white; box-shadow: var(--pv2-shadow-card); }
 
 /* ---------- Tổng quan: bảng yêu cầu + cột yêu cầu tiệc (Figma B5-main) ---------- */
@@ -368,8 +368,8 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 /* ---------- Mobile: thanh bên thành sheet ---------- */
 @media (max-width: 900px) {
   .pv2-shell, .pv2-shell.is-collapsed { grid-template-columns: minmax(0, 1fr); }
-  .pv2-sidebar, .pv2-sidebar.is-collapsed { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); padding: 24px 16px 20px; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 0 18px 50px #3a2b1e33; }
-  .pv2-sidebar.is-open { transform: none; }
+  .pv2-sidebar, .pv2-sidebar.is-collapsed { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); padding: 24px 16px 20px; transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; box-shadow: 0 18px 50px #3a2b1e33; }
+  .pv2-sidebar.is-open { transform: none; visibility: visible; transition: transform .22s ease; }
   .pv2-sidebar.is-collapsed .pv2-logo-text, .pv2-sidebar.is-collapsed .pv2-role, .pv2-sidebar.is-collapsed .pv2-venue-text,
   .pv2-sidebar.is-collapsed .pv2-nav-item span, .pv2-sidebar.is-collapsed .pv2-user-text { display: revert; }
   .pv2-collapse { display: none; }
@@ -429,3 +429,16 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .pv2-chip.is-active { border-color: var(--pv2-ink); background: var(--pv2-ink); color: white; }
 .pv2-chip:focus-within { outline: 2px solid var(--pv2-red-dark); outline-offset: 2px; }
+
+/* Trạng thái đóng cửa: giữ tương phản chữ khi cả dòng đang mờ (#53) */
+.pv2-main .f7-hour-row.inactive { opacity: 1; }
+.pv2-main .pv2-list-row.is-selected .pv2-row-select:hover { color: var(--pv2-red-dark); }
+.auth-brand .auth-overline { color: var(--pv2-red-dark); }
+
+/* Màn hẹp: vùng chạm tối thiểu 40px (#53) */
+@media (max-width: 900px) {
+  .pv2-shell.portal-shell .pv2-main button:not(.pv2-drawer-scrim), .pv2-sidebar button, .auth-card p button, .auth-card .auth-link, .auth-card .auth-row button, .pv2-chip { min-height: 40px; min-width: 40px; }
+  .pv2-shell.portal-shell .pv2-main .pv2-drawer-foot button { min-height: 44px; }
+  .pv2-drawer-close, .auth-password-toggle { width: 40px; height: 40px; }
+  .pv2-logo, .auth-brand .brand, .auth-card .auth-row label, .f7-hour-row label { display: inline-flex; align-items: center; min-height: 40px; }
+}

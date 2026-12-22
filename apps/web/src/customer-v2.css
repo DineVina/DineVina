@@ -16,7 +16,7 @@
   --v2-cream: #f4efe6;
   --v2-paper: #fafaf7;
   --v2-tile: #e9e4d8;
-  --v2-accent: #8a6a3b;
+  --v2-accent: #7a5c30;
   --v2-turmeric: #e3a72f;
   --v2-moss: #152b26;
   --v2-shadow-card: 0 1px 2px #3a2b1e0d, 0 8px 24px #3a2b1e0f;
@@ -115,7 +115,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .promo-card > div { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px 32px 40px 40px; }
 .promo-card.coral { background: var(--v2-red); }
 .promo-card.dark { background: var(--v2-moss); }
-.promo-card span { font-size: .9375rem; font-weight: 600; letter-spacing: 0; color: var(--v2-paper); opacity: .85; }
+.promo-card span { font-size: .9375rem; font-weight: 600; letter-spacing: 0; color: var(--v2-paper); }
 .promo-card h2 {
   margin: 0;
   font: 700 2.25rem/1.05 var(--v2-display);
@@ -165,7 +165,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .venue-card { display: flex; flex-direction: column; gap: 12px; border: 0; border-radius: 0; background: none; overflow: visible; }
 .venue-card:hover { transform: none; box-shadow: none; }
 .venue-image-wrap { height: 280px; border-radius: 20px; }
-.deal-badge { top: 16px; left: 16px; padding: 4px 10px; border-radius: 999px; background: var(--v2-red-tint); color: var(--v2-red); font-size: .75rem; font-weight: 700; }
+.deal-badge { top: 16px; left: 16px; padding: 4px 10px; border-radius: 999px; background: var(--v2-red-tint); color: var(--v2-red-dark); font-size: .75rem; font-weight: 700; }
 .venue-image-wrap .rating {
   position: absolute;
   top: 16px; right: 64px;
@@ -277,7 +277,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   color: var(--v2-paper);
 }
 .partner-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 24px; padding: 56px 48px 56px 56px; }
-.partner-section .eyebrow { margin: 0; color: var(--v2-paper); opacity: .85; font-size: .9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.partner-section .eyebrow { margin: 0; color: var(--v2-paper); font-size: .9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .partner-section h2 { max-width: 560px; margin: 0; font: 700 clamp(2.4rem, 4.4vw, 3.25rem)/1 var(--v2-display); letter-spacing: 0; text-transform: uppercase; }
 .partner-section p:last-child, .partner-copy > p { margin: 0; max-width: 460px; color: var(--v2-paper); font-size: 1rem; line-height: 1.6; }
 .partner-section .outline-button { margin-top: 8px; padding: 14px 24px; border: 0; border-radius: 12px; background: white; color: var(--v2-red); font-size: 1rem; font-weight: 600; }
@@ -442,7 +442,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .reservation-slots button { min-height: 44px; gap: 0; padding: 8px 6px; border-radius: 10px; border-color: var(--v2-line); background: white; color: var(--v2-ink); }
 .reservation-slots button b { font-size: .9375rem; font-weight: 600; }
 .reservation-slots button:not(:disabled):hover,
-.reservation-slots button[data-preferred="true"] { border-color: var(--v2-red); background: var(--v2-red-tint); color: var(--v2-red); }
+.reservation-slots button[data-preferred="true"] { border-color: var(--v2-red); background: var(--v2-red-tint); color: var(--v2-red-dark); }
 .reservation-slots button:disabled { border-color: transparent; background: #f2ede6; color: var(--v2-muted); }
 .reservation-slots button:disabled b { text-decoration: line-through; font-weight: 500; }
 .reservation-slots span { color: var(--v2-muted); font-size: .6875rem; }
@@ -612,4 +612,35 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   .workspace-modal .modal-tabs { flex-direction: row; padding: 0 16px 8px; }
   .workspace-modal .workspace-body { grid-column: 1; grid-row: 3; padding: 16px 20px 24px; }
   .reservation-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- Màn hẹp: vùng chạm tối thiểu 40px và header không tràn ngang (#53) ---------- */
+@media (max-width: 780px) {
+  .venue-breadcrumb button, .detail-link, .text-button, .promo-card button, .venue-page-head button, .modal-tabs button,
+  .passport-modal .auth-link, .passport-modal .passport-tabs button, .recommender-chip,
+  .reservation-row-actions .outline-button, .pasgo-filter-bar select,
+  .reservation-dialog.recommender-modal input:not([type='checkbox']):not([type='radio']), .recommender-modal select, .booking-modal .booking-party input { min-height: 40px; }
+  .site-header > .brand, .customer-footer-brand .brand, .customer-footer nav a, .customer-footer-contact a, .back-home-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .venue-breadcrumb, .venue-breadcrumb ol { align-items: center; }
+  .customer-footer nav a { min-width: 40px; }
+  .modal-close, .passport-modal .modal-close, .auth-password-toggle { width: 40px; height: 40px; }
+}
+
+@media (max-width: 540px) {
+  .header-actions:has(.workspace-button) .account-button { display: inline-block; }
+  .header-actions:not(:has(.workspace-button)) .account-button { max-width: none; }
+}
+
+@media (max-width: 430px) {
+  .site-header:has(.workspace-button) > .brand { gap: 5px; font-size: 1.12rem; }
+  .site-header:has(.workspace-button) .brand-mark { width: 28px; height: 28px; }
+  .header-actions:has(.workspace-button) { gap: 5px; }
+  .header-actions:has(.workspace-button) .workspace-button { padding-inline: 6px; font-size: .72rem; }
+  .header-actions:has(.workspace-button) .account-button { max-width: 72px; padding-inline: 8px; }
+}
+
+@media (max-width: 340px) {
+  .site-header:has(.workspace-button) { gap: 4px; padding-inline: 8px; }
+  .site-header:has(.workspace-button) > .brand { font-size: 1rem; }
+  .header-actions:has(.workspace-button) { gap: 2px; }
 }

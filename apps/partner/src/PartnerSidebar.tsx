@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useModalFocus } from '@dinevina/shared'
 import type { StaffVenueOption } from '@dinevina/shared'
 
 export type PartnerTab = 'queue' | 'onboarding' | 'menu' | 'f7' | 'events' | 'promotions'
@@ -64,6 +66,8 @@ export default function PartnerSidebar({
   displayName: string
   onSignOut: () => void
 }) {
+  const sidebarRef = useRef<HTMLElement>(null)
+  useModalFocus(sidebarRef, mobileOpen, onCloseMobile)
   const firstVenue = venues[0]
   const venueTitle = firstVenue?.name ?? 'Chưa có nhà hàng'
   const venueMeta = venues.length > 1
@@ -72,6 +76,7 @@ export default function PartnerSidebar({
 
   return (
     <aside
+      ref={sidebarRef}
       id="partner-sidebar"
       className={`pv2-sidebar${collapsed ? ' is-collapsed' : ''}${mobileOpen ? ' is-open' : ''}`}
       aria-label="Điều hướng cổng đối tác"

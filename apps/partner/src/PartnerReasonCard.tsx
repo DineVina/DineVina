@@ -1,4 +1,4 @@
-import { RESERVATION_ARRIVAL_GRACE_MINUTES } from '@dinevina/shared'
+import { RESERVATION_ARRIVAL_GRACE_MINUTES, useModalFocus } from '@dinevina/shared'
 import { useEffect, useRef } from 'react'
 import type { FormEvent } from 'react'
 
@@ -54,19 +54,12 @@ export default function PartnerReasonCard({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  useModalFocus(formRef, true, onClose)
 
   useEffect(() => {
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     textareaRef.current?.focus()
   }, [mode, reservationCode])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   return (
     <form

@@ -268,7 +268,7 @@ export default function AdminVenues({ adminId }: { adminId: string }) {
         </div>
         {loading ? (
           <p className="av2-empty" role="status">Đang tải danh sách hồ sơ nhà hàng…</p>
-        ) : items.length === 0 ? (
+        ) : error && !items.length ? null : items.length === 0 ? (
           <div className="av2-empty-state">
             <p className="av2-empty-title">
               {statusFilter === 'pending' ? 'Hàng chờ onboarding đang trống' : 'Không có hồ sơ nào phù hợp bộ lọc'}

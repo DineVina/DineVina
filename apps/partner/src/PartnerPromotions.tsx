@@ -294,7 +294,7 @@ export default function PartnerPromotions({
       <div className="pv2-split-main">
       {loading ? (
         <div className="empty-inline" role="status">Đang tải danh sách khuyến mãi…</div>
-      ) : items.length === 0 ? (
+      ) : error && !items.length ? null : items.length === 0 ? (
         <div className="empty-inline" role="status">Chưa có khuyến mãi nào ở bộ lọc này. Nhấn “+ Tạo khuyến mãi nháp” để bắt đầu.</div>
       ) : (
         <div className="promo-card-stack pv2-list-card">

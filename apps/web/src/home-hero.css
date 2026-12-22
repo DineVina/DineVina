@@ -39,7 +39,7 @@
 }
 
 .hero-label {
-  color: #8a6a3b;
+  color: var(--v2-accent);
   font-size: .6875rem;
   font-weight: 800;
   line-height: 16px;
