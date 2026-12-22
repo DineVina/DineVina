@@ -2,7 +2,7 @@
 
 Performed by: Võ Mỹ Ngọc | Reviewed by: Pending team review | Edited by: Võ Mỹ Ngọc
 
-**Implementation baseline:** `dev` at `24f0cca` (2026-12-22). **Scope:** implemented F1–F9 and the documented deployment. This document updates the PA4 frontend component view and aligns the system context, container and component diagrams with the integrated application. Solid arrows indicate the normal implemented path; dashed arrows indicate an optional or configuration-dependent integration. Components are grouped by responsibility and reference the source modules that implement each group.
+**Implementation baseline:** `dev` at `cc93a51` (2026-12-22). **Scope:** implemented F1–F9 and the documented deployment. This document updates the PA4 frontend component view and aligns the system context, container and component diagrams with the integrated application. Solid arrows indicate the normal implemented path; dashed arrows indicate an optional or configuration-dependent integration. Components are grouped by responsibility and reference the source modules that implement each group.
 
 ## 1. System context — C4 Level 1
 
@@ -99,7 +99,7 @@ flowchart LR
         App["COMPONENT<br/>App / SiteHeader<br/>Navigation, criteria and session state"]
         subgraph Views["Customer feature views"]
             direction TB
-            Discovery["F3 / F4 / F8<br/>DiscoveryFilters / VenueCard<br/>VenueDetailModal / offers"]
+            Discovery["F3 / F4 / F8<br/>DiscoveryFilters / VenueCard<br/>VenueDetailPage / offers"]
             Booking["F5<br/>BookingFlow / BookingModal<br/>Availability and table reservation"]
             Events["F6<br/>EventBookingModal<br/>Event inquiry form"]
             Workspace["F5 / F6<br/>WorkspaceModal<br/>CustomerReservations, CustomerEvents"]
@@ -136,7 +136,7 @@ flowchart LR
     style Views fill:#fff,stroke:#cbd5e1
 ```
 
-The customer SPA loads public venue/filter data from `/api/venues` and `/api/venues/filters`. It loads approved-menu details and active offers from venue and promotion endpoints (`LivePromotionsSection`). Booking and event requests are persisted by the backend; workspace views display server-returned statuses and history. F9 preserves search criteria when handing off to F5 or returning to F3. Account views use server-backed sessions rather than local role switching.
+The customer SPA loads public venue/filter data from `/api/venues` and `/api/venues/filters`. It loads approved-menu details and active offers from venue and promotion endpoints (`LivePromotionsSection`). Restaurant details open as a page at `/nha-hang/:id` (`VenueDetailPage`, `venueRoute.ts`). Booking and event requests are persisted by the backend; workspace views display server-returned statuses and history. F9 preserves search criteria when handing off to F5 or returning to F3. Account views use server-backed sessions rather than local role switching.
 
 ## 4. Partner portal components — C4 Level 3
 
@@ -199,8 +199,8 @@ flowchart LR
         App["COMPONENT<br/>App / AdminSignInPage<br/>Session, role and tab navigation"]
         subgraph Views["Administration views"]
             direction TB
-            Venues["F2<br/>AdminVenues / AdminVenueCard<br/>Approve / return / suspend"]
-            Promos["F8<br/>AdminPromotions<br/>Approve / reject / suspend"]
+            Venues["F2<br/>AdminVenues / AdminVenueDetail<br/>Approve / return / suspend"]
+            Promos["F8<br/>AdminPromotions / AdminPromotionDetail<br/>Approve / reject / suspend"]
             Res["F5<br/>AdminReservations / AdminAuditDetail<br/>Search / audit history"]
             Event["F6<br/>AdminEvents<br/>Audit / cancellation decision"]
         end
@@ -361,4 +361,4 @@ Performed by: Võ Mỹ Ngọc | Reviewed by: Pending team review | Edited by: V�
 | F9 intelligent assistance | [Recommendation guide](f9-recommendations.md), [RAG/OCR status](f9-rag-ocr.md) |
 | Deployment | [Portal hosting](../deployment/gcp-frontend/README.md), [GCP database](../deployment/gcp-database.md), [backend compose](../deployment/compose.prod.yaml) |
 
-**Technical overview for the PA5 demo:** DineVina is implemented as three independently built React portals backed by one modular FastAPI application. The same PostgreSQL database enforces consistent moderation, booking and capacity state. PostgreSQL-backed accounts, signed sessions, role checks and membership-based authorization protect operations. The F8 demonstration illustrates that architecture: partner submission writes a pending revision; administrator approval changes the published revision while preserving audit history; the customer portal then retrieves only the approved active promotion. F9 uses current approved venue data and live capacity for ranking, with optional grounded explanations and a deterministic fallback. The team uses Spec Kit to connect each feature specification, implementation plan and tasks to backend and Playwright tests. All five CI checks passed for the verified baseline ([PR #200](https://github.com/DineVina/DineVina/pull/200)).
+**Technical overview for the PA5 demo:** DineVina is implemented as three independently built React portals backed by one modular FastAPI application. The same PostgreSQL database enforces consistent moderation, booking and capacity state. PostgreSQL-backed accounts, signed sessions, role checks and membership-based authorization protect operations. The F8 demonstration illustrates that architecture: partner submission writes a pending revision; administrator approval changes the published revision while preserving audit history; the customer portal then retrieves only the approved active promotion. F9 uses current approved venue data and live capacity for ranking, with optional grounded explanations and a deterministic fallback. The team uses Spec Kit to connect each feature specification, implementation plan and tasks to backend and Playwright tests. All five CI checks passed on [PR #213](https://github.com/DineVina/DineVina/pull/213), the latest change included in this baseline.
