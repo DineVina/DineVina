@@ -142,6 +142,26 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .section-heading p:last-child { font-size: 1rem; line-height: 1.5; }
 .result-count { background: none; padding: 0; color: var(--v2-ink-deep); font-size: .9375rem; font-weight: 600; }
 .venue-grid { gap: 48px 32px; }
+/* ---------- Phân trang danh sách nhà hàng ---------- */
+.venue-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 56px; }
+.venue-pagination button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 18px;
+  border: 1px solid var(--v2-line); border-radius: 999px; background: white; color: var(--v2-ink);
+  font: inherit; font-size: .875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  box-shadow: var(--v2-shadow-card); transition: border-color .15s, color .15s, background .15s;
+}
+.venue-pagination button:first-child::before { content: '←' / ''; }
+.venue-pagination button:last-child::after { content: '→' / ''; }
+.venue-pagination button:hover:not(:disabled) { border-color: var(--v2-red); color: var(--v2-red); }
+.venue-pagination button:focus-visible { outline: 2px solid var(--v2-red); outline-offset: 2px; }
+.venue-pagination button:disabled { background: transparent; color: #b5aea6; box-shadow: none; cursor: not-allowed; }
+.venue-pagination span { min-width: 112px; color: var(--v2-muted); font-size: .875rem; text-align: center; white-space: nowrap; }
+.venue-pagination span b { color: var(--v2-ink); font-weight: 700; }
+@media (max-width: 520px) {
+  .venue-pagination { flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+  .venue-pagination span { order: -1; flex-basis: 100%; }
+  .venue-pagination button { flex: 1 1 0; max-width: 180px; justify-content: center; }
+}
 .venue-card { display: flex; flex-direction: column; gap: 12px; border: 0; border-radius: 0; background: none; overflow: visible; }
 .venue-card:hover { transform: none; box-shadow: none; }
 .venue-image-wrap { height: 280px; border-radius: 20px; }
