@@ -5,6 +5,7 @@ import {
   ReservationDialog,
   createEventInquiry,
   apiFetch,
+  loadAvailability,
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
@@ -39,6 +40,7 @@ export default function EventBookingModal({
   const [budgetMin, setBudgetMin] = useState('5000000')
   const [budgetMax, setBudgetMax] = useState('12000000')
   const [specialNeeds, setSpecialNeeds] = useState('')
+  const [preferredCapacity, setPreferredCapacity] = useState<{ key: string; seats: number } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState<EventInquiry | null>(null)
@@ -70,6 +72,18 @@ export default function EventBookingModal({
 
   const selectedVenue = options.find((v) => String(v.id) === venueId) ?? options[0]
   const maxCap = selectedVenue?.maxCapacity || 200
+
+  const capacityKey = `${venueId}/${preferredDate}/${preferredTime}`
+  useEffect(() => {
+    if (!venueId || !preferredDate) return
+    const controller = new AbortController()
+    void loadAvailability(venueId, preferredDate, 1, controller.signal).then((slots) => {
+      const slot = slots.find((item) => item.time === preferredTime)
+      const seats = slot?.status === 'Available' && !slot.is_blocked ? (slot.remaining_capacity ?? 0) : 0
+      if (!controller.signal.aborted) setPreferredCapacity({ key: capacityKey, seats })
+    }).catch(() => { if (!controller.signal.aborted) setPreferredCapacity(null) })
+    return () => controller.abort()
+  }, [venueId, preferredDate, preferredTime, capacityKey])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -191,7 +205,7 @@ export default function EventBookingModal({
                 </select>
               </label>
               <label>
-                Số khách (tối đa {maxCap})
+                Số khách (tối đa {maxCap} cho cả nhà hàng)
                 <input
                   type="number"
                   min={1}
@@ -224,6 +238,9 @@ export default function EventBookingModal({
                 />
               </label>
             </div>
+            {preferredCapacity?.key === capacityKey && (
+                <p role="status">Khung giờ mong muốn hiện còn {preferredCapacity.seats} ghế. Bạn vẫn có thể gửi yêu cầu để thỏa thuận thời gian và số ghế với nhà hàng.</p>
+            )}
             <label>
               Yêu cầu đặc biệt
               <textarea

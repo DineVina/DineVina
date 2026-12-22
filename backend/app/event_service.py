@@ -873,7 +873,7 @@ def partner_send_proposal(
     actor: ActorContext = _PARTNER,
     db: Session = _DB,
 ) -> EventInquiryOut:
-    row = _load_inquiry(db, inquiry_id, actor, lock=True)
+    venue, row = _lock_venue_then_inquiry(db, inquiry_id, actor)
     _check_expected_version(row, payload.expected_version)
 
     latest = _latest_proposal(db, row.id)
@@ -898,10 +898,6 @@ def partner_send_proposal(
         _err(422, "INVALID_SLOT_BOUNDARY", str(exc))
         slots = []
 
-    venue = db.get(VenueModel, row.venue_id)
-    if venue is None:
-        _err(404, "VENUE_NOT_FOUND", "Không tìm thấy nhà hàng.")
-    assert venue is not None
     if payload.seats_to_reserve > venue.max_capacity:
         _err(
             422,
@@ -914,6 +910,17 @@ def partner_send_proposal(
     ).replace(tzinfo=VN_TZ)
     if first_slot_dt <= datetime.now(VN_TZ):
         _err(422, "PAST_DATETIME", "Khoảng thời gian tổ chức phải ở tương lai.")
+
+    now_vn = datetime.now(VN_TZ)
+    expire_due_reservations(db, venue.id, commit=False, now=now_vn)
+    settings = get_or_create_settings(db, venue, commit_if_created=False, lock_row=True)
+    for slot_hhmm in slots:
+        ok, message, conflict_info = _check_slot_capacity(
+            db, venue, settings, payload.event_date, slot_hhmm, payload.seats_to_reserve, now_vn
+        )
+        if not ok:
+            db.rollback()
+            _err(409, "CAPACITY_CONFLICT", message, conflict=conflict_info)
 
     next_ver = 1 if latest is None else int(latest.version) + 1
     prop_id = f"evp-{uuid4().hex[:16]}"
