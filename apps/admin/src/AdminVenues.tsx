@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  DEFAULT_PAGE_SIZE,
   HCMC_DISTRICT_OPTIONS,
   approveAdminVenue,
   fetchAdminVenueDetail,
@@ -36,7 +37,7 @@ export default function AdminVenues({
   const [actionMode, setActionMode] = useState<{ id: string; type: 'return' | 'suspend' } | null>(null)
   const [reasonInput, setReasonInput] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
-  const pageSize = 20
+  const pageSize = DEFAULT_PAGE_SIZE
 
   const refresh = useCallback(() => setReloadTick((v) => v + 1), [])
 

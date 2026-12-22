@@ -5,6 +5,7 @@ import type { ReasonActionMode } from './PartnerReasonCard'
 import PartnerReservationCard from './PartnerReservationCard'
 import PartnerScopePanel from './PartnerScopePanel'
 import {
+  STAFF_RESERVATION_PAGE_SIZE,
   ALL_RESERVATION_STATUSES,
   FALLBACK_DEMO_VENUES,
   cancelPartnerReservation,
@@ -80,7 +81,7 @@ export default function PartnerReservations({
         status: statusFilter || undefined,
         reservedDate: dateFilter || undefined,
         page,
-        pageSize: 15,
+        pageSize: STAFF_RESERVATION_PAGE_SIZE,
       },
       controller.signal,
     )
@@ -199,7 +200,7 @@ export default function PartnerReservations({
   const pendingCount = items.filter((r) => r.status === 'Pending confirmation').length
   const confirmedCount = items.filter((r) => r.status === 'Confirmed').length
   const completedCount = items.filter((r) => r.status === 'Completed').length
-  const totalPages = Math.max(1, Math.ceil(total / 15))
+  const totalPages = Math.max(1, Math.ceil(total / STAFF_RESERVATION_PAGE_SIZE))
 
   return (
     <section className="staff-panel" aria-labelledby="partner-f5-heading">
@@ -317,7 +318,7 @@ export default function PartnerReservations({
         </div>
       )}
 
-      {total > 15 && (
+      {total > STAFF_RESERVATION_PAGE_SIZE && (
         <nav className="staff-pagination" aria-label="Phân trang hàng chờ đối tác">
           <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
           <span>Trang {page} / {totalPages}</span>

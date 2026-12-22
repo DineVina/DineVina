@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import AdminAuditDetail from './AdminAuditDetail'
 import AdminScopePanel from './AdminScopePanel'
 import {
+  STAFF_RESERVATION_PAGE_SIZE,
   ALL_RESERVATION_STATUSES,
   FALLBACK_DEMO_VENUES,
   formatBookingDate,
@@ -74,7 +75,7 @@ export default function AdminReservations({
         venueId: venueFilter || undefined,
         status: statusFilter || undefined,
         page,
-        pageSize: 15,
+        pageSize: STAFF_RESERVATION_PAGE_SIZE,
       },
       controller.signal,
     )
@@ -156,7 +157,7 @@ export default function AdminReservations({
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / 15))
+  const totalPages = Math.max(1, Math.ceil(total / STAFF_RESERVATION_PAGE_SIZE))
 
   return (
     <section className="staff-panel admin-support" aria-labelledby="admin-f5-heading">
@@ -267,7 +268,7 @@ export default function AdminReservations({
         <div className="admin-list-column">
           <div className="admin-support-results-heading">
             <h4>Kết quả ({total})</h4>
-            <span>15 mục/trang</span>
+            <span>{STAFF_RESERVATION_PAGE_SIZE} mục/trang</span>
           </div>
           {loading ? (
             <p className="staff-empty" role="status">
@@ -305,7 +306,7 @@ export default function AdminReservations({
             </div>
           )}
 
-          {total > 15 && (
+          {total > STAFF_RESERVATION_PAGE_SIZE && (
             <nav className="staff-pagination" aria-label="Phân trang tra cứu quản trị">
               <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
               <span>Trang {page} / {totalPages}</span>

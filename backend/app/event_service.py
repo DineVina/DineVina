@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session
 
 from .auth import ActorContext, require_roles
 from .availability_service import expire_due_reservations, get_or_create_settings
+from .constants import (
+    SLOT_END_TIME_PATTERN,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_TIME_PATTERN,
+)
 from .database import get_db
 from .event_capacity import (
     ALLOCATION_ACTIVE,
@@ -60,7 +65,7 @@ class InquiryCreateIn(BaseModel):
     customer_phone: str = Field(min_length=8, max_length=32)
     occasion: str = Field(min_length=1, max_length=160)
     preferred_date: date
-    preferred_time: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):(00|30)$")
+    preferred_time: str = Field(default="19:00", pattern=SLOT_TIME_PATTERN)
     party_size: int = Field(ge=1, le=2000)
     budget_min_vnd: int = Field(ge=0)
     budget_max_vnd: int = Field(ge=0)
@@ -82,8 +87,8 @@ class ProposalCreateIn(BaseModel):
     price_vnd: int = Field(gt=0)
     terms: str = Field(min_length=1, max_length=4000)
     event_date: date
-    start_time: str = Field(pattern=r"^([01]\d|2[0-3]):(00|30)$")
-    end_time: str = Field(pattern=r"^(([01]\d|2[0-3]):(00|30)|24:00)$")
+    start_time: str = Field(pattern=SLOT_TIME_PATTERN)
+    end_time: str = Field(pattern=SLOT_END_TIME_PATTERN)
     seats_to_reserve: int = Field(ge=1, le=2000)
     expires_at: datetime
     expected_version: int | None = Field(default=None, ge=1)
@@ -487,7 +492,7 @@ def _check_slot_capacity(
             continue
         b_start = block.start_time.hour * 60 + block.start_time.minute
         b_end = block.end_time.hour * 60 + block.end_time.minute
-        if slot_start_m < b_end and slot_start_m + 30 > b_start:
+        if slot_start_m < b_end and slot_start_m + SLOT_GRANULARITY_MINUTES > b_start:
             return (
                 False,
                 f"Khung giờ {slot_hhmm} đang bị khóa.",

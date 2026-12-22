@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  DEFAULT_PAGE_SIZE,
   approveAdminPromotion,
   fetchAdminPromotions,
   formatStaffApiError,
@@ -35,7 +36,7 @@ export default function AdminPromotions({
   const [actionMode, setActionMode] = useState<{ id: string; type: 'reject' | 'suspend' } | null>(null)
   const [reasonInput, setReasonInput] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
-  const pageSize = 20
+  const pageSize = DEFAULT_PAGE_SIZE
 
   const refresh = useCallback(() => setReloadTick((v) => v + 1), [])
 

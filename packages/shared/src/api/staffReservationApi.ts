@@ -1,3 +1,4 @@
+import { STAFF_RESERVATION_PAGE_SIZE, RESERVATION_RESPONSE_MINUTES, RESERVATION_CHECKIN_WINDOW_MINUTES, RESERVATION_ARRIVAL_GRACE_MINUTES, SLOT_GRANULARITY_MINUTES } from '../constants'
 import { buildBearerHeader } from './authApi'
 import { apiFetch, apiUrl } from './client'
 
@@ -178,7 +179,7 @@ export function listPartnerReservations(
   if (params.status) qs.set('status', params.status)
   if (params.reservedDate) qs.set('reserved_date', params.reservedDate)
   qs.set('page', String(params.page ?? 1))
-  qs.set('page_size', String(params.pageSize ?? 15))
+  qs.set('page_size', String(params.pageSize ?? STAFF_RESERVATION_PAGE_SIZE))
 
   return staffRequest<StaffReservationPage>(`/api/partner/reservations?${qs.toString()}`, {
     headers: partnerHeaders(actor),
@@ -257,7 +258,7 @@ export function searchAdminReservations(
   if (params.venueId) qs.set('venue_id', params.venueId)
   if (params.status) qs.set('status', params.status)
   qs.set('page', String(params.page ?? 1))
-  qs.set('page_size', String(params.pageSize ?? 15))
+  qs.set('page_size', String(params.pageSize ?? STAFF_RESERVATION_PAGE_SIZE))
 
   return staffRequest<StaffReservationPage>(`/api/admin/reservations/support?${qs.toString()}`, {
     headers: adminHeaders(actor),
@@ -345,7 +346,7 @@ export function getStatusMeta(status: string): { label: string; tone: string } {
     case 'Declined':
       return { label: 'Đã từ chối', tone: 'declined' }
     case 'Expired':
-      return { label: 'Hết hạn 30p', tone: 'muted' }
+      return { label: `Hết hạn ${RESERVATION_RESPONSE_MINUTES}p`, tone: 'muted' }
     case 'Cancelled by customer':
       return { label: 'Khách đã hủy', tone: 'cancelled' }
     case 'Cancelled by restaurant':
@@ -391,7 +392,7 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
     case 'RESERVATION_NOT_FOUND':
       return 'Không tìm thấy đơn đặt bàn (404 RESERVATION_NOT_FOUND).'
     case 'RESERVATION_EXPIRED':
-      return 'Đơn đặt bàn đã quá hạn phản hồi 30 phút và chuyển sang Expired (409).'
+      return `Đơn đặt bàn đã quá hạn phản hồi ${RESERVATION_RESPONSE_MINUTES} phút và chuyển sang Expired (409).`
     case 'INSUFFICIENT_CAPACITY':
       return 'Sức chứa khung giờ không đủ để xác nhận đơn này (409 INSUFFICIENT_CAPACITY).'
     case 'SLOT_BLOCKED':
@@ -411,15 +412,15 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
     case 'INVALID_STATE_TRANSITION':
       return `Chuyển trạng thái không hợp lệ: ${error.detail.message || 'Đơn đã đổi trạng thái'} (409).`
     case 'OUTSIDE_CHECKIN_WINDOW':
-      return 'Chỉ được Check-in trong khoảng ±30 phút quanh giờ đặt bàn (409 OUTSIDE_CHECKIN_WINDOW).'
+      return `Chỉ được Check-in trong khoảng ±${RESERVATION_CHECKIN_WINDOW_MINUTES} phút quanh giờ đặt bàn (409 OUTSIDE_CHECKIN_WINDOW).`
     case 'GRACE_PERIOD_ACTIVE':
-      return 'Chưa hết thời gian chờ 30 phút sau giờ hẹn nên chưa thể đánh dấu No-show (409 GRACE_PERIOD_ACTIVE).'
+      return `Chưa hết thời gian chờ ${RESERVATION_ARRIVAL_GRACE_MINUTES} phút sau giờ hẹn nên chưa thể đánh dấu No-show (409 GRACE_PERIOD_ACTIVE).`
     case 'CAPACITY_EXCEEDS_MAXIMUM':
       return 'Sức chứa khung giờ không được vượt quá sức chứa tối đa của nhà hàng (422).'
     case 'INVALID_TIME_RANGE':
       return 'Giờ kết thúc phải sau giờ bắt đầu (422).'
     case 'INVALID_SLOT_BOUNDARY':
-      return 'Khung giờ khóa phải chẵn theo bước 30 phút (422).'
+      return `Khung giờ khóa phải chẵn theo bước ${SLOT_GRANULARITY_MINUTES} phút (422).`
     case 'INVALID_DATE_RANGE':
       return 'Thời điểm kết thúc phải sau thời điểm bắt đầu (422).'
     case 'PAST_DATE':

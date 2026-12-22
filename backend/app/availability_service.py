@@ -8,6 +8,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .auth import ActorContext
+from .constants import (
+    DEFAULT_OPERATING_HOURS,
+    DEFAULT_PAGE_SIZE,
+    DEFAULT_SLOT_CAPACITY_LIMIT,
+    DEFAULT_VENUE_CAPACITY,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
+)
 from .event_capacity import (
     active_event_seats_by_date,
     future_active_event_allocations,
@@ -49,7 +57,6 @@ OPEN_EVENT_STATUSES = {
     "Revision requested",
     "Proposal accepted",
 }
-SLOT_STEP = timedelta(minutes=30)
 RESERVATION_EXPIRED_REASON = "Đã hết thời hạn phản hồi của nhà hàng."
 VENUE_CLOSED_REASON = "Nhà hàng đóng cửa vào ngày này."
 
@@ -156,8 +163,8 @@ def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
         if close_time > open_time:
             return open_time, close_time
     except (AttributeError, TypeError, ValueError):
-        return time(10, 0), time(22, 0)
-    return time(10, 0), time(22, 0)
+        return DEFAULT_OPERATING_HOURS
+    return DEFAULT_OPERATING_HOURS
 
 
 def get_or_create_settings(
@@ -178,11 +185,11 @@ def get_or_create_settings(
 
     now_vn = _ensure_aware(_now())
     now_utc = _to_utc(now_vn)
-    capacity = max(1, min(venue.max_capacity or 20, 40))
+    capacity = max(1, min(venue.max_capacity or DEFAULT_VENUE_CAPACITY, DEFAULT_SLOT_CAPACITY_LIMIT))
     settings = VenueAvailabilitySettingsModel(
         venue_id=venue.id,
         default_slot_capacity=capacity,
-        slot_granularity_minutes=30,
+        slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
         revision=1,
         updated_by="system",
         updated_at=now_utc,
@@ -421,7 +428,7 @@ def save_availability_settings(
                 )
             )
     settings.default_slot_capacity = payload.default_slot_capacity
-    settings.slot_granularity_minutes = 30
+    settings.slot_granularity_minutes = SLOT_GRANULARITY_MINUTES
     settings.revision += 1
     settings.updated_by = actor.user_id
     settings.updated_at = now_utc
@@ -465,11 +472,11 @@ def create_blocked_slot(
             "INVALID_TIME_RANGE",
             "Blocked slot end time must be later than start time.",
         )
-    if _minutes(start_time) % 30 or _minutes(end_time) % 30:
+    if _minutes(start_time) % SLOT_GRANULARITY_MINUTES or _minutes(end_time) % SLOT_GRANULARITY_MINUTES:
         _api_error(
             422,
             "INVALID_SLOT_BOUNDARY",
-            "Blocked slot boundaries must align to 30-minute increments.",
+            f"Blocked slot boundaries must align to {SLOT_GRANULARITY_MINUTES}-minute increments.",
         )
     if blocked_date < now_vn.date():
         _api_error(422, "PAST_DATE", "Blocked date cannot be in the past.")
@@ -505,7 +512,7 @@ def create_blocked_slot(
         res_start = _parse_time(reservation.reserved_time, "reserved_time")
         res_start_m = _minutes(res_start)
         if not _overlaps_minutes(
-            _minutes(start_time), _minutes(end_time), res_start_m, res_start_m + 30
+            _minutes(start_time), _minutes(end_time), res_start_m, res_start_m + SLOT_GRANULARITY_MINUTES
         ):
             continue
         if reservation.status == "Confirmed":
@@ -530,7 +537,7 @@ def create_blocked_slot(
         alloc_start = _parse_time(alloc.slot_time, "slot_time")
         alloc_start_m = _minutes(alloc_start)
         if _overlaps_minutes(
-            _minutes(start_time), _minutes(end_time), alloc_start_m, alloc_start_m + 30
+            _minutes(start_time), _minutes(end_time), alloc_start_m, alloc_start_m + SLOT_GRANULARITY_MINUTES
         ):
             event_conflicts.append(alloc.inquiry_id)
     if event_conflicts:
@@ -626,7 +633,7 @@ def calculate_public_availability(
             venue_id=venue_id,
             date=date_value,
             party_size=party_size,
-            slot_granularity_minutes=30,
+            slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
             closed_reason=VENUE_CLOSED_REASON,
             slots=[],
         )
@@ -669,7 +676,7 @@ def calculate_public_availability(
         is_blocked = any(
             _overlaps_minutes(
                 slot_start_m,
-                slot_start_m + 30,
+                slot_start_m + SLOT_GRANULARITY_MINUTES,
                 _minutes(row.start_time),
                 _minutes(row.end_time),
             )
@@ -702,7 +709,7 @@ def calculate_public_availability(
         venue_id=venue_id,
         date=date_value,
         party_size=party_size,
-        slot_granularity_minutes=30,
+        slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
         closed_reason=None,
         slots=slots,
     )
@@ -716,7 +723,7 @@ def get_partner_dashboard(
     date_filter: str | None = None,
     query: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
     event_page: int = 1,
     event_page_size: int | None = None,
 ) -> PartnerDashboardOut:
