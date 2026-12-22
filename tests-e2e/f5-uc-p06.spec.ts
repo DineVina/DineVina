@@ -65,6 +65,7 @@ test.describe('UC-P06 Partner reservation decisions', () => {
       }
 
       await expect(card.locator('.staff-badge')).toHaveText(scenario.status)
+      await card.getByRole('button', { name: 'Xem', exact: true }).click()
       const history = card.locator('.staff-history-box')
       await expect(history).toBeVisible()
       await expect(history).toContainText(scenario.status)

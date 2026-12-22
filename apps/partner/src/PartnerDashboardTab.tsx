@@ -89,7 +89,8 @@ export default function PartnerDashboardTab({
           Làm mới
         </button>
       </form>
-      <section>
+      <div className="pv2-dash-grid">
+      <section className="pv2-dash-card">
         <div className="detail-section-heading">
           <div>
             <h3>Yêu cầu đặt bàn</h3>
@@ -154,7 +155,7 @@ export default function PartnerDashboardTab({
           </button>
         </div>
       </section>
-      <section>
+      <section className="pv2-dash-card pv2-dash-side">
         <div className="detail-section-heading">
           <div>
             <h3>Yêu cầu đặt tiệc</h3>
@@ -189,6 +190,7 @@ export default function PartnerDashboardTab({
           )}
         </div>
       </section>
+      </div>
     </div>
   )
 }
