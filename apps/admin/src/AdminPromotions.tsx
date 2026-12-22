@@ -10,18 +10,29 @@ import {
   suspendAdminPromotion,
 } from '@dinevina/shared'
 import type { AdminActor, StaffPromotion, StaffVenueOption } from '@dinevina/shared'
+import AdminPromotionDetail from './AdminPromotionDetail'
+import AdminPager from './AdminPager'
+import { AdminBackBar, AdminStatusTabs, RowChevron } from './AdminListParts'
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Chờ duyệt',
+  approved: 'Đã duyệt',
+  rejected: 'Bị từ chối',
+  suspended: 'Tạm ngưng',
+  withdrawn: 'Đã rút',
+  draft: 'Bản nháp',
+  all: 'Tất cả',
+}
 
 export default function AdminPromotions({
-  adminName,
   adminId,
   venues,
 }: {
-  adminName: string
   adminId: string
   venues: StaffVenueOption[]
 }) {
   const actor: AdminActor = useMemo(() => ({ userId: adminId }), [adminId])
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('pending')
   const [venueFilter, setVenueFilter] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [appliedQuery, setAppliedQuery] = useState('')
@@ -33,7 +44,8 @@ export default function AdminPromotions({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [actionMode, setActionMode] = useState<{ id: string; type: 'reject' | 'suspend' } | null>(null)
+  const [openPromo, setOpenPromo] = useState<StaffPromotion | null>(null)
+  const [actionMode, setActionMode] = useState<'reject' | 'suspend' | null>(null)
   const [reasonInput, setReasonInput] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
   const pageSize = DEFAULT_PAGE_SIZE
@@ -72,115 +84,93 @@ export default function AdminPromotions({
     return () => controller.abort()
   }, [actor, statusFilter, venueFilter, appliedQuery, page, reloadTick])
 
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setPage(1)
+  function resetAction() {
     setActionMode(null)
-    setAppliedQuery(searchInput.trim())
+    setReasonInput('')
   }
 
-  async function handleApprove(promo: StaffPromotion) {
+  function changeFilter(apply: () => void) {
+    apply()
+    setPage(1)
+    resetAction()
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    changeFilter(() => setAppliedQuery(searchInput.trim()))
+  }
+
+  function openDetail(promo: StaffPromotion) {
+    setOpenPromo(promo)
+    resetAction()
+    setError('')
+    setNotice('')
+    window.scrollTo({ top: 0 })
+  }
+
+  function closeDetail() {
+    setOpenPromo(null)
+    resetAction()
+    setNotice('')
+    setError('')
+  }
+
+  async function runAction(work: () => Promise<StaffPromotion>, success: string, failure: string) {
     setSaving(true)
     setError('')
     setNotice('')
     try {
-      await approveAdminPromotion(actor, promo.id, {
-        revision_id: promo.latest_revision.id,
-        expected_revision: promo.latest_revision.revision_number,
-        note: 'Đạt tiêu chuẩn hiển thị.',
-      })
-      setNotice(`Đã duyệt khuyến mãi "${promo.latest_revision.title}".`)
+      const updated = await work()
+      setOpenPromo(updated)
+      setNotice(success)
+      resetAction()
       refresh()
     } catch (err) {
-      setError(formatStaffApiError(err, 'Không duyệt được khuyến mãi.'))
+      setError(formatStaffApiError(err, failure))
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleReasonSubmit(promo: StaffPromotion) {
+  function handleApprove(promo: StaffPromotion) {
+    void runAction(
+      () => approveAdminPromotion(actor, promo.id, {
+        revision_id: promo.latest_revision.id,
+        expected_revision: promo.latest_revision.revision_number,
+        note: 'Đạt tiêu chuẩn hiển thị.',
+      }),
+      `Đã duyệt khuyến mãi "${promo.latest_revision.title}".`,
+      'Không duyệt được khuyến mãi.',
+    )
+  }
+
+  function handleReasonSubmit(promo: StaffPromotion) {
     const cleanReason = reasonInput.trim()
     if (!cleanReason) {
       setError('Vui lòng nhập lý do trước khi xác nhận.')
       return
     }
-    setSaving(true)
-    setError('')
-    setNotice('')
-    try {
-      if (actionMode?.type === 'reject') {
-        await rejectAdminPromotion(actor, promo.id, {
+    if (actionMode === 'reject') {
+      void runAction(
+        () => rejectAdminPromotion(actor, promo.id, {
           revision_id: promo.latest_revision.id,
           expected_revision: promo.latest_revision.revision_number,
           reason: cleanReason,
-        })
-        setNotice(`Đã từ chối khuyến mãi "${promo.latest_revision.title}".`)
-      } else {
-        await suspendAdminPromotion(actor, promo.id, cleanReason)
-        setNotice(`Đã tạm ngưng khuyến mãi "${promo.latest_revision.title}".`)
-      }
-      setActionMode(null)
-      setReasonInput('')
-      refresh()
-    } catch (err) {
-      setError(formatStaffApiError(err, 'Không thực hiện được thao tác kiểm duyệt.'))
-    } finally {
-      setSaving(false)
+        }),
+        `Đã từ chối khuyến mãi "${promo.latest_revision.title}".`,
+        'Không thực hiện được thao tác kiểm duyệt.',
+      )
+    } else {
+      void runAction(
+        () => suspendAdminPromotion(actor, promo.id, cleanReason),
+        `Đã tạm ngưng khuyến mãi "${promo.latest_revision.title}".`,
+        'Không thực hiện được thao tác kiểm duyệt.',
+      )
     }
   }
 
-  return (
-    <section className="staff-panel" aria-labelledby="admin-f8-heading">
-      <div className="staff-header-row">
-        <div>
-          <h3 id="admin-f8-heading">Duyệt khuyến mãi & nội dung đối tác</h3>
-          <p className="staff-subtitle">
-            Quản trị viên: <b>{adminName}</b> · Duyệt, từ chối kèm lý do bắt buộc hoặc tạm ngưng ưu đãi vi phạm.
-          </p>
-        </div>
-        <button type="button" className="outline-button" onClick={refresh} disabled={loading || saving}>
-          Làm mới
-        </button>
-      </div>
-
-      <div className="dashboard-stats">
-        <span><b>{pendingCount}</b>Đang chờ duyệt</span>
-        <span><b>{total}</b>Khớp bộ lọc hiện tại</span>
-      </div>
-
-      <form className="staff-filter-bar" onSubmit={handleSearchSubmit}>
-        <label className="staff-search-grow">
-          <span>Tìm theo tiêu đề, điều kiện hoặc tên nhà hàng</span>
-          <input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Nhập từ khóa khuyến mãi..."
-          />
-        </label>
-        <label>
-          <span>Trạng thái</span>
-          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); setActionMode(null) }}>
-            <option value="all">Tất cả</option>
-            <option value="pending">Chờ duyệt ({pendingCount})</option>
-            <option value="approved">Đã duyệt</option>
-            <option value="rejected">Bị từ chối</option>
-            <option value="suspended">Tạm ngưng</option>
-            <option value="draft">Bản nháp</option>
-            <option value="withdrawn">Đã rút</option>
-          </select>
-        </label>
-        <label>
-          <span>Nhà hàng</span>
-          <select value={venueFilter} onChange={(e) => { setVenueFilter(e.target.value); setPage(1); setActionMode(null) }}>
-            <option value="">Tất cả nhà hàng</option>
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="primary-button small">Lọc</button>
-      </form>
-
+  const messages = (
+    <>
       {error && (
         <div className="staff-alert error" role="alert">
           <span>! {error}</span>
@@ -188,118 +178,137 @@ export default function AdminPromotions({
         </div>
       )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
+    </>
+  )
 
-      {loading ? (
-        <p className="staff-empty" role="status">Đang tải danh sách kiểm duyệt khuyến mãi…</p>
-      ) : items.length === 0 ? (
-        <div className="staff-empty">Không có khuyến mãi nào phù hợp bộ lọc.</div>
-      ) : (
-        <div className="promo-card-stack">
-          {items.map((promo) => {
-            const rev = promo.latest_revision
-            const meta = getPromotionStatusMeta(promo.lifecycle_status)
-            const isRejecting = actionMode?.id === promo.id && actionMode.type === 'reject'
-            const isSuspending = actionMode?.id === promo.id && actionMode.type === 'suspend'
-            return (
-              <article className="promo-staff-card" key={promo.id}>
-                <div className="staff-card-top">
-                  <div>
-                    <div className="staff-card-title-row">
-                      <h4>{rev.title}</h4>
-                      <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
-                      {rev.discount_label && <span className="promo-discount-pill">{rev.discount_label}</span>}
-                      {promo.is_public_active && <span className="status-chip confirmed">Đang công khai</span>}
-                    </div>
-                    <p className="staff-meta-line">
-                      Nhà hàng: <b>{promo.venue_name}</b> ({promo.venue_status}) · Phiên bản #{rev.revision_number} ·{' '}
-                      Hiệu lực: <b>{rev.starts_at_vn}</b> → <b>{rev.ends_at_vn}</b>
-                    </p>
-                  </div>
+  if (openPromo) {
+    const index = items.findIndex((item) => item.id === openPromo.id)
+    const prev = index > 0 ? items[index - 1] : null
+    const next = index >= 0 ? items[index + 1] ?? null : items[0] ?? null
+    return (
+      <div className="av2-stack">
+        <AdminBackBar
+          crumb={STATUS_LABELS[statusFilter] ?? 'Danh sách'}
+          title={openPromo.latest_revision.title}
+          position={index >= 0 ? `Ưu đãi ${(page - 1) * pageSize + index + 1} / ${total}` : 'Đã rời danh sách đang lọc'}
+          onBack={closeDetail}
+          onPrev={prev ? () => openDetail(prev) : undefined}
+          onNext={next ? () => openDetail(next) : undefined}
+        />
+        {messages}
+        <AdminPromotionDetail
+          promo={openPromo}
+          saving={saving}
+          actionMode={actionMode}
+          reasonInput={reasonInput}
+          onApprove={() => handleApprove(openPromo)}
+          onStartAction={(type) => { setActionMode(type); setReasonInput(''); setError('') }}
+          onReasonChange={setReasonInput}
+          onConfirmAction={() => handleReasonSubmit(openPromo)}
+          onCancelAction={resetAction}
+        />
+      </div>
+    )
+  }
 
-                  <div className="record-actions">
-                    {rev.status === 'pending' && (
-                      <>
-                        <button type="button" className="primary-button small" disabled={saving} onClick={() => void handleApprove(promo)}>
-                          Duyệt
-                        </button>
-                        <button
-                          type="button"
-                          className="outline-button"
-                          disabled={saving}
-                          onClick={() => { setActionMode({ id: promo.id, type: 'reject' }); setReasonInput('') }}
-                        >
-                          Từ chối
-                        </button>
-                      </>
-                    )}
-                    {promo.lifecycle_status !== 'suspended' && promo.lifecycle_status !== 'withdrawn' && (
-                      <button
-                        type="button"
-                        className="outline-button"
-                        disabled={saving}
-                        onClick={() => { setActionMode({ id: promo.id, type: 'suspend' }); setReasonInput('') }}
-                      >
-                        Tạm ngưng
-                      </button>
-                    )}
-                  </div>
-                </div>
+  return (
+    <div className="av2-stack" aria-busy={loading}>
+      <AdminStatusTabs
+        label="Lọc khuyến mãi theo trạng thái"
+        value={statusFilter}
+        onChange={(value) => changeFilter(() => setStatusFilter(value))}
+        tabs={[
+          { value: 'pending', label: 'Chờ duyệt', count: pendingCount },
+          { value: 'approved', label: 'Đã duyệt' },
+          { value: 'rejected', label: 'Bị từ chối' },
+          { value: 'suspended', label: 'Tạm ngưng' },
+          { value: 'withdrawn', label: 'Đã rút' },
+          { value: 'draft', label: 'Bản nháp' },
+          { value: 'all', label: 'Tất cả' },
+        ]}
+      />
 
-                {rev.description && <p className="live-promo-desc">{rev.description}</p>}
-                {rev.conditions && <p className="live-promo-conditions"><b>Điều kiện áp dụng:</b> {rev.conditions}</p>}
-                {rev.decision_reason && (
-                  <p className="staff-meta-line"><b>Ghi chú/Lý do gần nhất:</b> {rev.decision_reason}</p>
-                )}
+      <form className="av2-panel av2-filterbar" onSubmit={handleSearchSubmit}>
+        <label className="av2-field av2-field-grow">
+          <span>Tìm kiếm</span>
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tiêu đề, điều kiện hoặc tên nhà hàng..."
+          />
+        </label>
+        <label className="av2-field">
+          <span>Nhà hàng</span>
+          <select value={venueFilter} onChange={(e) => changeFilter(() => setVenueFilter(e.target.value))}>
+            <option value="">Tất cả nhà hàng</option>
+            {venues.map((v) => (
+              <option key={v.id} value={v.id}>{v.name}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="av2-btn av2-btn-dark">Tìm</button>
+      </form>
 
-                {promo.has_published_version && promo.published_revision && promo.published_revision.id !== rev.id && (
-                  <div className="promo-live-note">
-                    <b>Đang có bản đã duyệt trước đó (Rev #{promo.published_revision.revision_number}):</b> {promo.published_revision.title}
-                  </div>
-                )}
+      {messages}
 
-                {(isRejecting || isSuspending) && (
-                  <div className="promo-inline-action">
-                    <input
-                      aria-label={isRejecting ? 'Lý do từ chối' : 'Lý do tạm ngưng'}
-                      value={reasonInput}
-                      onChange={(e) => setReasonInput(e.target.value)}
-                      placeholder={isRejecting ? 'Nhập lý do từ chối bắt buộc...' : 'Nhập lý do tạm ngưng bắt buộc...'}
-                    />
-                    <button type="button" className="primary-button small" disabled={saving} onClick={() => void handleReasonSubmit(promo)}>
-                      {isRejecting ? 'Xác nhận từ chối' : 'Xác nhận tạm ngưng'}
-                    </button>
-                    <button type="button" className="outline-button" disabled={saving} onClick={() => { setActionMode(null); setReasonInput('') }}>
-                      Hủy
-                    </button>
-                  </div>
-                )}
-
-                {promo.audits.length > 0 && (
-                  <details className="promo-audit-summary">
-                    <summary>Lịch sử kiểm duyệt ({promo.audits.length})</summary>
-                    <ul className="promo-audit-list">
-                      {promo.audits.map((audit) => (
-                        <li key={audit.id}>
-                          Rev #{audit.revision_number} · <b>{audit.action}</b> ({audit.to_status}) bởi {audit.actor_id}
-                          {audit.reason ? ` — ${audit.reason}` : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </article>
-            )
-          })}
+      <section className="av2-panel av2-list" aria-labelledby="admin-promos-list">
+        <div className="av2-results-head">
+          <h2 id="admin-promos-list">{statusFilter === 'pending' ? 'Hàng chờ kiểm duyệt' : `Khuyến mãi · ${STATUS_LABELS[statusFilter]}`} ({total})</h2>
+          <button type="button" className="av2-link-btn" onClick={refresh} disabled={loading || saving}>Làm mới</button>
         </div>
-      )}
-
-      {total > pageSize && (
-        <nav className="staff-pagination" aria-label="Phân trang duyệt khuyến mãi">
-          <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
-          <span>Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}</span>
-          <button type="button" className="outline-button" disabled={page * pageSize >= total} onClick={() => setPage((p) => p + 1)}>Trang sau</button>
-        </nav>
-      )}
-    </section>
+        {loading ? (
+          <p className="av2-empty" role="status">Đang tải danh sách kiểm duyệt khuyến mãi…</p>
+        ) : items.length === 0 ? (
+          <div className="av2-empty-state">
+            <p className="av2-empty-title">
+              {statusFilter === 'pending' ? 'Không có nội dung chờ kiểm duyệt' : 'Không có khuyến mãi nào phù hợp bộ lọc'}
+            </p>
+            <p>{statusFilter === 'pending' ? 'Mọi ưu đãi và bài viết đã được xử lý.' : 'Thử đổi trạng thái, nhà hàng hoặc từ khóa tìm kiếm.'}</p>
+          </div>
+        ) : (
+          <div className="av2-table-wrap">
+            <table className="av2-table av2-table-click">
+              <thead>
+                <tr>
+                  <th scope="col">Ưu đãi</th>
+                  <th scope="col">Nhà hàng</th>
+                  <th scope="col" className="av2-col-opt">Loại</th>
+                  <th scope="col">Hiệu lực</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col"><span className="av2-sr-only">Mở</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((promo) => {
+                  const rev = promo.latest_revision
+                  const meta = getPromotionStatusMeta(promo.lifecycle_status)
+                  return (
+                    <tr key={promo.id}>
+                      <th scope="row">
+                        <button type="button" className="av2-row-link" onClick={() => openDetail(promo)}>
+                          <b>{rev.title}</b>
+                          <small>{promo.id}{rev.discount_label ? ` · ${rev.discount_label}` : ''}</small>
+                        </button>
+                      </th>
+                      <td>{promo.venue_name}</td>
+                      <td className="av2-col-opt">{promo.kind === 'editorial_content' ? 'Bài viết' : 'Ưu đãi'}</td>
+                      <td>{rev.starts_at_vn} – {rev.ends_at_vn}</td>
+                      <td>
+                        <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
+                        {promo.is_public_active && <small>Đang công khai</small>}
+                      </td>
+                      <td><RowChevron /></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <AdminPager label="Phân trang duyệt khuyến mãi" page={page} pageSize={pageSize} total={total} onPage={setPage} />
+      </section>
+      <p className="av2-hint">Bấm vào một dòng để mở ưu đãi chi tiết. Duyệt, từ chối và tạm ngưng thực hiện trong màn chi tiết.</p>
+    </div>
   )
 }

@@ -30,6 +30,6 @@ test('admin can filter reservations and inspect the selected read-only history',
   await workspace.getByRole('button', { name: 'Tra cứu', exact: true }).click()
   await request
   await workspace.getByRole('button', { name: 'Xem nhật ký DV-R-123' }).click()
-  await expect(workspace.getByRole('complementary', { name: 'Chi tiết kiểm toán đặt bàn' })).toContainText('Lịch sử trạng thái bất biến')
+  await expect(workspace.getByRole('complementary', { name: 'Chi tiết kiểm toán đặt bàn' })).toContainText('Lịch sử trạng thái')
   await expect(workspace.getByRole('button', { name: 'Xem nhật ký DV-R-123' })).toHaveAttribute('aria-pressed', 'true')
 })

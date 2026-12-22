@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import AdminAuditDetail from './AdminAuditDetail'
 import AdminScopePanel from './AdminScopePanel'
+import AdminPager from './AdminPager'
 import {
   STAFF_RESERVATION_PAGE_SIZE,
   ALL_RESERVATION_STATUSES,
@@ -14,7 +15,6 @@ import {
   searchAdminReservations,
 } from '@dinevina/shared'
 import type { RbacProbeResult, StaffReservation, StaffVenueOption } from '@dinevina/shared'
-import './adminSupport.css'
 
 type AdminReservationsProps = {
   adminName: string
@@ -157,22 +157,8 @@ export default function AdminReservations({
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / STAFF_RESERVATION_PAGE_SIZE))
-
   return (
-    <section className="staff-panel admin-support" aria-labelledby="admin-f5-heading">
-      <div className="staff-header-row">
-        <div>
-          <h3 id="admin-f5-heading">Tra cứu hỗ trợ</h3>
-          <p className="staff-subtitle">
-            Quản trị viên: <b>{adminName || 'Quản trị viên'}</b> · Chế độ tra cứu và kiểm tra lịch sử
-          </p>
-        </div>
-        <button type="button" className="outline-button" onClick={refreshList} disabled={loading}>
-          {loading ? 'Đang tải…' : 'Làm mới dữ liệu'}
-        </button>
-      </div>
-
+    <section className="admin-support av2-support" aria-label="Tra cứu hỗ trợ">
       <AdminScopePanel
         adminId={adminId}
         onAdminIdChange={(value) => {
@@ -184,75 +170,75 @@ export default function AdminReservations({
         onRunProbe={runAdminRbacProbe}
       />
 
-      <form className="staff-filter-bar admin-support-filters" onSubmit={handleSearchSubmit}>
-        <div className="admin-support-filter-heading">
-          <h4>Tìm đặt bàn</h4>
-          <span>Chỉ đọc · không thay đổi trạng thái</span>
+      <form className="av2-panel av2-search-card" onSubmit={handleSearchSubmit} aria-label={`Tìm đặt bàn · ${adminName || 'Quản trị viên'}`}>
+        <div className="av2-search-head">
+          <h2>Tìm đặt bàn</h2>
+          <span className="av2-chip-note">Chỉ đọc · không thay đổi trạng thái</span>
         </div>
-        <label className="staff-search-grow">
-          <span>Tìm theo mã đơn, mã khách hàng hoặc tên khách</span>
-          <input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="Nhập mã đặt bàn, mã khách hàng hoặc tên khách..."
-          />
-        </label>
-
-        <label>
-          <span>Nhà hàng</span>
-          <select
-            value={venueFilter}
-            onChange={(event) => {
-              setVenueFilter(event.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">Tất cả nhà hàng</option>
-            {venueOptions.map((venue) => (
-              <option key={venue.id} value={venue.id}>
-                {venue.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          <span>Trạng thái</span>
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value)
-              setPage(1)
-            }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            {ALL_RESERVATION_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {getStatusMeta(status).label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <button type="submit" className="primary-button small">
-          Tra cứu
-        </button>
-
-        {(appliedQuery || venueFilter || statusFilter) && (
-          <button
-            type="button"
-            className="outline-button"
-            onClick={() => {
-              setSearchInput('')
-              setAppliedQuery('')
-              setVenueFilter('')
-              setStatusFilter('')
-              setPage(1)
-            }}
-          >
-            Xóa lọc
+        <div className="av2-search-row">
+          <label className="av2-field av2-field-grow">
+            <span>Mã đơn, mã khách hàng hoặc tên khách</span>
+            <input
+              type="search"
+              aria-label="Tìm theo mã đơn, mã khách hàng hoặc tên khách"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Nhập mã đặt bàn, mã khách hàng hoặc tên khách..."
+            />
+          </label>
+          <label className="av2-field">
+            <span>Nhà hàng</span>
+            <select
+              value={venueFilter}
+              onChange={(event) => {
+                setVenueFilter(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {venueOptions.map((venue) => (
+                <option key={venue.id} value={venue.id}>
+                  {venue.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="av2-field">
+            <span>Trạng thái</span>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">Tất cả</option>
+              {ALL_RESERVATION_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {getStatusMeta(status).label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="av2-btn av2-btn-dark">
+            Tra cứu
           </button>
-        )}
+          {(appliedQuery || venueFilter || statusFilter) && (
+            <button
+              type="button"
+              className="av2-btn av2-btn-ghost"
+              onClick={() => {
+                setSearchInput('')
+                setAppliedQuery('')
+                setVenueFilter('')
+                setStatusFilter('')
+                setPage(1)
+              }}
+            >
+              Xóa lọc
+            </button>
+          )}
+        </div>
       </form>
 
       {errorMessage && (
@@ -264,55 +250,52 @@ export default function AdminReservations({
         </div>
       )}
 
-      <div className="admin-audit-layout">
-        <div className="admin-list-column">
-          <div className="admin-support-results-heading">
-            <h4>Kết quả ({total})</h4>
+      <div className="av2-support-grid">
+        <div className="av2-panel av2-results">
+          <div className="av2-results-head">
+            <h2>Kết quả ({total})</h2>
             <span>{STAFF_RESERVATION_PAGE_SIZE} mục/trang</span>
+            <button type="button" className="av2-link-btn" onClick={refreshList} disabled={loading}>
+              {loading ? 'Đang tải…' : 'Làm mới'}
+            </button>
           </div>
           {loading ? (
-            <p className="staff-empty" role="status">
+            <p className="av2-empty" role="status">
               Đang tải danh sách đặt bàn toàn hệ thống…
             </p>
           ) : items.length === 0 ? (
-            <div className="staff-empty">Không tìm thấy đơn đặt bàn nào phù hợp.</div>
+            <p className="av2-empty">Không tìm thấy đơn đặt bàn nào phù hợp.</p>
           ) : (
-            <div className="admin-support-table-wrap">
-              <table className="admin-support-table">
+            <div className="av2-table-wrap">
+              <table className="av2-table">
                 <thead><tr><th scope="col">Mã</th><th scope="col">Nhà hàng</th><th scope="col">Khách</th><th scope="col">Phục vụ</th><th scope="col">Trạng thái</th><th scope="col">Chi tiết</th></tr></thead>
                 <tbody>{items.map((item) => {
-                const meta = getStatusMeta(item.status)
-                const active = selectedId === item.id
-                return (
-                  <tr key={item.id} className={active ? 'selected' : ''}>
-                    <th scope="row">{item.reservation_code}</th>
-                    <td>{item.venue_name || item.venue_id}</td>
-                    <td>{item.customer_name}</td>
-                    <td>{formatBookingDate(item.reserved_date)}<br />{item.reserved_time} · {item.party_size} khách</td>
-                    <td><span className={`staff-badge ${meta.tone}`}>{meta.label}</span></td>
-                    <td><button
-                        type="button"
-                        className="outline-button"
-                        onClick={() => setSelectedId(item.id)}
-                        aria-label={`Xem nhật ký ${item.reservation_code}`}
-                        aria-pressed={active}
-                      >
-                        {active ? 'Đang xem' : 'Xem nhật ký'}
-                      </button></td>
-                  </tr>
-                )
-              })}</tbody>
+                  const meta = getStatusMeta(item.status)
+                  const active = selectedId === item.id
+                  return (
+                    <tr key={item.id} className={active ? 'selected' : ''}>
+                      <th scope="row">{item.reservation_code}</th>
+                      <td>{item.venue_name || item.venue_id}</td>
+                      <td>{item.customer_name}</td>
+                      <td>{formatBookingDate(item.reserved_date)} {item.reserved_time}<small>{item.party_size} khách</small></td>
+                      <td><span className={`staff-badge ${meta.tone}`}>{meta.label}</span></td>
+                      <td><button
+                          type="button"
+                          className="av2-link-btn av2-link-red"
+                          onClick={() => setSelectedId(item.id)}
+                          aria-label={`Xem nhật ký ${item.reservation_code}`}
+                          aria-pressed={active}
+                        >
+                          {active ? 'Đang xem' : 'Xem nhật ký'}
+                        </button></td>
+                    </tr>
+                  )
+                })}</tbody>
               </table>
             </div>
           )}
 
-          {total > STAFF_RESERVATION_PAGE_SIZE && (
-            <nav className="staff-pagination" aria-label="Phân trang tra cứu quản trị">
-              <button type="button" className="outline-button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trang trước</button>
-              <span>Trang {page} / {totalPages}</span>
-              <button type="button" className="outline-button" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Trang sau</button>
-            </nav>
-          )}
+          <AdminPager label="Phân trang tra cứu quản trị" page={page} pageSize={STAFF_RESERVATION_PAGE_SIZE} total={total} onPage={setPage} />
         </div>
 
         <AdminAuditDetail
