@@ -69,7 +69,9 @@ the database stays on GCP and is not exposed publicly. The dashboard binds to
 in `deployment/monitoring/`: route the status DNS name to GCP, install an
 HTTP-only server for the ACME webroot, obtain a Let's Encrypt certificate with
 `certbot certonly --webroot -w /var/www/dinevina-status-acme -d dinevina-status.duckdns.org`,
-then install both templates, validate with `nginx -t`, and reload. Restrict EC2 port 8082 to the
+then install both templates, validate with `nginx -t`, and reload. Install
+`deployment/monitoring/certbot-reload-nginx.sh` in
+`/etc/letsencrypt/renewal-hooks/deploy/` so Nginx reloads renewed certificates. Restrict EC2 port 8082 to the
 GCP host. Alternatively use an authenticated SSH or SSM port-forwarding
 session. Create an administrator account immediately, then configure:
 
