@@ -71,4 +71,7 @@ Preview via `npm run dev:web` with the local backend running. Check the headline
 - **Màu chữ:** `accent` đổi từ `#8a6a3b` sang `#7a5c30`, `amber` từ `#a8650f` sang `#955809`, chữ đỏ trên nền đỏ nhạt dùng `red-dark`, để đạt tương phản 4,5:1.
 - **Vùng chạm** của các nút chính trên màn hẹp tối thiểu 40px.
 
+- **Trang khách khi đang kiểm tra phiên:** trang hiện ngay, không chờ `/api/auth/session`. Nút tài khoản tạm khóa; thao tác cần đăng nhập bấm trong lúc này được giữ lại và chạy khi biết kết quả.
+- **Font Google:** ba cổng dùng `preconnect` trong `index.html`.
+
 Kiểm tra: `npx playwright test ui-a11y`.
