@@ -275,7 +275,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .customer-footer nav span, .customer-footer-bottom span { cursor: default; }
 .customer-footer nav a:hover, .customer-footer-contact a:hover { color: var(--v2-red); }
 .customer-footer-contact { display: flex; flex-direction: column; gap: 12px; font-style: normal; }
-.customer-footer-contact a, .customer-footer-contact span { display: flex; align-items: flex-start; gap: 10px; color: var(--v2-ink-2); font-size: .875rem; line-height: 1.5; }
+.customer-footer-contact a, .customer-footer-contact span { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; color: var(--v2-ink-2); font-size: .875rem; line-height: 1.5; }
 .customer-footer-contact svg { flex: 0 0 auto; margin-top: 2px; color: var(--v2-red); }
 .customer-footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 28px; border-top: 1px solid var(--v2-line); color: var(--v2-muted); font-size: .8125rem; }
 .customer-footer-bottom p { margin: 0; }
