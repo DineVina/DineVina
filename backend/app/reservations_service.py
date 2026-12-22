@@ -763,23 +763,10 @@ def partner_confirm(
     row: Any = _load_reservation_or_404(db, reservation_id)
     _enforce_partner_ownership(actor, str(row.venue_id))
 
-    if _expire_if_stale(db, row, ref_now):
-        db.commit()
-        raise _raise_api_error(
-            409,
-            "RESERVATION_EXPIRED",
-            f"{RESERVATION_RESPONSE_MINUTES}-minute partner response window has expired.",
-        )
-
-    if row.status != STATE_PENDING:
-        raise _raise_api_error(
-            409,
-            "INVALID_STATE_TRANSITION",
-            f"Cannot confirm reservation in state '{row.status}'.",
-        )
-
+    # Booking creation locks the venue before touching pending reservations.
+    # Keep that order, then serialize this decision with partner decline.
     venue: Any = _get_approved_venue(db, str(row.venue_id), lock_row=True)
-    db.refresh(row)
+    db.refresh(row, with_for_update=True)
     if _expire_if_stale(db, row, ref_now):
         db.commit()
         raise _raise_api_error(
