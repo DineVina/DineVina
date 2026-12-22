@@ -24,7 +24,8 @@ concurrently. Image rollback does not undo schema changes.
    only the GCP proxy can access EC2 port 8082; do not expose ports 18081/18082.
 2. Copy `deployment/traffic/` to EC2 and run `bash bootstrap.sh` in that
    directory as the deployment user. It starts the proxy on 8082 pointing to
-   the still-running API on 8080. It refuses to overwrite existing proxy config.
+   the still-running API on 8080. If the proxy already exists, inspect its
+   configuration and health instead; the script refuses to overwrite it.
 3. On GCP, change the `/api/` upstream in the active Nginx configuration from
    EC2 port 8080 to port 8082. Validate with `sudo nginx -t` and reload Nginx;
    do not restart it. Check that the public `/api/health` returns HTTP 200 and
@@ -64,7 +65,12 @@ Run `docker compose -f deployment/monitoring/compose.yaml up -d` on the same
 EC2 host after confirming capacity. It joins `dinevina-dev_default` so its
 PostgreSQL monitor can reach the existing `dinevina-gcp-tunnel` at port 15432;
 the database stays on GCP and is not exposed publicly. The dashboard binds to
-`127.0.0.1:3001`; access it through an authenticated SSH or SSM port-forwarding
+`127.0.0.1:3001`. The optional HTTPS route uses the EC2 and GCP Nginx templates
+in `deployment/monitoring/`: route the status DNS name to GCP, install an
+HTTP-only server for the ACME webroot, obtain a Let's Encrypt certificate with
+`certbot certonly --webroot -w /var/www/dinevina-status-acme -d dinevina-status.duckdns.org`,
+then install both templates, validate with `nginx -t`, and reload. Restrict EC2 port 8082 to the
+GCP host. Alternatively use an authenticated SSH or SSM port-forwarding
 session. Create an administrator account immediately, then configure:
 
 - HTTP monitors for `https://dinevina.duckdns.org/api/health` and
@@ -82,3 +88,9 @@ This database check tests the combined tunnel, authentication and query path;
 same EC2 cannot send alerts when the host itself is down, so an independent
 external check is needed for host-wide failure detection. Kuma and its monitors
 are not automatically installed or configured by the API deployment workflow.
+
+For the current EC2 installation, the generated administrator credential is in
+`~/.dinevina/monitoring/admin-credentials` (mode 600). Do not print it in logs
+or chat; change the password through the Kuma dashboard when appropriate.
+The Compose file initializes Kuma's own SQLite database and caps its memory
+at 192 MiB. This cap and the actual available memory must be tested under load.
