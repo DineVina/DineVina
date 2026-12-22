@@ -14,7 +14,21 @@ the application responds but does not continuously verify the database.
 Database migrations must remain compatible with both versions while they run
 concurrently. Image rollback does not undo schema changes.
 
-## One-time setup, before merging the rollout change
+## Verified deployment on 2026-12-22
+
+The GCP Nginx upstream now routes the customer, partner and admin APIs through
+the EC2 proxy. Two live rollout smoke tests reused the then-current API image:
+legacy to blue, then blue to green. Continuous public health probes returned
+200 for 61 and 41 requests respectively. These checks did not exercise a new
+image or sustained load. In the concurrent period the lowest observed available
+memory snapshot was 167 MiB; monitor memory and latency on future rollouts.
+
+The public status page and PostgreSQL monitor have been configured. No
+notification destination has been configured; dashboard status alone does not
+send alerts. Protect the dashboard login and the Kuma volume containing the
+PostgreSQL monitor's credentials.
+
+## One-time setup for a new installation
 
 1. Pause backend deployments during this setup. On EC2, verify there is sufficient spare memory for two APIs and the proxy,
    Docker Compose supports `up --wait`, and port 8082 is unused. Verify the
@@ -75,8 +89,11 @@ then install both templates, validate with `nginx -t`, and reload. Install
 GCP host. Alternatively use an authenticated SSH or SSM port-forwarding
 session. Create an administrator account immediately, then configure:
 
-- HTTP monitors for `https://dinevina.duckdns.org/api/health` and
-  `https://dinevina.duckdns.org/api/venues` (expected status 200).
+- HTTP monitor `DineVina API health` calls `/api/health` through the public
+  hostname and checks that the backend responds with HTTP 200. This is an
+  application liveness check, not a continuous database query.
+- HTTP monitor `DineVina venues` calls `/api/venues` through the public hostname
+  and checks HTTP 200 for the restaurant-list API.
 - A PostgreSQL monitor using `dinevina-gcp-tunnel:15432`, the target database,
   a dedicated minimally privileged monitoring account and the query `SELECT 1`.
   Enter credentials only through the private dashboard; do not put them in Git,
@@ -91,7 +108,7 @@ same EC2 cannot send alerts when the host itself is down, so an independent
 external check is needed for host-wide failure detection. Kuma and its monitors
 are not automatically installed or configured by the API deployment workflow.
 
-For the current EC2 installation, the generated administrator credential is in
+For the current EC2 installation, the administrator credential is in
 `~/.dinevina/monitoring/admin-credentials` (mode 600). Do not print it in logs
 or chat; change the password through the Kuma dashboard when appropriate.
 The Compose file initializes Kuma's own SQLite database and caps its memory
