@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  EventApiError,
   EVENT_END_TIME_SLOTS,
   EVENT_TIME_SLOTS,
   eventActionLabel,
@@ -11,6 +12,7 @@ import {
   partnerEventAction,
 } from '@dinevina/shared'
 import type { EventInquiry } from '@dinevina/shared'
+import { useProposalCapacity } from './useProposalCapacity'
 
 function defaultExpiryLocal(): string {
   const d = new Date(Date.now() + 2 * 86400_000)
@@ -62,6 +64,10 @@ export default function PartnerEventDetail({
     ['New', 'Submitted', 'In discussion', 'Under review', 'Revision requested'].includes(inquiry.status) ||
     (inquiry.status === 'Proposal sent' && Boolean(latest?.is_expired))
 
+  const { capacity, capacityMessage, checking, refresh } = useProposalCapacity(
+    inquiry.venue_id, eventDate, startTime, endTime, canPropose,
+  )
+
   async function call(
     action: Parameters<typeof partnerEventAction>[1],
     body: Record<string, unknown>,
@@ -78,7 +84,11 @@ export default function PartnerEventDetail({
       onUpdated(updated, notice)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Thao tác không thành công.')
-      await onReload()
+      if (err instanceof EventApiError && err.code === 'CAPACITY_CONFLICT' && action === 'proposals') {
+        refresh()
+      } else {
+        await onReload()
+      }
     } finally {
       setBusy(false)
     }
@@ -248,11 +258,11 @@ export default function PartnerEventDetail({
               <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} required />
             </label>
             <label>
-              Số ghế giữ chỗ (1..{inquiry.venue_max_capacity})
+              Số ghế giữ chỗ{capacity !== null ? ` (tối đa ${capacity})` : ''}
               <input
                 type="number"
                 min={1}
-                max={inquiry.venue_max_capacity || 2000}
+                max={capacity ?? inquiry.venue_max_capacity}
                 value={seatsToReserve}
                 onChange={(e) => setSeatsToReserve(e.target.value)}
                 required
@@ -275,6 +285,7 @@ export default function PartnerEventDetail({
               <input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} required />
             </label>
           </div>
+          <p role="status">{capacityMessage}</p>
           <label>
             Tóm tắt gói / thực đơn
             <textarea value={menuSummary} onChange={(e) => setMenuSummary(e.target.value)} required placeholder="VD: Set tiệc 6 món + đồ uống không cồn..." />
@@ -283,7 +294,7 @@ export default function PartnerEventDetail({
             Điều khoản áp dụng
             <textarea value={terms} onChange={(e) => setTerms(e.target.value)} required />
           </label>
-          <button type="submit" className="primary-button small" disabled={busy}>
+          <button type="submit" className="primary-button small" disabled={busy || checking || capacity === 0 || (capacity !== null && Number(seatsToReserve) > capacity)}>
             Gửi báo giá cho khách
           </button>
         </form>

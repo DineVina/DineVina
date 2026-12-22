@@ -15,6 +15,7 @@ export type AvailabilitySlot = {
   time: string
   status: string
   is_blocked: boolean
+  remaining_capacity?: number
 }
 
 export type Reservation = {
