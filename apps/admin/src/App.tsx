@@ -46,7 +46,7 @@ export default function App() {
     getAuthSession(controller.signal)
       .then((active) => {
         if (!controller.signal.aborted && active && active.role === 'administrator') {
-          setSession({ userId: active.user_id, displayName: active.user_id })
+          setSession({ userId: active.user_id, displayName: active.full_name || active.user_id })
         }
       })
       .catch(() => {})
@@ -168,7 +168,7 @@ export default function App() {
         )}
       </main>
 
-      <SiteFooter />
+      <SiteFooter portal="admin" />
     </div>
   )
 }

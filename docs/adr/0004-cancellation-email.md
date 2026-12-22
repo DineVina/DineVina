@@ -1,6 +1,6 @@
 # ADR 0004: Email for partner cancellations
 
-Status: Accepted (delivery disabled pending identity integration)
+Status: Accepted (delivery opt-in after identity integration and operator verification)
 
 ## Context
 
@@ -18,7 +18,7 @@ A separate sender for each partner requires onboarding and maintaining each part
 
 ## Consequences
 
-Deployment requires a configured Google SMTP account, credentials stored outside source control, a running delivery worker, and operational monitoring for failed messages. A schema migration, tests for authentication and delivery failure, and an end-to-end test of the partner message flow are needed. Authentication and verified-email integration are assigned to a separate branch. Delivery remains disabled until those prerequisites are complete.
+Deployment requires a configured Google SMTP account, credentials stored outside source control, a running delivery worker, and operational monitoring for failed messages. A schema migration, tests for authentication and delivery failure, and an end-to-end test of the partner message flow are needed. F1 now authenticates partner sessions and loads venue access from database memberships. For FR-5.8, the reservation contact must match the active booking customer's email and their latest verification link must have been used successfully. Manual activation and older links superseded by resend do not establish mailbox ownership. The worker rechecks the recipient before each attempt and fails historical queue entries without verification provenance. Operational enablement and an inbox check are described in the [runbook](../../deployment/cancellation-email.md).
 
 ## References
 

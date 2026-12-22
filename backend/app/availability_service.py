@@ -50,6 +50,8 @@ OPEN_EVENT_STATUSES = {
     "Proposal accepted",
 }
 SLOT_STEP = timedelta(minutes=30)
+RESERVATION_EXPIRED_REASON = "Đã hết thời hạn phản hồi của nhà hàng."
+VENUE_CLOSED_REASON = "Nhà hàng đóng cửa vào ngày này."
 
 
 def _api_error(status_code: int, code: str, message: str, **extra):
@@ -119,7 +121,14 @@ def get_venue_or_404(
 
 
 def ensure_partner_access(actor: ActorContext, venue_id: str) -> None:
-    if actor.role != "administrator" and venue_id not in actor.owned_venue_ids:
+    if actor.role != "partner_staff":
+        _api_error(
+            403,
+            "FORBIDDEN_ROLE",
+            "You do not have permission to perform this action.",
+            venue_id=venue_id,
+        )
+    if venue_id not in actor.owned_venue_ids:
         _api_error(
             403,
             "VENUE_ACCESS_DENIED",
@@ -279,7 +288,7 @@ def expire_due_reservations(
                     to_state="Expired",
                     actor_id="system",
                     actor_role="system",
-                    reason="Partner response deadline elapsed.",
+                    reason=RESERVATION_EXPIRED_REASON,
                     created_at=ref_utc,
                 )
             )
@@ -618,7 +627,7 @@ def calculate_public_availability(
             date=date_value,
             party_size=party_size,
             slot_granularity_minutes=30,
-            closed_reason="Venue is closed on this date.",
+            closed_reason=VENUE_CLOSED_REASON,
             slots=[],
         )
 

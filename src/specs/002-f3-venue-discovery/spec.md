@@ -4,7 +4,7 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Sprint / Milestone**: PA3 (Sprint 3 — Build B2)  
-**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59), Load Benchmark (`PERF-01`), & F3 E2E Pending  
+**Status**: Backend & Frontend Discovery Verified (SQLite, PostgreSQL 17, PR #152/#153/#166/#178, F3 UC-C04 Playwright E2E); Load Benchmark (PERF-01, #148) Pending  
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
 **Scope**: End-to-End Implementation of Functional Group F3 ([PA3 Vision §5.3](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md))  
 **Functional Requirements Realized**: `FR-3.1` – `FR-3.5`, `PERF-01`, `PERF-04`  

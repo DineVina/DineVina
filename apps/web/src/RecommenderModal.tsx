@@ -14,6 +14,7 @@ import type {
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
+import GuideAssistant from './GuideAssistant'
 import RecommenderResults from './RecommenderResults'
 import {
   BUDGET_PRESETS,
@@ -33,7 +34,10 @@ export default function RecommenderModal({
   onClose: () => void
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
-  onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
+  onApplyF3Fallback: (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => void
 }) {
   const today = todayInVietnam()
   const [options, setOptions] = useState<RecommendationOptions | null>(null)
@@ -158,6 +162,7 @@ export default function RecommenderModal({
       </header>
 
       <div className="feature-modal-body recommender-body">
+        <GuideAssistant />
         <form className="recommender-form" onSubmit={handleSubmit}>
           <div className="recommender-quick-chips" role="group" aria-label="Gợi ý mẫu">
             {QUICK_PROMPTS.map((sample) => (
@@ -314,7 +319,7 @@ export default function RecommenderModal({
                   max_budget: BUDGET_PRESETS.find((p) => p.id === budgetPreset)?.max ?? null,
                   party_size: Number(partySize) || 2,
                   amenity: selectedAmenities[0] ?? null,
-                })
+                }, { date: reservedDate || undefined, preferredTime: reservedTime || '' })
               }
             >
               Dùng bộ lọc F3 thông thường

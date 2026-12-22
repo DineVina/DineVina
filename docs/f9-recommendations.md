@@ -22,21 +22,22 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 - **Dịp, tiện ích & món ăn F4 (`20` điểm):** khớp dịp (`Gia đình`, `Sinh nhật`, `Hẹn hò`, `Tiếp khách`, `Đặt tiệc`), tiện ích (`Phòng riêng`, `Chỗ đậu ô tô`, ...) và món ăn khả dụng (`DishModel.deleted_at IS NULL AND is_available = true`).
 - **Chất lượng & ưu đãi khung giờ (`10` điểm):** `rating` đã duyệt (`<= 8` điểm) + `discount_percent > 0` (`+2` điểm).
 - **Tie-breaker ổn định:** `(-total_score, -len(matched_attributes), -rating, -review_count, venue_id)`.
+- **Trích xuất `natural_query`:** Chỉ ánh xạ khu vực (`district`) và ẩm thực (`cuisine`) khi câu mô tả khớp alias chuẩn hóa theo ranh giới từ; không gán nguyên câu mô tả chưa khớp vào `parsed_intent` hay `f3_fallback_filters` (tránh phạt điểm ẩm thực và báo nới lỏng sai).
 
 ## 3. Cơ chế Fallback & LLM tùy chọn
 
 1. **Nới lỏng tiêu chí mềm (`AF-1`):** Nếu `0` quán khớp đồng thời mọi tiêu chí mềm, hệ thống nới dần theo thứ tự (`từ khóa món/mô tả` → `dịp & tiện ích` → `ngân sách` → `ẩm thực` → `khu vực`) trong khi giữ nguyên ràng buộc cứng và liệt kê rõ trong `relaxed_constraints[]`.
 2. **Không có kết quả (`AF-2`):** Trả `items = []`, `fallback_used = true`, `fallback_reason = "no_eligible_venues"`, gợi ý khung giờ lân cận (`suggested_times`) và `f3_fallback_filters` để chuyển sang F3 (`UC-C04`).
 3. **LLM tùy chọn & Rule-based Fallback (`AF-3`):**
-   - Cấu hình qua `.env`: `F9_LLM_ENABLED`, `F9_LLM_PROVIDER` (`gemini` hoặc `openai`), `F9_LLM_MODEL`, `F9_LLM_API_KEY`, `F9_LLM_TIMEOUT_SECONDS` (mặc định `2.0s`, gửi Gemini key qua header `x-goog-api-key`, biến rỗng `""` tự fallback về giá trị mặc định). Không commit key thật.
-   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
+   - Cấu hình qua `.env`: `F9_LLM_ENABLED`, `F9_LLM_PROVIDER` (`gemini` hoặc `openai`), `F9_LLM_MODEL`, `F9_LLM_API_KEY`, `F9_LLM_TIMEOUT_SECONDS` (mặc định `5.0s`, gửi Gemini key qua header `x-goog-api-key`, biến rỗng `""` tự fallback về giá trị mặc định). Không commit key thật.
+   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); tập số được phép gồm số liệu nhà hàng/slot đã duyệt cùng các tham số yêu cầu (`party_size`, `reserved_date`, khung giờ/slot). Nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
    - Logging quan sát qua `logging.getLogger(__name__)`: ghi `provider`, `model`, `error_type`, `http_status` (nếu là `urllib.error.HTTPError`), `db_latency_ms` và `llm_latency_ms` khi fallback/thành công để kiểm tra nhanh trên `docker compose logs`; không ghi API key, prompt thô hay `natural_query` (`PRIV-01`).
 
 ## 4. API Endpoints & Giao diện (`apps/web`)
 
 - `GET /api/recommendations/options` — Trả danh sách khu vực, ẩm thực, tiện ích, dịp và biên ngân sách/sức chứa từ các quán đã duyệt.
 - `POST /api/recommendations` — Nhận `RecommendationRequestIn`, trả `RecommendationResponseOut` kèm `items[]` (thứ hạng, điểm, `score_breakdown`, `explanation`, `factual_badges`, `availability_snapshot`, `recommended_slot`) và `f3_fallback_filters`.
-- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách.
+- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách. Khi chuyển sang tìm kiếm F3 (`applyF3Fallback`), giao diện giữ nguyên ngày (`reserved_date`), giờ (`reserved_time`) và số khách đã chọn cùng bộ lọc gần nhất.
 
 ## 5. Bộ dữ liệu đánh giá & Lệnh kiểm tra
 

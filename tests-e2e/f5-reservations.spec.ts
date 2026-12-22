@@ -73,6 +73,18 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await openGuestBooking(page, 'Nhà Hàng Việt Xưa Sài Gòn')
   const email = `f5-${randomUUID()}@example.test`
   const dialog = await selectSlotAndSignIn(page, email, request)
+  const phone = dialog.getByLabel('Số điện thoại')
+  const submit = dialog.getByRole('button', { name: 'Gửi yêu cầu đặt bàn' })
+  await phone.fill('')
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Vui lòng nhập số điện thoại.')
+  await expect(phone).toBeFocused()
+  await expect(phone).toHaveAttribute('aria-invalid', 'true')
+  await phone.fill('123')
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).')
+  await phone.fill('090 000 0000')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByLabel('Email nhận thông báo (không bắt buộc)').fill(email)
   const [created] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/api/reservations') && response.request().method() === 'POST'),
@@ -88,6 +100,7 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await expect(workspace.getByRole('heading', { name: booking.venue_name })).toBeVisible()
   await expect(workspace.getByRole('button', { name: 'Hủy đặt bàn' })).toHaveCount(0)
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Chờ xác nhận')
+  await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Khách đã gửi yêu cầu đặt bàn.')
   await expect(workspace.getByText(/Nút hủy xuất hiện khi bàn đã được xác nhận/)).toBeVisible()
   await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
@@ -109,6 +122,7 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await reason.fill('Thay đổi lịch thử nghiệm')
   await workspace.getByRole('button', { name: 'Xác nhận hủy' }).press('Enter')
   await expect(workspace.getByRole('status')).toContainText('Khách đã hủy')
+  await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.')
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Thay đổi lịch thử nghiệm')
   await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
@@ -283,7 +297,7 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     data: {
       venue_id: 'v-hcmc-001', reserved_date: mailDate, reserved_time: time,
       party_size: 2, customer_name: 'Khách mail', customer_phone: '0900000000',
-      customer_email: 'guest@example.test',
+      customer_email: custAuth.email,
     },
   })
   expect(created.status()).toBe(201)

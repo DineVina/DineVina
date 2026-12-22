@@ -11,6 +11,20 @@ test.describe('Admin Portal', () => {
 
     await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
+    const headerName = page.locator('header .portal-user-chip')
+    const adminName = page.locator('.admin-support .staff-subtitle b')
+    await expect(headerName).toHaveText('Quản trị viên DineVina (seed-admin-001)')
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(headerName).toHaveText('Quản trị viên DineVina (seed-admin-001)')
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
+
+    // Admin portal header and footer must not expose Partner Portal links
+    const headerNav = page.locator('header.site-header nav')
+    await expect(headerNav.getByRole('link', { name: 'Trang thực khách' })).toBeVisible()
+    await expect(headerNav.getByRole('link', { name: 'Cổng quản trị' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Cổng đối tác' })).toHaveCount(0)
+    await expect(page.locator('footer').getByRole('link', { name: 'Đối tác', exact: true })).toHaveCount(0)
 
     // Search for seeded F5 reservation and inspect immutable audit timeline
     await page.getByLabel('Tìm theo mã đơn, mã khách hàng hoặc tên khách').fill('DV-F50003')

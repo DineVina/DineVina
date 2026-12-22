@@ -27,8 +27,6 @@ export function SiteHeader({
   userName?: string
   unreadCount?: number
 }) {
-  const partnerPortal = getPortalUrl('partner')
-
   return (
     <>
       <header className="site-header">
@@ -38,7 +36,6 @@ export function SiteHeader({
           <a href="/#deals">Ưu đãi</a>
           <a href="/#events">Đặt tiệc</a>
           <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-          <a href={partnerPortal}>Dành cho nhà hàng</a>
         </nav>
         <div className="header-actions">
           {!isAbout && (
@@ -75,7 +72,6 @@ export function SiteHeader({
         <a href="/#deals">Ưu đãi</a>
         <a href="/#events">Đặt tiệc</a>
         <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-        <a href={partnerPortal}>Dành cho nhà hàng</a>
       </nav>
     </>
   )
@@ -101,12 +97,16 @@ export function PortalHeader({
       </div>
       <nav aria-label="Liên kết cổng">
         <a href={webUrl}>Trang thực khách</a>
-        <a className={portal === 'partner' ? 'active' : ''} href={getPortalUrl('partner')}>
-          Cổng đối tác
-        </a>
-        <a className={portal === 'admin' ? 'active' : ''} href={getPortalUrl('admin')}>
-          Cổng quản trị
-        </a>
+        {portal === 'partner' && (
+          <a className="active" href={getPortalUrl('partner')}>
+            Cổng đối tác
+          </a>
+        )}
+        {portal === 'admin' && (
+          <a className="active" href={getPortalUrl('admin')}>
+            Cổng quản trị
+          </a>
+        )}
       </nav>
       <div className="header-actions">
         {userLabel && <span className="portal-user-chip">{userLabel}</span>}
@@ -120,7 +120,7 @@ export function PortalHeader({
   )
 }
 
-export function SiteFooter() {
+export function SiteFooter({ portal }: { portal?: PortalKind } = {}) {
   const webUrl = getPortalUrl('web')
   const partnerUrl = getPortalUrl('partner')
 
@@ -132,7 +132,7 @@ export function SiteFooter() {
           <a href={`${webUrl}/#restaurants`}>Khám phá</a>
           <a href={`${webUrl}/#events`}>Đặt tiệc</a>
           <a href={`${webUrl}/gioi-thieu`}>Giới thiệu</a>
-          <a href={partnerUrl}>Đối tác</a>
+          {portal !== 'admin' && <a href={partnerUrl}>Đối tác</a>}
         </div>
         <span>© 2026 DineVina</span>
       </div>

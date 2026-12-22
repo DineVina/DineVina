@@ -218,6 +218,15 @@ def test_availability_settings_validate_time_and_capacity_bounds() -> None:
 
 
 def test_uc_p04_admin_write_blocked_and_uneditable_venue_rejected() -> None:
+    for path in (
+        f"/api/partner/venues/{VENUE_ID}/availability-settings",
+        f"/api/partner/venues/{VENUE_ID}/blocked-slots",
+        f"/api/partner/venues/{VENUE_ID}/dashboard",
+    ):
+        admin_get = client.get(path, headers=ADMIN_HEADERS)
+        assert admin_get.status_code == 403, f"{path}: {admin_get.status_code}"
+        assert admin_get.json()["detail"]["code"] == "FORBIDDEN_ROLE"
+
     admin_put = client.put(
         f"/api/partner/venues/{VENUE_ID}/availability-settings",
         headers=ADMIN_HEADERS,
@@ -432,7 +441,7 @@ def test_public_availability_capacity_and_closed_day() -> None:
     closed = client.get(f"/api/venues/{VENUE_ID}/availability?date={monday}")
     assert closed.status_code == 200
     assert closed.json()["slots"] == []
-    assert closed.json()["closed_reason"]
+    assert closed.json()["closed_reason"] == "Nhà hàng đóng cửa vào ngày này."
 
 
 def test_public_availability_marks_today_past_slots_in_vietnam_time(
@@ -640,7 +649,7 @@ def test_dashboard_summary_filters_and_admin_access(
 
     searched = client.get(
         f"/api/partner/venues/{VENUE_ID}/dashboard?query=DVF7T",
-        headers=ADMIN_HEADERS,
+        headers=PARTNER_HEADERS,
     )
     assert searched.status_code == 200
     searched_queue = searched.json()["reservation_queue"]
@@ -717,7 +726,9 @@ def test_dashboard_pending_expiration_boundary(
             .all()
         )
         assert any(
-            h.from_state == "Pending confirmation" and h.to_state == "Expired"
+            h.from_state == "Pending confirmation"
+            and h.to_state == "Expired"
+            and h.reason == "Đã hết thời hạn phản hồi của nhà hàng."
             for h in overdue_history
         )
 
@@ -740,7 +751,9 @@ def test_dashboard_pending_expiration_boundary(
             .all()
         )
         assert any(
-            h.from_state == "Pending confirmation" and h.to_state == "Expired"
+            h.from_state == "Pending confirmation"
+            and h.to_state == "Expired"
+            and h.reason == "Đã hết thời hạn phản hồi của nhà hàng."
             for h in active_history
         )
 
@@ -851,7 +864,7 @@ def test_partner_dashboard_paginates_event_queue_independently(
 
 def test_dashboard_invalid_auth_and_not_found_are_structured() -> None:
     missing = client.get(
-        "/api/partner/venues/missing-venue/dashboard", headers=ADMIN_HEADERS
+        "/api/partner/venues/missing-venue/dashboard", headers=PARTNER_HEADERS
     )
     assert missing.status_code == 404
     assert missing.json()["detail"]["code"] == "VENUE_NOT_FOUND"

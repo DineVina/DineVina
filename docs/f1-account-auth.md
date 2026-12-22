@@ -38,7 +38,7 @@ Hàm `seed_f1_accounts()` chạy idempotent trong `ensure_db_seeded()`:
 | --- | --- | --- | --- | --- |
 | `customer` | `minhanh@dinevina.vn` | `cust-demo-01` | — | `SEED_CUSTOMER_PASSWORD` |
 | `partner_staff` | `partner@dinevina.vn` | `seed-partner-001` | `v-hcmc-001`, `v-hcmc-002` | `SEED_PARTNER_PASSWORD` |
-| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-002` | `SEED_PARTNER2_PASSWORD` |
+| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-003` | `SEED_PARTNER2_PASSWORD` |
 | `administrator` | `admin@dinevina.vn` | `seed-admin-001` | — | `SEED_ADMIN_PASSWORD` |
 
 - Ở môi trường local/dev/test (không đặt `DINEVINA_ENV=production`), mật khẩu seed mặc định dùng giá trị dev khai báo trong `seed_f1_accounts()` (không dùng cho production). Hãy override bằng biến môi trường `SEED_*_PASSWORD` khi cần.
@@ -53,6 +53,12 @@ ENFORCE_PORTAL_ORIGIN_BOUNDARY=true
 PASSWORD_RESET_EMAIL_ENABLED=false
 DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
+
+## Khôi phục tên hiển thị trong phiên đối tác và quản trị (#193)
+
+Khi đăng nhập và khi tải lại trang, hai cổng lấy tên từ `full_name` trong phản hồi xác thực, với `user_id` làm giá trị dự phòng nếu không có tên. Header và dòng **Nhân viên phụ trách** (đối tác) hoặc **Quản trị viên** (quản trị) hiển thị cùng tên trước và sau khi tải lại. Quyền và phạm vi nhà hàng vẫn dựa trên phiên xác thực từ API.
+
+Hai E2E `partner-portal.spec.ts` và `admin-portal.spec.ts` kiểm tra tên ở cả hai vị trí trước và sau khi tải lại, rồi tiếp tục kiểm tra RBAC và đăng xuất.
 
 ## 5. Kiểm tra nhanh
 

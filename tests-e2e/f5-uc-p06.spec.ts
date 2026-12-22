@@ -11,7 +11,7 @@ import {
 
 const PARTNER_URL = 'http://127.0.0.1:5174'
 const WEB_URL = 'http://127.0.0.1:5173'
-const VENUE_ID = 'v-hcmc-002'
+const VENUE_ID = 'v-hcmc-003'
 const LOCAL_DATE = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Ho_Chi_Minh',
   dateStyle: 'short',
@@ -68,6 +68,8 @@ test.describe('UC-P06 Partner reservation decisions', () => {
       const history = card.locator('.staff-history-box')
       await expect(history).toBeVisible()
       await expect(history).toContainText(scenario.status)
+      await expect(history).toContainText('Khách đã gửi yêu cầu đặt bàn.')
+      if (scenario.action === 'confirm') await expect(history).toContainText('Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.')
       if (scenario.action === 'decline') await expect(history).toContainText(reason)
       const evidence = testInfo.outputPath(`uc-p06-${scenario.action}.png`)
       await card.screenshot({ path: evidence })

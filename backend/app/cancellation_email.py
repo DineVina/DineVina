@@ -10,6 +10,7 @@ from email.message import EmailMessage
 from urllib.parse import urlparse
 
 from .database import SessionLocal
+from .email_verification import verified_customer_email
 from .models import CancellationEmailModel, ReservationModel
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,12 @@ def process_one() -> bool:
         if item is None:
             return False
         reservation = db.get(ReservationModel, item.reservation_id)
-        if reservation is None:
+        if (
+            not item.recipient_verified
+            or reservation is None
+            or verified_customer_email(db, reservation.customer_id, reservation.customer_email)
+            != item.recipient
+        ):
             item.status = "failed"
             db.commit()
             return True

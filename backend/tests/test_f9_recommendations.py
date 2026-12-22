@@ -3,14 +3,14 @@ from __future__ import annotations
 import json
 import time
 import urllib.error
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from app import recommendation_service
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
-from app.models import VenueModel
+from app.models import ReservationModel, VenueModel
 from fastapi.testclient import TestClient
 
 client = TestClient(app)
@@ -171,6 +171,12 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     ensure_db_seeded()
     # 1) v-hcmc-001 is closed on Monday (closed_days=[0])
     monday = _next_monday_date()
+    with SessionLocal() as db:
+        venue = db.get(VenueModel, "v-hcmc-001")
+        assert venue is not None
+        availability = recommendation_service._batch_calculate_availability(db, [venue], monday, 4)
+        assert availability[venue.id].closed_reason == "Nhà hàng đóng cửa vào ngày này."
+        assert availability[venue.id].slots == []
     monday_resp = client.post(
         "/api/recommendations",
         json={
@@ -188,7 +194,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     }
 
     # 2) v-hcmc-001 has blocked slot day_offset=3 from 14:00 to 16:00 (when not Monday)
-    day3 = date.today() + timedelta(days=3)
+    day3 = datetime.now(VN_TZ).date() + timedelta(days=3)
     if day3.weekday() != 0:
         block_resp = client.post(
             "/api/recommendations",
@@ -206,15 +212,39 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             item["venue"]["id"] for item in block_resp.json()["items"]
         }
 
-    # 3) v-hcmc-001 has 24 capacity minus 10 occupied at day_offset=1 18:00 -> 14 left
-    day1 = date.today() + timedelta(days=1)
-    if day1.weekday() != 0:
+
+
+def test_f9_respects_live_capacity() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date(30)
+    reservation_id = f"f9-capacity-{uuid4().hex}"
+    now = datetime.now(UTC)
+    with SessionLocal() as db:
+        db.add(ReservationModel(
+            id=reservation_id,
+            reservation_code=f"F9{uuid4().hex[:16]}",
+            venue_id="v-hcmc-001",
+            customer_id=reservation_id,
+            customer_name="F9 capacity test",
+            customer_phone="0900000000",
+            reserved_date=target_date,
+            reserved_time="18:00",
+            party_size=10,
+            status="Confirmed",
+            response_deadline=now + timedelta(hours=1),
+            cancellation_deadline=now + timedelta(days=1),
+            created_at=now,
+            updated_at=now,
+        ))
+        db.commit()
+
+    try:
         fit_resp = client.post(
             "/api/recommendations",
             json={
                 "consent_granted": True,
                 "party_size": 10,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -233,7 +263,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             json={
                 "consent_granted": True,
                 "party_size": 15,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -243,6 +273,13 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
         assert "v-hcmc-001" not in {
             item["venue"]["id"] for item in over_resp.json()["items"]
         }
+
+    finally:
+        with SessionLocal() as db:
+            reservation = db.get(ReservationModel, reservation_id)
+            if reservation is not None:
+                db.delete(reservation)
+                db.commit()
 
 
 def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
@@ -265,10 +302,73 @@ def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
     assert parsed["party_size"] == 8
     assert parsed["reserved_time"] == "19:00"
     assert parsed["district"] == "Quận 1"
+    assert parsed["cuisine"] is None
     assert parsed["occasion"] == "Sinh nhật"
     assert "Phòng riêng" in parsed["amenities"]
     assert first["items"][0]["venue"]["id"] in ("v-hcmc-001", "v-hcmc-007")
     assert first["items"][0]["explanation"]
+
+
+def test_f9_natural_query_does_not_leak_full_sentence_into_district_or_cuisine() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date()
+
+    # Exact dish + district + amenity query with no explicit cuisine alias
+    wagyu_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Tối 19:00 tìm quán có Phở bò Wagyu cho 4 người ở Quận 1 có phòng riêng",
+        },
+    )
+    assert wagyu_resp.status_code == 200
+    wagyu = wagyu_resp.json()
+    assert wagyu["parsed_intent"]["district"] == "Quận 1"
+    assert wagyu["parsed_intent"]["cuisine"] is None
+    assert wagyu["f3_fallback_filters"]["cuisine"] is None
+    assert wagyu["relaxed_constraints"] == []
+    assert wagyu["items"][0]["venue"]["id"] == "v-hcmc-001"
+    assert wagyu["items"][0]["score_breakdown"]["cuisine_score"] == 15.0
+
+    # Dish-only query with neither district nor cuisine alias
+    dish_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 2,
+            "reserved_date": target_date,
+            "reserved_time": "12:00",
+            "natural_query": "Tìm quán có Mì Quảng tầm 150k",
+        },
+    )
+    assert dish_resp.status_code == 200
+    dish = dish_resp.json()
+    assert dish["parsed_intent"]["district"] is None
+    assert dish["parsed_intent"]["cuisine"] is None
+    assert dish["f3_fallback_filters"]["district"] is None
+    assert dish["f3_fallback_filters"]["cuisine"] is None
+    assert dish["relaxed_constraints"] == []
+    assert dish["items"][0]["venue"]["id"] == "v-hcmc-008"
+
+    # Explicit cuisine keyword inside natural_query still matches canonically
+    cua_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Muốn ăn Cua Cà Mau",
+        },
+    )
+    assert cua_resp.status_code == 200
+    cua = cua_resp.json()
+    assert cua["parsed_intent"]["district"] is None
+    assert cua["parsed_intent"]["cuisine"] == "Hải sản"
+    assert cua["items"][0]["venue"]["id"] == "v-hcmc-003"
 
 
 def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
@@ -364,6 +464,41 @@ def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
     assert resp_ok.status_code == 200
     assert resp_ok.json()["explanation_mode"] == "llm_grounded"
     assert resp_ok.json()["fallback_used"] is False
+
+
+def test_f9_grounded_llm_explanation_allows_reserved_date_parts(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_API_KEY", "dummy-test-key")
+    reserved_date = _future_non_monday_date()
+
+    def _dated_llm(candidates, intent):
+        return {
+            c.venue.id: (
+                f"{c.venue.name} tại {c.venue.district} phù hợp cho "
+                f"{intent.party_size} khách ngày {intent.reserved_date} "
+                f"lúc {c.recommended_slot.time}."
+            )
+            for c in candidates
+        }
+
+    monkeypatch.setattr(recommendation_service, "_call_llm_provider", _dated_llm)
+    resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": reserved_date,
+            "reserved_time": "19:00",
+            "district": "Quận 1",
+            "limit": 1,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["explanation_mode"] == "llm_grounded"
+    assert body["fallback_used"] is False
+    assert reserved_date in body["items"][0]["explanation"]
 
 
 def test_f9_offline_evaluation_30_scenarios() -> None:
@@ -523,7 +658,7 @@ def test_f9_empty_env_base_url_falls_back_to_default_gemini_url(monkeypatch) -> 
     assert resp.status_code == 200
     assert str(captured["url"]).startswith("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
     assert "key=" not in str(captured["url"])
-    assert captured["timeout"] == 2.0
+    assert captured["timeout"] == 5.0
     assert resp.json()["explanation_mode"] == "llm_grounded"
 
 

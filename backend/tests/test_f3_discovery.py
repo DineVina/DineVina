@@ -646,3 +646,70 @@ def test_bilingual_filter_values_return_the_same_restaurants() -> None:
         en_result = client.get("/api/venues", params={field: en, "page_size": 50})
         assert vi_result.status_code == en_result.status_code == 200
         assert {item["id"] for item in vi_result.json()["items"]} == {item["id"] for item in en_result.json()["items"]}
+
+
+def test_venue_summary_exposes_deal_metadata_from_active_promotions() -> None:
+    response = client.get("/api/venues", params={"page_size": 50})
+    assert response.status_code == 200
+    items = response.json()["items"]
+    by_id = {item["id"]: item for item in items}
+
+    assert by_id["v-hcmc-001"]["has_deal"] is True
+    assert by_id["v-hcmc-001"]["max_discount_percent"] == 20
+    assert by_id["v-hcmc-001"]["deal_label"] != ""
+
+    assert by_id["v-hcmc-002"]["has_deal"] is True
+    assert by_id["v-hcmc-002"]["max_discount_percent"] == 0
+    assert by_id["v-hcmc-002"]["deal_label"] != ""
+
+    assert by_id["v-hcmc-003"]["has_deal"] is True
+    assert by_id["v-hcmc-003"]["max_discount_percent"] == 15
+    assert by_id["v-hcmc-003"]["deal_label"] != ""
+
+    without_deal = [
+        item
+        for item in items
+        if not any(p["kind"] == "promotion" for p in item["active_promotions"])
+    ]
+    assert len(without_deal) >= 1
+    for item in without_deal:
+        assert item["has_deal"] is False
+        assert item["deal_label"] == ""
+        assert item["max_discount_percent"] == 0
+
+
+def test_offer_and_private_room_filters_and_applied_filters() -> None:
+    res_any = client.get("/api/venues", params={"offer": "any", "page_size": 50})
+    assert res_any.status_code == 200
+    any_data = res_any.json()
+    assert any_data["filters_applied"]["offer"] == "any"
+    assert 0 < any_data["total"] < 20
+    assert all(item["has_deal"] is True for item in any_data["items"])
+
+    res_15 = client.get("/api/venues", params={"offer": "percent_15", "page_size": 50})
+    assert res_15.status_code == 200
+    data_15 = res_15.json()
+    assert data_15["filters_applied"]["offer"] == "percent_15"
+    assert 0 < data_15["total"] <= any_data["total"]
+    assert all(
+        item["has_deal"] is True and item["max_discount_percent"] >= 15
+        for item in data_15["items"]
+    )
+
+    res_pr = client.get("/api/venues", params={"private_room": True, "page_size": 50})
+    res_am = client.get("/api/venues", params={"amenity": "Phòng riêng", "page_size": 50})
+    assert res_pr.status_code == res_am.status_code == 200
+    assert res_pr.json()["filters_applied"]["private_room"] is True
+    assert {item["id"] for item in res_pr.json()["items"]} == {
+        item["id"] for item in res_am.json()["items"]
+    }
+
+
+def test_filter_options_exclude_demo_flag() -> None:
+    res_all = client.get("/api/venues/filters")
+    res_no_demo = client.get("/api/venues/filters", params={"exclude_demo": True})
+    res_list = client.get("/api/venues", params={"exclude_demo": True, "page_size": 50})
+    assert res_all.status_code == res_no_demo.status_code == res_list.status_code == 200
+    assert res_all.json()["total_approved_venues"] == 20
+    assert res_no_demo.json() == res_list.json()["available_filters"]
+    assert res_no_demo.json()["total_approved_venues"] == res_list.json()["total"]

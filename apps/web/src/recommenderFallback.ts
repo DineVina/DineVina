@@ -1,4 +1,5 @@
-import type { RecommendationF3Fallback } from '@dinevina/shared'
+import type { AvailableFilters, FilterOptionItem, RecommendationF3Fallback } from '@dinevina/shared'
+import { DEFAULT_AMENITY, DEFAULT_AREA, DEFAULT_CUISINE, DEFAULT_PRICE_RANGE } from './venueFilters'
 
 export const BUDGET_PRESETS = [
   { id: 'all', label: 'Mọi mức ngân sách', min: undefined, max: undefined },
@@ -25,37 +26,72 @@ export const DEFAULT_AMENITIES = [
   'Phòng riêng', 'Chỗ đậu ô tô', 'Bàn ngoài trời', 'Ghế trẻ em', 'Có máy chiếu',
 ]
 
-const CUISINE_TO_F3_CATEGORY: Record<string, string> = {
-  'Ẩm thực Việt': 'Món Việt',
-  'Nhật Bản': 'Món Nhật',
-  'Ẩm thực Chay': 'Món chay',
-  'Hải sản': 'Hải sản',
-  'Lẩu & Nướng': 'Lẩu',
-  'Ẩm thực Âu': 'Ẩm thực Âu',
-  'Dimsum & Hoa': 'Dimsum & Hoa',
+function resolveFacetLabel(
+  raw: string | null | undefined,
+  options: FilterOptionItem[] | undefined,
+  fallback: string,
+): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) return fallback
+  if (options && options.length > 0) {
+    const needle = trimmed.toLowerCase()
+    const matched = options.find(
+      (opt) =>
+        opt.label_vi.toLowerCase() === needle
+        || opt.label_en.toLowerCase() === needle
+        || opt.value.toLowerCase() === needle
+        || opt.aliases.some((alias) => alias.toLowerCase() === needle),
+    )
+    if (matched) return matched.label_vi
+  }
+  return trimmed
 }
 
-const AMENITY_TO_F3: Record<string, string> = {
-  'Chỗ đậu ô tô': 'Bãi đỗ xe',
-  'Bàn ngoài trời': 'Sân vườn',
-}
-
-const SUPPORTED_AREAS = new Set([
-  'Quận 1', 'Quận 3', 'Quận 5', 'Quận 7', 'Bình Thạnh', 'Phú Nhuận', 'Tân Bình', 'Thủ Đức',
-])
-
-export function buildF3FallbackState(filters: RecommendationF3Fallback) {
-  let priceRange = 'Giá trung bình'
+export function buildF3FallbackState(
+  filters: RecommendationF3Fallback,
+  availableFilters?: AvailableFilters | null,
+) {
+  let priceRange = DEFAULT_PRICE_RANGE
   if (filters.max_budget !== null && filters.max_budget <= 200000) priceRange = 'Dưới 200K'
   else if (filters.min_budget !== null && filters.min_budget >= 400000) priceRange = 'Trên 400K'
   else if (filters.min_budget !== null || filters.max_budget !== null) priceRange = '200K – 400K'
 
-  const area = filters.district && SUPPORTED_AREAS.has(filters.district)
-    ? filters.district
-    : 'Tất cả khu vực'
-  const category = filters.cuisine ? (CUISINE_TO_F3_CATEGORY[filters.cuisine] ?? 'Tất cả') : 'Tất cả'
-  const q = filters.q || (filters.district && !SUPPORTED_AREAS.has(filters.district) ? filters.district : '')
-  const mappedAmenity = filters.amenity ? (AMENITY_TO_F3[filters.amenity] ?? filters.amenity) : 'Tất cả tiện ích'
+  const area = resolveFacetLabel(
+    filters.district,
+    availableFilters?.district_options,
+    DEFAULT_AREA,
+  )
 
-  return { q, area, category, priceRange, amenity: mappedAmenity, partySize: filters.party_size || 2 }
+  let cuisine = DEFAULT_CUISINE
+  if (filters.cuisine) {
+    const resolvedCuisine = resolveFacetLabel(
+      filters.cuisine,
+      availableFilters?.cuisine_options,
+      DEFAULT_CUISINE,
+    )
+    if (
+      filters.cuisine === 'Lẩu & Nướng'
+      && resolvedCuisine === 'Lẩu & Nướng'
+      && availableFilters?.cuisines?.includes('Lẩu')
+    ) {
+      cuisine = 'Lẩu'
+    } else {
+      cuisine = resolvedCuisine
+    }
+  }
+
+  const amenity = resolveFacetLabel(
+    filters.amenity,
+    availableFilters?.amenity_options,
+    DEFAULT_AMENITY,
+  )
+
+  return {
+    q: filters.q || '',
+    area,
+    cuisine,
+    priceRange,
+    amenity,
+    partySize: filters.party_size || 2,
+  }
 }

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 from .availability_service import (
     ACTIVE_HOLD_STATES,
     SLOT_STEP,
+    VENUE_CLOSED_REASON,
     _overlaps,
     expire_due_reservations,
     get_or_create_settings,
@@ -176,7 +177,9 @@ def _now_vn() -> datetime:
     return datetime.now(VN_TZ)
 
 
-def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
+def _canonical_district(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[str | None, str | None]:
     if not value:
         return None, None
     low = value.strip().casefold()
@@ -188,10 +191,14 @@ def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
     for needle, mapped in DISTRICT_CANONICAL.items():
         if re.search(rf"(?<![\wÀ-ỹ]){re.escape(needle)}(?![\wÀ-ỹ])", low):
             return mapped
+    if not allow_unknown:
+        return None, None
     return low, value.strip()
 
 
-def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
+def _canonical_cuisines(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[set[str], str | None]:
     if not value:
         return set(), None
     low = value.strip().casefold()
@@ -200,11 +207,21 @@ def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
     keys: set[str] = set()
     label: str | None = None
     for key, display, terms in CUISINE_ALIASES:
-        if any(term in low for term in terms):
+        matched = (
+            any(term in low for term in terms)
+            if allow_unknown
+            else any(
+                re.search(rf"(?<![\wÀ-ỹ]){re.escape(term)}(?![\wÀ-ỹ])", low)
+                for term in terms
+            )
+        )
+        if matched:
             keys.add(key)
             if label is None:
                 label = display
     if not keys:
+        if not allow_unknown:
+            return set(), None
         keys.add(low)
         label = value.strip()
     return keys, label
@@ -334,11 +351,11 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
 
     _, district_label = _canonical_district(payload.district)
     if district_label is None and nq:
-        _, district_label = _canonical_district(nq)
+        _, district_label = _canonical_district(nq, allow_unknown=False)
 
     _, cuisine_label = _canonical_cuisines(payload.cuisine)
     if cuisine_label is None and nq:
-        _, cuisine_label = _canonical_cuisines(nq)
+        _, cuisine_label = _canonical_cuisines(nq, allow_unknown=False)
 
     min_budget = payload.min_budget_vnd
     max_budget = payload.max_budget_vnd
@@ -681,6 +698,9 @@ def _allowed_numbers_for_candidate(candidate: _EvaluatedCandidate, party_size: i
         for seg in t_str.split(":"):
             nums.add(seg)
             nums.add(str(int(seg)))
+    for seg in candidate.availability.date.split("-"):
+        nums.add(seg)
+        nums.add(str(int(seg)))
     for text in (v.price_range, v.address, v.district, " ".join(v.amenities or [])):
         for m in re.findall(r"\d+(?:[.,]\d+)?", text or ""):
             nums.add(m.replace(",", "."))
@@ -702,7 +722,7 @@ def _is_grounded_explanation(text: str, candidate: _EvaluatedCandidate, party_si
 
 def _llm_provider_config() -> tuple[str, str, float]:
     provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
-    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "2.0")
+    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "5.0")
     model = (
         os.getenv("F9_LLM_MODEL", "").strip()
         or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
@@ -923,7 +943,7 @@ def _batch_calculate_availability(
                 date=date_value,
                 party_size=party_size,
                 slot_granularity_minutes=30,
-                closed_reason="Venue is closed on this date.",
+                closed_reason=VENUE_CLOSED_REASON,
                 slots=[],
             )
             continue

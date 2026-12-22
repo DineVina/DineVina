@@ -20,10 +20,12 @@ services:
       F9_LLM_MODEL: ${F9_LLM_MODEL:-gemini-3.5-flash-lite}
       F9_LLM_API_KEY: ${F9_LLM_API_KEY:-}
       F9_LLM_BASE_URL: ${F9_LLM_BASE_URL:-}
-      F9_LLM_TIMEOUT_SECONDS: ${F9_LLM_TIMEOUT_SECONDS:-2.0}
+      F9_LLM_TIMEOUT_SECONDS: ${F9_LLM_TIMEOUT_SECONDS:-5.0}
       AUTO_CREATE_SCHEMA: "false"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
+      # Startup seeding runs before the API accepts requests.
+      start_period: 60s

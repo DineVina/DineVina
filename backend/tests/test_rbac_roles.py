@@ -159,7 +159,7 @@ def test_partner_rbac_matrix_and_venue_scope() -> None:
 def test_administrator_rbac_matrix() -> None:
     admin_headers = _bearer("admin-001", "administrator")
 
-    # Allowed: admin audit + cross-venue F7 inspection
+    # Allowed: admin audit endpoints
     assert (
         client.get("/api/admin/reservations/support", headers=admin_headers).status_code
         == 200
@@ -170,17 +170,16 @@ def test_administrator_rbac_matrix() -> None:
         ).status_code
         == 200
     )
-    assert (
-        client.get(
-            "/api/partner/venues/v-hcmc-002/dashboard", headers=admin_headers
-        ).status_code
-        == 200
-    )
 
-    # Denied: partner-only F5 mutations and customer-only booking endpoints
+    # Denied: all partner-only endpoints (F5, F2, F7) and customer-only booking endpoints
     for method, path, payload in (
         ("GET", "/api/reservations", None),
         ("POST", "/api/reservations", {"venue_id": "v-hcmc-001"}),
+        ("GET", "/api/partner/reservations", None),
+        ("GET", "/api/partner/venues", None),
+        ("GET", "/api/partner/venues/v-hcmc-001/availability-settings", None),
+        ("GET", "/api/partner/venues/v-hcmc-001/blocked-slots", None),
+        ("GET", "/api/partner/venues/v-hcmc-002/dashboard", None),
         ("POST", "/api/partner/reservations/res-demo-001/confirm", None),
         ("POST", "/api/partner/reservations/res-demo-001/decline", {"reason": "no"}),
         ("POST", "/api/partner/reservations/res-demo-001/cancel", {"reason": "no"}),

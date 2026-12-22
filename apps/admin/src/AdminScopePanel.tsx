@@ -1,4 +1,4 @@
-import type { RbacProbeResult } from '@dinevina/shared'
+import { isRbacDebugEnabled, type RbacProbeResult } from '@dinevina/shared'
 
 export default function AdminScopePanel({
   adminId,
@@ -13,6 +13,8 @@ export default function AdminScopePanel({
   rbacProbe: RbacProbeResult | null
   onRunProbe: (kind: 'partner-role' | 'unauthenticated') => void
 }) {
+  // Bản build triển khai ẩn cả panel; dùng `?debug=rbac` khi cần demo phân quyền.
+  if (!isRbacDebugEnabled(import.meta.env.DEV)) return null
   return (
     <div className="staff-scope-box">
       <div className="staff-scope-row">
