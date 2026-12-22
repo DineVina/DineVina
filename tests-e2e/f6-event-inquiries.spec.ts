@@ -44,7 +44,7 @@ test.describe('F6 Event Inquiries, Proposals, Allocations & Cancellation', () =>
     await custPage.getByRole('button', { name: /Gửi yêu cầu đặt tiệc/i }).first().click()
     const modal = custPage.getByRole('dialog', { name: 'Gửi yêu cầu đặt tiệc' })
     await expect(modal).toBeVisible()
-    await modal.getByLabel('Nhà hàng').selectOption('v-hcmc-001')
+    await modal.getByRole('combobox', { name: 'Nhà hàng' }).selectOption('v-hcmc-001')
     await modal.getByLabel('Số điện thoại').fill('0909888777')
     await modal.getByLabel('Ngày tổ chức').fill(eventDate)
     await modal.getByLabel(/Số khách/).fill('8')
