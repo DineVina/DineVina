@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Venue } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 
 export default function VenueCard({
   venue,
@@ -17,7 +18,7 @@ export default function VenueCard({
       <div className="venue-image-wrap">
         <img
           className="venue-image"
-          src={venue.image}
+          src={venueCover(venue)}
           alt={`Không gian ${venue.name}`}
           loading="lazy"
         />

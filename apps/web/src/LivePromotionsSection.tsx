@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions } from '@dinevina/shared'
 import type { PublicPromotion } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 
 export default function LivePromotionsSection({
   onSelectPromotion,
@@ -54,7 +55,7 @@ export default function LivePromotionsSection({
             <article className="live-promo-card" key={promo.id}>
               <div className="live-promo-media">
                 <img
-                  src={promo.image_url || promo.venue_cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80'}
+                  src={promo.image_url || venueCover({ id: promo.venue_id, image: promo.venue_cover_image, cuisine: promo.venue_cuisine, name: promo.venue_name })}
                   alt={`Ưu đãi ${promo.title} tại ${promo.venue_name}`}
                   loading="lazy"
                 />

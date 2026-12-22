@@ -37,6 +37,15 @@ riêng chi tiết nhà hàng đổi từ popup sang trang riêng cho đúng Figm
 Ảnh minh hoạ của banner, khối đặt tiệc và khối đối tác lấy từ Figma, lưu ở
 `apps/web/src/assets/home/` dạng WebP.
 
+### Ảnh quán chưa có ảnh bìa
+
+Một số quán trên server (ví dụ các quán nhập từ Foody 2022) có `cover_image` rỗng. Trước đây web
+dùng chung một ảnh mặc định (`DEFAULT_VENUE_COVER` trong `packages/shared`) nên danh sách bị trùng ảnh.
+Giờ `apps/web/src/venueCover.ts` chọn ảnh minh hoạ (lấy từ Figma) theo loại ẩm thực của quán: lẩu,
+nướng, Nhật/Hàn, chay, Âu/Fusion, hải sản; các quán còn lại dùng nhóm ảnh món Việt. Trong cùng một
+nhóm, ảnh được chọn cố định theo mã quán. Áp dụng cho thẻ quán, trang chi tiết, popup đặt bàn, thẻ
+ưu đãi và kết quả trợ lý AI. Đây chỉ là ảnh minh hoạ; quán có ảnh bìa thật vẫn hiện ảnh thật.
+
 ## Kiểm tra
 
 1. `npm run build`
