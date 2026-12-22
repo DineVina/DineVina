@@ -21,7 +21,7 @@ test.describe('F4 Menu Management & Customer Viewing', () => {
     // Create new signature dish
     await page.getByRole('button', { name: '+ Thêm món mới' }).click()
     const form = page.locator('.partner-menu-form')
-    await form.locator('select').selectOption('Món lẩu')
+    await form.getByRole('radio', { name: 'Món lẩu' }).check()
     await form.getByLabel('Tên món').fill(dishName)
     await form.getByLabel('Giá niêm yết (VNĐ)').fill('299000')
     await form.getByLabel('Mô tả món ăn').fill('Nước lẩu thanh ngọt dùng thử E2E')
