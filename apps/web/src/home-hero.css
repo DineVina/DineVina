@@ -9,6 +9,17 @@
   background: #f4efe6;
 }
 
+/* Màn hình đầu chỉ có header + hero, phần banner bắt đầu ngay dưới mép màn hình. */
+@media (min-width: 981px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: min(calc(100svh - 76px), 960px);
+    padding-block: 40px;
+  }
+}
+
 .hero::after {
   content: '';
   position: absolute;
