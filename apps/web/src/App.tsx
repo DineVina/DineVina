@@ -2,6 +2,7 @@
 
 import { FormEvent, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
+  DEFAULT_PAGE_SIZE,
   SiteFooter,
   SiteHeader,
   apiFetch,
@@ -126,7 +127,7 @@ function App() {
       partySize: bookingDiscovery?.criteria.partySize,
       excludeVenueId: bookingDiscovery?.excludeVenueId,
       page,
-      pageSize: 20,
+      pageSize: DEFAULT_PAGE_SIZE,
     })
 
     setLoadingVenues(true)
@@ -358,7 +359,7 @@ function App() {
               )}
             </div>
           )}
-          {totalVenues > 20 && <nav aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span> Trang {page} / {Math.ceil(totalVenues / 20)} </span><button type="button" disabled={page * 20 >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
+          {totalVenues > DEFAULT_PAGE_SIZE && <nav aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span> Trang {page} / {Math.ceil(totalVenues / DEFAULT_PAGE_SIZE)} </span><button type="button" disabled={page * DEFAULT_PAGE_SIZE >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
         </section>
 
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />

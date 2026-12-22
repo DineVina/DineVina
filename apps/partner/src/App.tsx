@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
+  MAX_PAGE_SIZE,
   FALLBACK_DEMO_VENUES,
   PortalHeader,
   SiteFooter,
@@ -42,7 +43,7 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    apiFetch('/api/venues?page_size=50', { signal: controller.signal })
+    apiFetch(`/api/venues?page_size=${MAX_PAGE_SIZE}`, { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {

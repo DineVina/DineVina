@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchPublicPromotions } from '@dinevina/shared'
+import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions } from '@dinevina/shared'
 import type { PublicPromotion } from '@dinevina/shared'
 
 export default function LivePromotionsSection({
@@ -15,7 +15,7 @@ export default function LivePromotionsSection({
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    fetchPublicPromotions({ pageSize: 6 }, controller.signal)
+    fetchPublicPromotions({ pageSize: HOME_PROMOTIONS_PAGE_SIZE }, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) setItems(res.items)
       })

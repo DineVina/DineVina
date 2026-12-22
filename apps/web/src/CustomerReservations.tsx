@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  RESERVATION_CANCELLATION_HOURS,
   ReservationApiError, bookingDateLabel, cancelReservation, deadlineLabel,
   getReservation, listReservations, reservationError, statusLabel,
 } from '@dinevina/shared'
@@ -89,7 +90,7 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
       <div className="detail-section-heading">
         <div>
           <h3 id="customer-reservations-title">Lịch đặt bàn</h3>
-          <p>Hủy trực tuyến khi bàn đã xác nhận và còn ít nhất 2 giờ trước giờ đến.</p>
+          <p>Hủy trực tuyến khi bàn đã xác nhận và còn ít nhất {RESERVATION_CANCELLATION_HOURS} giờ trước giờ đến.</p>
         </div>
         {data && <button className="outline-button" type="button" onClick={reload}>Cập nhật</button>}
       </div>

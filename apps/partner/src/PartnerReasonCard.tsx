@@ -1,3 +1,4 @@
+import { RESERVATION_ARRIVAL_GRACE_MINUTES } from '@dinevina/shared'
 import { useEffect, useRef } from 'react'
 import type { FormEvent } from 'react'
 
@@ -23,7 +24,7 @@ export const REASON_ACTION_CONFIG: Record<
   },
   'no-show': {
     title: 'Đánh dấu khách không đến (No-show)',
-    label: 'Ghi chú (không bắt buộc — chỉ áp dụng sau 30 phút kể từ giờ hẹn)',
+    label: `Ghi chú (không bắt buộc — chỉ áp dụng sau ${RESERVATION_ARRIVAL_GRACE_MINUTES} phút kể từ giờ hẹn)`,
     required: false,
     placeholder: 'VD: Đã liên hệ điện thoại nhưng khách không nghe máy...',
     submitLabel: 'Xác nhận khách không đến',

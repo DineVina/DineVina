@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  EVENT_VENUE_CAPACITY_FALLBACK,
+  MAX_PAGE_SIZE,
   EVENT_TIME_SLOTS,
   ReservationDialog,
   createEventInquiry,
@@ -53,7 +55,7 @@ export default function EventBookingModal({
       let page = 1
       let total = 0
       do {
-        const response = await apiFetch(`/api/venues?exclude_demo=true&page_size=50&page=${page}`, { signal: controller.signal })
+        const response = await apiFetch(`/api/venues?exclude_demo=true&page_size=${MAX_PAGE_SIZE}&page=${page}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Không tải được danh sách nhà hàng.')
         const data = await response.json() as { items: ApiVenueSummary[]; total: number }
         venues.push(...data.items.map(mapSummaryToVenue))
@@ -71,7 +73,7 @@ export default function EventBookingModal({
   }, [])
 
   const selectedVenue = options.find((v) => String(v.id) === venueId) ?? options[0]
-  const maxCap = selectedVenue?.maxCapacity || 200
+  const maxCap = selectedVenue?.maxCapacity || EVENT_VENUE_CAPACITY_FALLBACK
 
   const capacityKey = `${venueId}/${preferredDate}/${preferredTime}`
   useEffect(() => {
@@ -157,7 +159,7 @@ export default function EventBookingModal({
                 <select value={venueId} onChange={(e) => setVenueId(e.target.value)} required>
                   {options.map((venue) => (
                     <option key={String(venue.id)} value={String(venue.id)}>
-                      {venue.name} (tối đa {venue.maxCapacity || 200} khách)
+                      {venue.name} (tối đa {venue.maxCapacity || EVENT_VENUE_CAPACITY_FALLBACK} khách)
                     </option>
                   ))}
                 </select>

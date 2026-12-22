@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  RESET_TOKEN_TTL_MINUTES,
   AuthBanner,
   AuthField,
   AuthSplitLayout,
@@ -50,7 +51,7 @@ function NewPasswordForm({ token, onDone, onExpired }: { token: string; onDone: 
     <form className="auth-card" onSubmit={submit} noValidate>
       <div className="auth-card-head">
         <h2>Đặt mật khẩu mới</h2>
-        <p className="auth-muted">Tạo mật khẩu mới cho tài khoản DineVina của bạn. Liên kết có hiệu lực trong 30 phút và chỉ dùng được một lần.</p>
+        <p className="auth-muted">Tạo mật khẩu mới cho tài khoản DineVina của bạn. Liên kết có hiệu lực trong {RESET_TOKEN_TTL_MINUTES} phút và chỉ dùng được một lần.</p>
       </div>
       {failure && <AuthBanner tone="error" title="Không thể lưu mật khẩu">{failure}</AuthBanner>}
       <AuthField label="Mật khẩu mới" name="password" type="password" autoComplete="new-password" helper="Tối thiểu 8 ký tự, gồm chữ và số" error={errors.password} />
@@ -82,7 +83,7 @@ function ExpiredLink({ onSent }: { onSent: (email: string) => void }) {
     <form className="auth-card" onSubmit={submit} noValidate>
       <div className="auth-card-head">
         <h2>Liên kết đã hết hạn</h2>
-        <p className="auth-muted">Liên kết đặt lại mật khẩu chỉ dùng được một lần và có hiệu lực trong 30 phút.</p>
+        <p className="auth-muted">Liên kết đặt lại mật khẩu chỉ dùng được một lần và có hiệu lực trong {RESET_TOKEN_TTL_MINUTES} phút.</p>
       </div>
       <AuthBanner tone="error" title="Không thể đặt lại mật khẩu">
         Liên kết này đã hết hạn hoặc đã được dùng. Nhập email để nhận liên kết mới.

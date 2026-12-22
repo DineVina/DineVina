@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import {
+  DEFAULT_VENUE_CAPACITY,
+  PARTNER_DASHBOARD_PAGE_SIZE,
   StaffApiError,
   cancelPartnerBlockedSlot,
   createPartnerBlockedSlot,
@@ -36,7 +38,7 @@ export default function PartnerF7Panel({
   const [tab, setTab] = useState<'dashboard' | 'availability'>('dashboard')
   const [settings, setSettings] = useState<AvailabilitySettings | null>(null)
   const [dashboard, setDashboard] = useState<PartnerDashboard | null>(null)
-  const [capacity, setCapacity] = useState(20)
+  const [capacity, setCapacity] = useState(DEFAULT_VENUE_CAPACITY)
   const [hours, setHours] = useState<OperatingHour[]>([])
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
@@ -108,7 +110,7 @@ export default function PartnerF7Panel({
     getPartnerDashboard(
       actor,
       venueId,
-      { page, pageSize: 8, status: statusFilter, date: dateFilter, query: debouncedQuery },
+      { page, pageSize: PARTNER_DASHBOARD_PAGE_SIZE, status: statusFilter, date: dateFilter, query: debouncedQuery },
       controller.signal,
     )
       .then((dashboardBody) => {

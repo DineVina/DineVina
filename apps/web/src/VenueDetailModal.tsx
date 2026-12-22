@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ReservationDialog, apiFetch, groupDishesByCategory, mapSummaryToVenue } from '@dinevina/shared'
+import { RESERVATION_CANCELLATION_HOURS, ReservationDialog, apiFetch, groupDishesByCategory, mapSummaryToVenue } from '@dinevina/shared'
 import type { ApiVenueDetail, DishItem, MenuCategory, Venue } from '@dinevina/shared'
 
 export default function VenueDetailModal({
@@ -105,7 +105,7 @@ export default function VenueDetailModal({
             </div>
             {detail.maxCapacity && (
               <p className="detail-capacity-note">
-                <b>Sức chứa tối đa:</b> {detail.maxCapacity} khách · <b>Chính sách:</b> {detail.cancellationPolicy || 'Hủy miễn phí trước giờ hẹn ít nhất 2 tiếng.'}
+                <b>Sức chứa tối đa:</b> {detail.maxCapacity} khách · <b>Chính sách:</b> {detail.cancellationPolicy || `Hủy miễn phí trước giờ hẹn ít nhất ${RESERVATION_CANCELLATION_HOURS} tiếng.`}
               </p>
             )}
             <div>
@@ -216,7 +216,7 @@ export default function VenueDetailModal({
         )}
       </div>
       <div className="feature-modal-footer">
-        <span>{detail.cancellationPolicy || 'Hủy miễn phí trước giờ dùng bữa 2 tiếng'}</span>
+        <span>{detail.cancellationPolicy || `Hủy miễn phí trước giờ dùng bữa ${RESERVATION_CANCELLATION_HOURS} tiếng`}</span>
         <button type="button" className="primary-button" onClick={() => { onClose(); onBook(detail) }}>
           Kiểm tra chỗ trống
         </button>

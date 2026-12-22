@@ -1,3 +1,4 @@
+import { RESET_TOKEN_TTL_MINUTES } from '../constants'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { authIcons } from '../assets/icons'
@@ -26,7 +27,7 @@ export function ForgotPasswordForm({ request, onSent, onBack }: { request: Reset
 
   return (
     <form className="passport-body" onSubmit={submit} noValidate>
-      <p className="auth-muted">Nhập email đã đăng ký. DineVina sẽ gửi liên kết đặt lại mật khẩu, có hiệu lực trong 30 phút.</p>
+      <p className="auth-muted">Nhập email đã đăng ký. DineVina sẽ gửi liên kết đặt lại mật khẩu, có hiệu lực trong {RESET_TOKEN_TTL_MINUTES} phút.</p>
       <AuthField label="Email" name="email" type="email" autoComplete="email" placeholder="ten@email.vn" error={error} />
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}</button>
       <button className="auth-link" type="button" onClick={onBack}>← Quay lại đăng nhập</button>

@@ -1,4 +1,4 @@
-import { eventStatusLabel, eventStatusTone, formatBookingDate, getStatusMeta } from '@dinevina/shared'
+import { PARTNER_DASHBOARD_PAGE_SIZE, eventStatusLabel, eventStatusTone, formatBookingDate, getStatusMeta } from '@dinevina/shared'
 import type { PartnerDashboard } from '@dinevina/shared'
 
 export default function PartnerDashboardTab({
@@ -147,7 +147,7 @@ export default function PartnerDashboardTab({
           <span>Trang {dashboard?.reservation_queue.page ?? page}</span>
           <button
             type="button"
-            disabled={page * 8 >= reservationTotal || loading}
+            disabled={page * PARTNER_DASHBOARD_PAGE_SIZE >= reservationTotal || loading}
             onClick={() => onPageChange(page + 1)}
           >
             Sau →

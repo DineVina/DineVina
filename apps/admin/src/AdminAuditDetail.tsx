@@ -1,4 +1,5 @@
 import {
+  RESERVATION_CANCELLATION_HOURS,
   formatBookingDate,
   formatVnTimestamp,
   getActorRoleLabel,
@@ -72,7 +73,7 @@ export default function AdminAuditDetail({
               <dd>{formatVnTimestamp(detail.response_deadline)}</dd>
             </div>
             <div>
-              <dt>Hạn hủy trực tuyến (2h)</dt>
+              <dt>Hạn hủy trực tuyến ({RESERVATION_CANCELLATION_HOURS}h)</dt>
               <dd>{formatVnTimestamp(detail.cancellation_deadline)}</dd>
             </div>
             {detail.special_requests && (

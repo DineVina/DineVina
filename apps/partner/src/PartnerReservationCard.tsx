@@ -1,4 +1,5 @@
 import {
+  RESERVATION_RESPONSE_MINUTES,
   formatBookingDate,
   formatVnTimestamp,
   getActorRoleLabel,
@@ -48,7 +49,7 @@ export default function PartnerReservationCard({
           )}
           <p className="staff-deadline-line">
             {item.status === 'Pending confirmation'
-              ? `Hạn phản hồi 30p: ${formatVnTimestamp(item.response_deadline)}`
+              ? `Hạn phản hồi ${RESERVATION_RESPONSE_MINUTES}p: ${formatVnTimestamp(item.response_deadline)}`
               : `Cập nhật lúc: ${formatVnTimestamp(item.updated_at)}`}
           </p>
         </div>

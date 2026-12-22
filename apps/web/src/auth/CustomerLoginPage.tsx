@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { AuthField, AuthSplitLayout, authIcons, getPortalUrl, hasErrors, validateEmailOrPhone, validatePasswordPresent } from '@dinevina/shared'
+import { RESET_TOKEN_TTL_MINUTES, AuthField, AuthSplitLayout, authIcons, getPortalUrl, hasErrors, validateEmailOrPhone, validatePasswordPresent } from '@dinevina/shared'
 import type { FieldErrors } from '@dinevina/shared'
 import { customerBrand } from './customerBrand'
 import { ForgotForm, RegisterForm, ResetSent } from './PassportForms'
@@ -12,7 +12,7 @@ type View = 'login' | 'register' | 'forgot' | 'sent'
 const HEADINGS: Record<Exclude<View, 'login'>, [string, string]> = {
   register: ['Tạo tài khoản', 'Đặt bàn nhanh hơn với thông tin đã lưu.'],
   forgot: ['Quên mật khẩu?', 'Nhận liên kết đặt lại mật khẩu qua email.'],
-  sent: ['Kiểm tra email của bạn', 'Liên kết có hiệu lực trong 30 phút.'],
+  sent: ['Kiểm tra email của bạn', `Liên kết có hiệu lực trong ${RESET_TOKEN_TTL_MINUTES} phút.`],
 }
 
 const goHome = () => window.location.assign('/')

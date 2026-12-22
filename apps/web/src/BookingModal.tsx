@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  MAX_RESERVATION_PARTY_SIZE,
+  RESERVATION_RESPONSE_MINUTES,
   ReservationApiError, ReservationDialog, bookingDateLabel, deadlineLabel, loadAvailability,
   reservationError, reservationKey, statusLabel, submitReservation, todayInVietnam,
 } from '@dinevina/shared'
@@ -51,7 +53,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   onChangeBranch?: (criteria: BookingCriteria) => void
 }) {
   const today = todayInVietnam()
-  const maximumPartySize = Math.min(venue.maxCapacity ?? 50, 50)
+  const maximumPartySize = Math.min(venue.maxCapacity ?? MAX_RESERVATION_PARTY_SIZE, MAX_RESERVATION_PARTY_SIZE)
   const initialPartySize = Math.min(maximumPartySize, Math.max(1, initialCriteria?.partySize ?? Math.min(2, maximumPartySize)))
   const [date, setDate] = useState(initialCriteria?.date && initialCriteria.date >= today ? initialCriteria.date : today)
   const [guests, setGuests] = useState(String(initialPartySize))
@@ -355,7 +357,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                         <label>Ghi chú cho quán (không bắt buộc)
                           <textarea placeholder="Ví dụ: cần ghế trẻ em hoặc muốn ngồi ngoài trời" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
                         </label>
-                        <p className="demo-note">Bạn có thể ghi vị trí ngồi mong muốn để quán xem xét. Nhà hàng có 30 phút để phản hồi yêu cầu đặt bàn.</p>
+                        <p className="demo-note">Bạn có thể ghi vị trí ngồi mong muốn để quán xem xét. Nhà hàng có {RESERVATION_RESPONSE_MINUTES} phút để phản hồi yêu cầu đặt bàn.</p>
                         <button type="submit" className="primary-button full">{submitting ? 'Đang gửi…' : 'Gửi yêu cầu đặt bàn'}</button>
                       </fieldset>
                     </form>
