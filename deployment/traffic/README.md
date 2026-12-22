@@ -65,7 +65,7 @@ Run `docker compose -f deployment/monitoring/compose.yaml up -d` on the same
 EC2 host after confirming capacity. It joins `dinevina-dev_default` so its
 PostgreSQL monitor can reach the existing `dinevina-gcp-tunnel` at port 15432;
 the database stays on GCP and is not exposed publicly. The dashboard binds to
-`127.0.0.1:3001`. The optional HTTPS route uses the EC2 and GCP Nginx templates
+`127.0.0.1:3001`. The public status page at `/status/dinevina` displays the three monitors without login; `/dashboard` retains authenticated administration. The optional HTTPS route uses the EC2 and GCP Nginx templates
 in `deployment/monitoring/`: route the status DNS name to GCP, install an
 HTTP-only server for the ACME webroot, obtain a Let's Encrypt certificate with
 `certbot certonly --webroot -w /var/www/dinevina-status-acme -d dinevina-status.duckdns.org`,
