@@ -9,6 +9,7 @@ import {
 } from '@dinevina/shared'
 import type { ApiVenueDetail, DishItem, MenuCategory, Venue } from '@dinevina/shared'
 import { MenuPanel, OffersPanel, ReviewsPanel } from './VenueDetailPanels'
+import { venueCover } from './venueCover'
 import type { VenueTab } from './venueRoute'
 import badgeIcon from './assets/icons/badge-percent.svg'
 import checkIcon from './assets/icons/check.svg'
@@ -139,14 +140,12 @@ export default function VenueDetailPage({
           <span>{detail.price}</span>
         </p>
         <div className="venue-gallery" data-count={galleryDishes.length}>
-          {detail.image && (
-            <img
-              className="venue-gallery-main"
-              src={detail.image}
-              alt={`Không gian ${detail.name}`}
-              onError={(event) => { event.currentTarget.hidden = true }}
-            />
-          )}
+          <img
+            className="venue-gallery-main"
+            src={venueCover(detail)}
+            alt={`Không gian ${detail.name}`}
+            onError={(event) => { event.currentTarget.hidden = true }}
+          />
           {galleryDishes.map((dish) => (
             <img key={dish.id} src={dish.image_url} alt={dish.name} loading="lazy" />
           ))}

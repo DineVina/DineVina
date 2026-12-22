@@ -140,6 +140,9 @@ export const fallbackVenues: Venue[] = [
   { id: 6, name: 'Mộc Chay Garden', area: 'Phú Nhuận', cuisine: 'Món chay', price: '120K – 280K', minBudgetVnd: 120000, maxBudgetVnd: 280000, maxCapacity: 70, rating: 4.7, reviews: 298, deal: 'Giảm 12%', image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=85', tags: ['Yên tĩnh', 'Healthy'], reason: 'Thực đơn nhẹ nhàng, nhiều lựa chọn thuần chay.', address: '54 Hoa Lan, Phường 2, Phú Nhuận', hours: '07:00 – 21:30', phone: '028 3517 9090', amenities: ['Thuần chay', 'Sân vườn', 'Yên tĩnh', 'Take-away'], description: 'Không gian xanh yên tĩnh với thực đơn thuần chay cân bằng và nguyên liệu hữu cơ.' },
 ]
 
+/** Ảnh dùng khi quán chưa có cover_image; web khách thay bằng ảnh theo ẩm thực (apps/web/src/venueCover.ts). */
+export const DEFAULT_VENUE_COVER = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85'
+
 export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
   return {
     id: item.id,
@@ -157,7 +160,7 @@ export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
       item.deal_label
       || item.active_promotions?.find((p) => p.kind === 'promotion' && p.discount_label)?.discount_label
       || '',
-    image: item.cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85',
+    image: item.cover_image || DEFAULT_VENUE_COVER,
     tags: [
       ...item.amenities.slice(0, 2),
       item.max_capacity ? `Sức chứa ${item.max_capacity} khách` : '',

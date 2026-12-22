@@ -8,6 +8,7 @@ import {
 } from '@dinevina/shared'
 import type { AvailabilitySlot, BookingLocation, Reservation, ReservationRequest } from '@dinevina/shared'
 import BookingCriteriaFields from './BookingCriteriaFields'
+import { venueCover } from './venueCover'
 
 export type BookingCriteria = { date: string; partySize: number; preferredTime: string }
 
@@ -219,7 +220,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
       <div className="booking-layout">
         <aside className="booking-venue-panel" aria-label="Nhà hàng đang chọn">
           <div className="booking-venue-photo">
-            {venue.image && <img src={venue.image} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}
+            <img src={venueCover(venue)} alt="" onError={(event) => { event.currentTarget.hidden = true }} />
           </div>
           <div>
             <p className="eyebrow">{isDemo ? 'Mô phỏng đặt bàn' : 'Đặt bàn'}</p>
