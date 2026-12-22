@@ -23,6 +23,7 @@ hướng vẫn như cũ:
 | Hero | Bộ lọc ("Lọc nhanh") gắn liền dưới thanh tìm kiếm, trong cùng một thẻ. `DiscoveryFilters` được truyền vào `HeroSection` qua `children`. |
 | Banner | Banner ưu đãi và Dine AI có ảnh, tiêu đề in hoa. |
 | Thẻ nhà hàng | Ảnh bo góc lớn, điểm đánh giá trên ảnh, tên in hoa, hàng giá, tiện ích, lý do phù hợp và hai nút ở cuối thẻ. |
+| Ưu đãi đang có hiệu lực | Thẻ chỉ còn ảnh, mức giảm, quán, tiêu đề (tối đa 2 dòng) và hạn dùng. Mô tả và điều kiện xem trong popup nhà hàng: bấm "Xem nhà hàng" mở thẳng tab Ưu đãi. |
 | Đặt tiệc / Đối tác / Footer | Bố cục ảnh + nội dung, ba bước có số lớn, thẻ đối tác màu đỏ, footer nền tối. |
 | Popup chi tiết nhà hàng | Tiêu đề, ảnh, tab gạch chân, thẻ thông tin (thêm thẻ sức chứa), tiện ích dạng danh sách đánh dấu, thẻ "Đặt bàn" bên phải. |
 | Popup đặt bàn | Thanh tiến trình 3 bước, ô khung giờ 4 cột (giờ đã qua hoặc hết chỗ có gạch ngang). |

@@ -191,13 +191,28 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 }
 .venue-footer .detail-link:hover { color: var(--v2-red); }
 
-/* ---------- Ưu đãi đã kiểm duyệt ---------- */
-.live-promo-card { border-radius: 16px; border-color: var(--v2-line); box-shadow: none; }
-.live-promo-discount { border-radius: 8px; background: var(--v2-red); font-size: .875rem; font-weight: 700; }
-.live-promo-venue { color: var(--v2-muted); font-size: .8125rem; font-weight: 500; }
-.live-promo-card h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.33; color: var(--v2-ink); }
-.live-promo-desc, .live-promo-conditions { color: var(--v2-muted); font-size: .875rem; line-height: 1.43; }
-.live-promo-footer .detail-link { color: var(--v2-red-dark); font-size: .875rem; font-weight: 600; }
+/* ---------- Ưu đãi đã kiểm duyệt (component v2/Promo Card) ---------- */
+.live-promos-section { padding-top: 72px; }
+.live-promo-grid { gap: 24px; }
+.live-promo-card { border-color: var(--v2-line); border-radius: 16px; box-shadow: none; transition: box-shadow .2s ease; }
+.live-promo-card:hover { box-shadow: var(--v2-shadow-card); }
+.live-promo-media { height: 184px; }
+.live-promo-discount { top: 16px; left: 16px; padding: 6px 12px; border-radius: 8px; background: var(--v2-red); font-size: .875rem; font-weight: 700; }
+.live-promo-body { gap: 8px; padding: 18px 20px 20px; }
+.live-promo-venue { overflow: hidden; color: var(--v2-muted); font-size: .8125rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.live-promo-body h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--v2-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 24px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.live-promo-footer { padding-top: 8px; border-top: 0; color: var(--v2-muted); font-size: .8125rem; }
+.live-promo-footer span { white-space: nowrap; }
+.live-promo-footer .detail-link { width: auto; margin: 0; color: var(--v2-red-dark); font-size: .875rem; font-weight: 600; white-space: nowrap; }
 
 /* ---------- Đặt tiệc ---------- */
 .event-section { background: var(--v2-tile); color: var(--v2-ink-deep); padding: 88px 0; }

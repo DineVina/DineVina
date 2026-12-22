@@ -71,6 +71,7 @@ function App() {
   const [heroTime, setHeroTime] = useState('')
   const [bookingDiscovery, setBookingDiscovery] = useState<{ criteria: BookingCriteria; excludeVenueId?: string } | null>(null)
   const [detailVenue, setDetailVenue] = useState<Venue | null>(null)
+  const [detailFromPromo, setDetailFromPromo] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -235,6 +236,7 @@ function App() {
   }
   const openPromoVenue = (promo: PublicPromotion) => {
     const matched = venuesData.find((v) => v.id === promo.venue_id)
+    setDetailFromPromo(true)
     setDetailVenue(matched ?? promoToVenue(promo))
   }
   const openWorkspace = (reservationId: string | null = null) => {
@@ -389,7 +391,7 @@ function App() {
           />
         </Suspense>
       )}
-      {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
+      {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} initialTab={detailFromPromo ? 'offers' : 'info'} onClose={() => { setDetailVenue(null); setDetailFromPromo(false) }} onBook={openBooking} /></Suspense>}
       {eventOpen && (
         <Suspense fallback={null}>
           <EventBookingModal

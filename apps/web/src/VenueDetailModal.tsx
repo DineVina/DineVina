@@ -6,12 +6,14 @@ export default function VenueDetailModal({
   venue,
   onClose,
   onBook,
+  initialTab = 'info',
 }: {
   venue: Venue
   onClose: () => void
   onBook: (venue: Venue) => void
+  initialTab?: 'info' | 'offers'
 }) {
-  const [tab, setTab] = useState<'info' | 'menu' | 'offers' | 'reviews'>('info')
+  const [tab, setTab] = useState<'info' | 'menu' | 'offers' | 'reviews'>(initialTab)
   const [detail, setDetail] = useState<Venue>(venue)
   const [loadingDetail, setLoadingDetail] = useState(typeof venue.id === 'string')
 
