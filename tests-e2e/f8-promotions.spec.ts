@@ -89,7 +89,7 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await expect(adminCardV2).toContainText('Đã duyệt')
     await expect(adminCardV2).toContainText('Đang công khai')
 
-    // 5. Customer sees V2 on Homepage and in Venue Detail modal -> Ưu đãi tab
+    // 5. Customer sees V2 on Homepage and on the Venue Detail page (/nha-hang/:id) -> Ưu đãi tab
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
     const homePromo = page.locator('.live-promo-card', { hasText: titleV2 })
     await expect(homePromo).toBeVisible()
@@ -98,11 +98,13 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     await testInfo.attach('f8-approved-offer-public', { path: homePromoEvidence, contentType: 'image/png' })
     await homePromo.getByRole('button', { name: 'Xem nhà hàng →' }).click()
 
-    const detailDialog = page.getByRole('dialog', { name: /Chi tiết Nhà Hàng Việt Xưa Sài Gòn/ })
-    await expect(detailDialog).toBeVisible()
-    await detailDialog.getByRole('tab', { name: /Ưu đãi/ }).click()
-    await expect(detailDialog.locator('.promo-detail-card', { hasText: titleV2 })).toBeVisible()
-    await detailDialog.getByRole('button', { name: 'Đóng' }).click()
+    await expect(page).toHaveURL(/\/nha-hang\/.+\?tab=uu-dai$/)
+    const detailPage = page.getByRole('main', { name: /Chi tiết Nhà Hàng Việt Xưa Sài Gòn/ })
+    await expect(detailPage).toBeVisible()
+    await expect(detailPage.getByRole('tab', { name: /Ưu đãi/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(detailPage.locator('.promo-detail-card', { hasText: titleV2 })).toBeVisible()
+    await detailPage.getByRole('navigation', { name: 'Đường dẫn' }).getByRole('button', { name: 'Khám phá' }).click()
+    await expect(page).toHaveURL(WEB_URL.replace(/\/$/, '') + '/')
 
     // 6. Partner edits approved promotion to V3 -> V2 remains public while V3 is pending!
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
