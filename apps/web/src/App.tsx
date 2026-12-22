@@ -81,6 +81,7 @@ function App() {
   const [userName, setUserName] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [restoringSession, setRestoringSession] = useState(true)
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
 
@@ -96,6 +97,13 @@ function App() {
     })
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    if (restoringSession || !pendingAction) return
+    setPendingAction(null)
+    if (userName) pendingAction()
+    else setAccountOpen(true)
+  }, [pendingAction, restoringSession, userName])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query), 200)
@@ -178,7 +186,12 @@ function App() {
   }
 
   const unreadCount = notifications.filter((item) => !item.read).length
-  const requireAccount = (action: () => void) => (userName ? action() : setAccountOpen(true))
+  // Trang hiện ngay khi còn đang kiểm tra phiên; thao tác cần đăng nhập được giữ lại đến khi biết kết quả.
+  const requireAccount = (action: () => void) => {
+    if (restoringSession) setPendingAction(() => action)
+    else if (userName) action()
+    else setAccountOpen(true)
+  }
   const addNotification = (title: string, message: string) => setNotifications((items) => [{ id: Date.now(), title, message, read: false }, ...items])
   const bookingVenues = bookingDiscovery?.excludeVenueId
     ? filteredVenues.filter((venue) => venue.id !== bookingDiscovery.excludeVenueId
@@ -285,8 +298,6 @@ function App() {
     </Suspense>
   )
 
-  if (restoringSession) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>
-
   if (isAboutPage) {
     return (
       <div className="app-shell about-page">
@@ -297,6 +308,7 @@ function App() {
           onNotifications={() => setNotificationsOpen((value) => !value)}
           userName={userName}
           unreadCount={unreadCount}
+          restoring={restoringSession}
         />
         <main><AboutContent /></main>
         <CustomerFooter onWorkspace={() => requireAccount(() => openWorkspace())} />
@@ -309,7 +321,7 @@ function App() {
 
   return (
     <div id="top" className="app-shell">
-      <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} />
+      <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} restoring={restoringSession} />
 
       {venueRoute ? (
         <Suspense fallback={<main className="venue-page" />}>
@@ -392,7 +404,7 @@ function App() {
           <BookingFlow
             key={bookingVenue.id} venue={bookingVenue} demoLocations={activeBranchDemo ? demoLocations : undefined}
             initialCriteria={bookingDiscovery?.criteria} customer={customer} signedIn={Boolean(userName)} visible={!accountOpen}
-            onClose={() => { setSelectedVenue(null); setBranchDemoOpen(false) }} onSignIn={() => setAccountOpen(true)}
+            onClose={() => { setSelectedVenue(null); setBranchDemoOpen(false) }} onSignIn={() => (restoringSession ? requireAccount(() => {}) : setAccountOpen(true))}
             onFindOther={findOtherVenue} onTrack={(id) => { setSelectedVenue(null); openWorkspace(id) }}
           />
         </Suspense>

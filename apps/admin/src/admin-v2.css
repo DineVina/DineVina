@@ -119,7 +119,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .av2-btn-success { background: var(--av2-green); color: white; }
 .av2-btn-success:hover:not(:disabled) { background: #264a3c; }
 .av2-btn-danger { border-color: var(--av2-red); background: white; color: var(--av2-red); }
-.av2-btn-danger:hover:not(:disabled) { background: var(--av2-red-tint); }
+.av2-btn-danger:hover:not(:disabled) { background: var(--av2-red-tint); color: var(--av2-red-dark); }
 .av2-btn-ghost { border-color: var(--av2-line); background: white; color: var(--av2-ink); }
 .av2-btn-ghost:hover:not(:disabled) { border-color: var(--av2-ink); }
 
@@ -304,6 +304,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .av2-table th[scope='row'] { font-weight: 700; white-space: nowrap; }
 .av2-table td small { display: block; color: var(--av2-muted); font-size: 12px; }
 .av2-table tr.selected { background: var(--av2-red-tint); }
+.av2-table tr.selected .av2-link-btn.av2-link-red { color: var(--av2-red-dark); }
 .av2-audit { display: grid; gap: 12px; padding: 20px; }
 .av2-audit-body { display: grid; gap: 14px; }
 .av2-audit-body h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; }

@@ -620,6 +620,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   .passport-modal .auth-link, .passport-modal .passport-tabs button, .recommender-chip,
   .reservation-row-actions .outline-button, .pasgo-filter-bar select,
   .reservation-dialog.recommender-modal input:not([type='checkbox']):not([type='radio']), .recommender-modal select, .booking-modal .booking-party input { min-height: 40px; }
+  .reservation-dialog .outline-button, .reservation-dialog .chip, .reservation-dialog .icon-link, .booking-picker-choice { min-height: 40px; }
   .site-header > .brand, .customer-footer-brand .brand, .customer-footer nav a, .customer-footer-contact a, .back-home-link { display: inline-flex; align-items: center; min-height: 40px; }
   .venue-breadcrumb, .venue-breadcrumb ol { align-items: center; }
   .customer-footer nav a { min-width: 40px; }

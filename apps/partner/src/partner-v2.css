@@ -112,7 +112,7 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
 .pv2-shell .outline-button { border-radius: 12px; border-color: var(--pv2-line); color: var(--pv2-ink); }
 .pv2-shell .outline-button:hover { border-color: var(--pv2-ink); color: var(--pv2-ink); }
 .pv2-shell .outline-button.danger { border-color: var(--pv2-red); color: var(--pv2-red); }
-.pv2-shell .outline-button.danger:hover { background: var(--pv2-red-tint); }
+.pv2-shell .outline-button.danger:hover { background: var(--pv2-red-tint); color: var(--pv2-red-dark); }
 .pv2-shell .status-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--pv2-grey-tint); color: var(--pv2-ink-2); font-size: 12px; line-height: 18px; font-weight: 700; }
 .pv2-shell .status-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pv2-shell .status-chip.pending { background: var(--pv2-amber-tint); color: var(--pv2-amber); }

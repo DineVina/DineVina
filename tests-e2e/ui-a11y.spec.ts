@@ -108,4 +108,34 @@ test.describe('UI/UX & a11y (#53)', () => {
     await expect(page.getByRole('alert')).toContainText('Không tải được hàng chờ')
     await expect(page.getByText('Không có yêu cầu đặt bàn nào khớp với bộ lọc hiện tại.')).toHaveCount(0)
   })
+
+  for (const signedIn of [false, true]) {
+    test(`trang chủ hiện ngay khi còn kiểm tra phiên (${signedIn ? 'đã' : 'chưa'} đăng nhập)`, async ({ page }) => {
+      if (signedIn) {
+        await page.goto('/')
+        await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+        await signInCustomer(page, 'minhanh@dinevina.vn')
+        await expect(page.getByRole('button', { name: 'Lịch của tôi' })).toBeVisible()
+      }
+      let release = () => {}
+      const held = new Promise<void>((resolve) => { release = resolve })
+      await page.route('**/api/auth/session', async (route) => {
+        await held
+        await route.continue()
+      })
+      await page.goto('/')
+      await expect(page.locator('.hero-title-accent')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Tài khoản', exact: true })).toBeDisabled()
+      await page.getByRole('button', { name: /Gửi yêu cầu đặt tiệc/ }).first().click()
+      await expect(page.locator('dialog[open]')).toHaveCount(0)
+      release()
+      const eventDialog = page.getByRole('dialog', { name: 'Gửi yêu cầu đặt tiệc' })
+      if (signedIn) {
+        await expect(eventDialog).toBeVisible()
+      } else {
+        await expect(page.locator('dialog[open]')).toBeVisible()
+        await expect(eventDialog).toHaveCount(0)
+      }
+    })
+  }
 })
