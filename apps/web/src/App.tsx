@@ -25,6 +25,7 @@ import LivePromotionsSection from './LivePromotionsSection'
 import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
+import { useVenueRoute } from './venueRoute'
 import { demoLocations } from './branchBookingDemo'
 import {
   initialNotifications, promoToVenue, useRevealOnScroll,
@@ -41,7 +42,7 @@ const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
 const EventBookingModal = lazy(() => import('./EventBookingModal'))
 const RecommenderModal = lazy(() => import('./RecommenderModal'))
-const VenueDetailModal = lazy(() => import('./VenueDetailModal'))
+const VenueDetailPage = lazy(() => import('./VenueDetailPage'))
 const WorkspaceModal = lazy(() => import('./WorkspaceModal'))
 
 function App() {
@@ -70,7 +71,7 @@ function App() {
   const bookingVenue = activeBranchDemo ? demoLocations[0] : selectedVenue
   const [heroTime, setHeroTime] = useState('')
   const [bookingDiscovery, setBookingDiscovery] = useState<{ criteria: BookingCriteria; excludeVenueId?: string } | null>(null)
-  const [detailVenue, setDetailVenue] = useState<Venue | null>(null)
+  const { venueRoute, openVenue, leaveVenue } = useVenueRoute()
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -235,7 +236,7 @@ function App() {
   }
   const openPromoVenue = (promo: PublicPromotion) => {
     const matched = venuesData.find((v) => v.id === promo.venue_id)
-    setDetailVenue(matched ?? promoToVenue(promo))
+    openVenue(matched ?? promoToVenue(promo), 'offers')
   }
   const openWorkspace = (reservationId: string | null = null) => {
     setWorkspaceReservationId(reservationId)
@@ -309,28 +310,33 @@ function App() {
     <div id="top" className="app-shell">
       <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} />
 
+      {venueRoute ? (
+        <Suspense fallback={<main className="venue-page" />}>
+          <VenueDetailPage venueId={venueRoute.id} venue={venueRoute.venue} initialTab={venueRoute.tab} onBack={leaveVenue} onBook={openBooking} />
+        </Suspense>
+      ) : (
       <main>
         <HeroSection
           query={query} area={area} districtOptions={availableFilters?.districts ?? DEFAULT_DISTRICTS}
           heroTime={heroTime} loadingVenues={loadingVenues}
           apiConnected={apiConnected} resultCount={totalVenues}
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
-        />
+        >
+          <DiscoveryFilters
+            priceRange={priceRange} cuisine={cuisine}
+            cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
+            offer={offer} amenity={amenity}
+            amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
+            sort={sort} activeFilters={activeFilters}
+            onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
+            onOfferChange={setOffer} onAmenityChange={setAmenity}
+            onSortChange={setSort} onClearFilters={clearFilters}
+          />
+        </HeroSection>
 
         <PromoCardsSection
           onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
           onOpenAssistant={() => setAssistantOpen(true)}
-        />
-
-        <DiscoveryFilters
-          priceRange={priceRange} cuisine={cuisine}
-          cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
-          offer={offer} amenity={amenity}
-          amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
-          sort={sort} activeFilters={activeFilters}
-          onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
-          onOfferChange={setOffer} onAmenityChange={setAmenity}
-          onSortChange={setSort} onClearFilters={clearFilters}
         />
 
         <LivePromotionsSection onSelectPromotion={openPromoVenue} />
@@ -346,7 +352,7 @@ function App() {
           {loadingVenues ? (
             <div className="empty-state" role="status"><span>◷</span><h3>Đang tải danh sách nhà hàng…</h3><p>Vui lòng chờ trong giây lát.</p></div>
           ) : bookingVenues.length > 0 ? (
-            <div className="venue-grid">{bookingVenues.map((venue) => <VenueCard key={venue.id} venue={venue} onBook={openBooking} onDetail={setDetailVenue} />)}</div>
+            <div className="venue-grid">{bookingVenues.map((venue) => <VenueCard key={venue.id} venue={venue} onBook={openBooking} onDetail={(venue) => openVenue(venue)} />)}</div>
           ) : (
             <div className="empty-state" role={apiConnected ? 'status' : 'alert'}>
               <span>⌕</span>
@@ -365,6 +371,7 @@ function App() {
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />
         <PartnerCtaSection partnerUrl={getPortalUrl('partner')} />
       </main>
+      )}
 
       <SiteFooter />
       <button type="button" className="ai-fab" onClick={() => setAssistantOpen((value) => !value)} aria-label="Mở trợ lý AI">✦</button>
@@ -374,7 +381,7 @@ function App() {
           <RecommenderModal
             onClose={() => setAssistantOpen(false)}
             onBookItem={bookFromRecommendation}
-            onInspectVenue={(venue) => { setAssistantOpen(false); setDetailVenue(venue) }}
+            onInspectVenue={(venue) => { setAssistantOpen(false); openVenue(venue) }}
             onApplyF3Fallback={applyF3Fallback}
           />
         </Suspense>
@@ -389,7 +396,6 @@ function App() {
           />
         </Suspense>
       )}
-      {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
       {eventOpen && (
         <Suspense fallback={null}>
           <EventBookingModal

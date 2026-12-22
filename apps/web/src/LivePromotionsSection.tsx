@@ -65,10 +65,6 @@ export default function LivePromotionsSection({
               <div className="live-promo-body">
                 <p className="live-promo-venue">{promo.venue_name} · {promo.venue_district}</p>
                 <h3>{promo.title}</h3>
-                {promo.description && <p className="live-promo-desc">{promo.description}</p>}
-                {promo.conditions && (
-                  <p className="live-promo-conditions"><b>Điều kiện:</b> {promo.conditions}</p>
-                )}
                 <div className="live-promo-footer">
                   <span>Hạn dùng: {promo.ends_at_vn}</span>
                   <button

@@ -1,6 +1,4 @@
-import type { FormEvent } from 'react'
-import '@fontsource/lora/latin-500.css'
-import '@fontsource/lora/vietnamese-500.css'
+import type { FormEvent, ReactNode } from 'react'
 import './home-hero.css'
 import { DEFAULT_AREA, ensureOptionIncluded } from './venueFilters'
 
@@ -16,6 +14,7 @@ export default function HeroSection({
   onAreaChange,
   onHeroTimeChange,
   onSubmit,
+  children,
 }: {
   query: string
   area: string
@@ -28,6 +27,7 @@ export default function HeroSection({
   onAreaChange: (value: string) => void
   onHeroTimeChange: (value: string) => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  children?: ReactNode
 }) {
   const districts = ensureOptionIncluded(districtOptions, area, DEFAULT_AREA)
   return (
@@ -80,6 +80,7 @@ export default function HeroSection({
           Tìm bàn
         </button>
       </form>
+      {children}
       <p className="hero-availability" role="status">
         {loadingVenues
           ? 'Đang tải danh sách nhà hàng…'

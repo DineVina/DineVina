@@ -129,7 +129,8 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(customerCard).toBeVisible()
 
     await customerCard.getByRole('button', { name: /Xem chi tiết/ }).click()
-    const detailDialog = page.getByRole('dialog', { name: new RegExp(venueV2) })
+    await expect(page).toHaveURL(/\/nha-hang\//)
+    const detailDialog = page.getByRole('main', { name: new RegExp(venueV2) })
     await expect(detailDialog).toBeVisible()
     await expect(detailDialog).toContainText('68 Hai Bà Trưng')
     await expect(detailDialog).toContainText('028 3822 7766')
