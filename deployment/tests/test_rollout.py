@@ -1,5 +1,4 @@
-"""Exercise rollout state transitions without credentials or a Docker daemon."""
-
+"""Exercise traffic switch and failure handling without a Docker daemon."""
 import os
 import pathlib
 import subprocess
@@ -7,133 +6,121 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-ROLLOUT = ROOT / "deployment" / "rollout.sh"
-COMPOSE = ROOT / "deployment" / "compose.prod.yaml"
-FIRST = "a" * 40
-SECOND = "b" * 40
+SHA = "b" * 40
+OLD = "a" * 40
 
 
 class RolloutTest(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        root = pathlib.Path(self.temp.name)
-        self.home = root / "home"
-        self.home.mkdir()
-        self.state = self.home / ".dinevina"
-        self.state.mkdir()
-        (self.state / ".env").write_text("test=only\n")
-        self.log = root / "docker.log"
-        bindir = root / "bin"
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = pathlib.Path(self.tmp.name)
+        self.home = base / "home"
+        self.root = self.home / ".dinevina"
+        (self.root / "traffic").mkdir(parents=True)
+        incoming = self.root / "incoming" / SHA
+        incoming.mkdir(parents=True)
+        (incoming / "compose.slot.yaml").write_text((ROOT / "deployment/traffic/compose.slot.yaml").read_text())
+        old = self.root / "releases" / OLD
+        old.mkdir(parents=True)
+        (old / "compose.prod.yaml").write_text("services: {}\n")
+        (self.root / "current").write_text(OLD + "\n")
+        (self.root / "traffic/legacy.sha").write_text(OLD + "\n")
+        (self.root / ".env").write_text("ignored=1\n")
+        self.config = self.root / "traffic/default.conf"
+        self.config.write_text("    proxy_pass http://127.0.0.1:8080;\n    add_header X-DineVina-Upstream 8080 always;\n")
+        self.log = base / "log"
+        bindir = base / "bin"
         bindir.mkdir()
         docker = bindir / "docker"
-        docker.write_text(
-            '#!/usr/bin/env bash\n'
-            'printf "%s %s\\n" "$IMAGE_TAG" "$*" >> "$MOCK_LOG"\n'
-            'if [[ "$1" == login ]]; then\n'
-            '  cat >/dev/null\n'
-            '  printf "%s" "$DOCKER_CONFIG" > "$MOCK_LOGIN_DIR"\n'
-            '  printf "temporary credentials" > "$DOCKER_CONFIG/config.json"\n'
-            '  [[ "${FAIL_LOGIN:-0}" != 1 ]]\n'
-            '  exit\n'
-            'fi\n'
-            'if [[ "$*" == *"config --services"* && "${OLD_WEB_TAG:-none}" == "$IMAGE_TAG" ]]; then printf "web\\napi\\ndb\\n"; fi\n'
-            'if [[ "$IMAGE_TAG" == "$FAIL_TAG" && "$*" == *" $FAIL_COMMAND"* ]]; then exit 1; fi\n'
-        )
+        docker.write_text('''#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$MOCK_LOG"
+if [[ "$1" == login ]]; then cat >/dev/null; printf token > "$DOCKER_CONFIG/config.json"; fi
+if [[ "$*" == *" ${FAIL_DOCKER:-never}"* ]]; then exit 1; fi
+''')
         docker.chmod(0o755)
+        curl = bindir / "curl"
+        curl.write_text(r'''#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$MOCK_LOG"
+headers=''
+while (( $# )); do
+  if [[ "$1" == -D ]]; then headers=$2; shift 2; else url=$1; shift; fi
+done
+if [[ "$url" == *"127.0.0.1:18081"* && "${FAIL_CANDIDATE:-0}" == 1 ]]; then exit 1; fi
+if [[ -n "$headers" ]]; then
+  port=$(sed -n 's/.*proxy_pass http:\/\/127.0.0.1:\([0-9]*\);/\1/p' "$HOME/.dinevina/traffic/default.conf")
+  if [[ "$port" != 8080 && "${FAIL_PUBLIC:-0}" == 1 ]]; then exit 1; fi
+  printf 'X-DineVina-Upstream: %s\r\n' "$port" > "$headers"
+fi
+''')
+        curl.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), PATH=f"{bindir}:{os.environ['PATH']}",
-                        MOCK_LOG=str(self.log), MOCK_LOGIN_DIR=str(root / "login-dir"),
-                        FAIL_TAG="none", FAIL_COMMAND="none")
-        for sha in (FIRST, SECOND):
-            incoming = self.state / "incoming" / sha
-            incoming.mkdir(parents=True)
-            (incoming / "compose.prod.yaml").write_text(COMPOSE.read_text())
+                        MOCK_LOG=str(self.log), DINEVINA_DRAIN_SECONDS="0")
 
-    def rollout(self, sha, registry_user=None):
-        args = ["bash", str(ROLLOUT), "example/repo", sha]
-        if registry_user:
-            args.append(registry_user)
-        return subprocess.run(args, input="test-token", env=self.env,
-                              capture_output=True, text=True, check=False)
+    def run_rollout(self):
+        return subprocess.run(["bash", str(ROOT / "deployment/rollout.sh"), "example/repo", SHA],
+                              env=self.env, capture_output=True, text=True, check=False)
 
-    def test_temporary_registry_credentials_are_removed(self):
-        result = self.rollout(FIRST, "example")
+    def test_switch_checks_health_before_stopping_old_backend(self):
+        result = self.run_rollout()
         self.assertEqual(result.returncode, 0, result.stderr)
-        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
-        self.assertFalse(pathlib.Path(login_dir).exists())
-        self.assertNotIn("test-token", result.stdout + result.stderr + self.log.read_text())
-
-    def test_failed_login_cleans_credentials_before_changing_containers(self):
-        self.env["FAIL_LOGIN"] = "1"
-        result = self.rollout(FIRST, "example")
-        self.assertNotEqual(result.returncode, 0)
-        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
-        self.assertFalse(pathlib.Path(login_dir).exists())
-        self.assertNotIn(" compose ", self.log.read_text())
-
-    def test_failed_rollout_also_cleans_registry_credentials(self):
-        self.env.update(FAIL_TAG=FIRST, FAIL_COMMAND="up")
-        result = self.rollout(FIRST, "example")
-        self.assertNotEqual(result.returncode, 0)
-        login_dir = pathlib.Path(self.env["MOCK_LOGIN_DIR"]).read_text()
-        self.assertFalse(pathlib.Path(login_dir).exists())
-        self.assertIn(" stop api", self.log.read_text())
-
-    def test_failed_rollout_restores_last_successful_release(self):
-        self.assertEqual(self.rollout(FIRST).returncode, 0)
-        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="up")
-        result = self.rollout(SECOND)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
         lines = self.log.read_text().splitlines()
-        self.assertTrue(any(line.startswith(FIRST) and " up -d --wait" in line for line in lines[3:]))
+        candidate = next(i for i, line in enumerate(lines) if "127.0.0.1:18081/api/health" in line)
+        reload = next(i for i, line in enumerate(lines) if "nginx -s reload" in line)
+        public = max(i for i, line in enumerate(lines) if "https://dinevina.duckdns.org/api/health" in line)
+        stopped = next(i for i, line in enumerate(lines) if " stop api" in line)
+        self.assertLess(candidate, reload)
+        self.assertLess(reload, public)
+        self.assertLess(public, stopped)
+        self.assertEqual((self.root / "current").read_text().strip(), SHA)
+        self.assertIn('127.0.0.1:18081', self.config.read_text())
 
-    def test_rollback_does_not_start_legacy_database(self):
-        self.assertEqual(self.rollout(FIRST).returncode, 0)
-        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="up")
-        self.assertNotEqual(self.rollout(SECOND).returncode, 0)
-        lines = self.log.read_text().splitlines()
-        rollback = [line for line in lines if line.startswith(FIRST) and " up -d --wait" in line][-1]
-        self.assertIn("--no-deps api", rollback)
-        self.assertNotIn(" db", rollback)
+    def test_second_rollout_switches_to_other_slot(self):
+        self.assertEqual(self.run_rollout().returncode, 0)
+        next_sha = "c" * 40
+        incoming = self.root / "incoming" / next_sha
+        incoming.mkdir(parents=True)
+        (incoming / "compose.slot.yaml").write_text((ROOT / "deployment/traffic/compose.slot.yaml").read_text())
+        result = subprocess.run(["bash", str(ROOT / "deployment/rollout.sh"), "example/repo", next_sha],
+                                env=self.env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('127.0.0.1:18082', self.config.read_text())
+        self.assertEqual((self.root / 'current').read_text().strip(), next_sha)
+        self.assertIn('dinevina-blue', self.log.read_text())
 
-    def test_migration_failure_leaves_running_release_untouched(self):
-        self.assertEqual(self.rollout(FIRST).returncode, 0)
-        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="run")
-        result = self.rollout(SECOND)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
-        lines = self.log.read_text().splitlines()
-        self.assertFalse(any(line.startswith(SECOND) and " up " in line for line in lines))
+    def test_slot_configuration_preserves_api_environment(self):
+        base = (ROOT / 'deployment/compose.prod.yaml').read_text()
+        expected = base.replace('${WEB_PORT:-8080}:8000', '127.0.0.1:${SLOT_PORT:?SLOT_PORT is required}:8000')
+        expected += '\nnetworks:\n  default:\n    external: true\n    name: dinevina-dev_default\n'
+        self.assertEqual((ROOT / 'deployment/traffic/compose.slot.yaml').read_text(), expected)
 
-    def test_failed_pull_leaves_running_release_unchanged(self):
-        self.assertEqual(self.rollout(FIRST).returncode, 0)
-        self.env.update(FAIL_TAG=SECOND, FAIL_COMMAND="pull")
-        self.assertNotEqual(self.rollout(SECOND).returncode, 0)
-        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
-        lines = self.log.read_text().splitlines()
-        self.assertFalse(any(line.startswith(SECOND) and " up " in line for line in lines))
+    def test_registry_credentials_are_removed(self):
+        result = subprocess.run(["bash", str(ROOT / "deployment/rollout.sh"), "example/repo", SHA, "example"],
+                                input="private-token", env=self.env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(list(self.root.glob('registry.*')))
+        self.assertNotIn('private-token', result.stdout + result.stderr + self.log.read_text())
 
-    def test_web_port_transition_rolls_back_after_api_failure(self):
-        self.assertEqual(self.rollout(FIRST).returncode, 0)
-        self.env.update(OLD_WEB_TAG=FIRST, FAIL_TAG=SECOND, FAIL_COMMAND="up")
-        result = self.rollout(SECOND)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual((self.state / "current").read_text().strip(), FIRST)
-        lines = self.log.read_text().splitlines()
-        stopped = next(i for i, line in enumerate(lines) if line.startswith(FIRST) and " stop web" in line)
-        attempted = next(i for i, line in enumerate(lines) if line.startswith(SECOND) and " up -d --wait" in line)
-        restored = next(i for i, line in enumerate(lines[attempted + 1:], attempted + 1)
-                        if line.startswith(FIRST) and " up -d --wait" in line)
-        self.assertLess(stopped, attempted)
-        self.assertGreater(restored, attempted)
+    def test_unhealthy_candidate_preserves_old_backend(self):
+        self.env['FAIL_CANDIDATE'] = '1'
+        self.assertNotEqual(self.run_rollout().returncode, 0)
+        self.assertIn('127.0.0.1:8080', self.config.read_text())
+        self.assertNotIn(' stop api', self.log.read_text())
+        self.assertEqual((self.root / 'current').read_text().strip(), OLD)
 
-    def test_first_rollout_failure_stops_application(self):
-        self.env.update(FAIL_TAG=FIRST, FAIL_COMMAND="up")
-        self.assertNotEqual(self.rollout(FIRST).returncode, 0)
-        self.assertFalse((self.state / "current").exists())
-        self.assertIn(" stop api", self.log.read_text())
+    def test_failed_public_health_restores_proxy_and_keeps_old(self):
+        self.env['FAIL_PUBLIC'] = '1'
+        self.assertNotEqual(self.run_rollout().returncode, 0)
+        self.assertIn('127.0.0.1:8080', self.config.read_text())
+        self.assertEqual(self.log.read_text().count('nginx -s reload'), 2)
+        self.assertNotIn(' stop api', self.log.read_text())
+
+    def test_migration_failure_does_not_start_candidate(self):
+        self.env['FAIL_DOCKER'] = 'run'
+        self.assertNotEqual(self.run_rollout().returncode, 0)
+        self.assertNotIn(' up -d', self.log.read_text())
+        self.assertIn('127.0.0.1:8080', self.config.read_text())
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

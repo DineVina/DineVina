@@ -7,58 +7,88 @@ sha=${2:?commit SHA required}
 root="$HOME/.dinevina"
 incoming="$root/incoming/$sha"
 release="$root/releases/$sha"
-[[ -f "$root/.env" && -f "$incoming/compose.prod.yaml" ]]
+config="$root/traffic/default.conf"
+if [[ ! -f "$root/.env" || ! -f "$incoming/compose.slot.yaml" || ! -f "$config" || ! -f "$root/current" ]]; then
+  echo 'Missing rollout prerequisites; complete the traffic proxy setup first.' >&2
+  exit 1
+fi
+exec 9>"$root/rollout.lock"
+flock -n 9 || { echo 'Another rollout is running.' >&2; exit 1; }
+old_port=$(sed -n 's/^[[:space:]]*proxy_pass http:\/\/127\.0\.0\.1:\([0-9]*\);$/\1/p' "$config")
+case "$old_port" in
+  8080|18082) new_port=18081; slot=blue ;;
+  18081) new_port=18082; slot=green ;;
+  *) echo 'Unknown active upstream; refusing deployment.' >&2; exit 1 ;;
+esac
+# The external route must already pass through the stable proxy; otherwise a
+# successful local switch could take the public service offline.
+headers=$(mktemp "$root/headers.XXXXXXXX")
+cleanup() { rm -f "$headers"; [[ -z "${registry_config:-}" ]] || rm -rf "$registry_config"; }
+trap cleanup EXIT
+curl --fail --silent --show-error --max-time 20 -D "$headers" -o /dev/null https://dinevina.duckdns.org/api/health
+tr -d '\r' < "$headers" | grep -Eiq "^X-DineVina-Upstream: $old_port$" || { echo 'Public API is not routed through the expected proxy.' >&2; exit 1; }
 mkdir -p "$release"
-cp "$incoming/compose.prod.yaml" "$release/compose.prod.yaml"
-export IMAGE_REPOSITORY="$repo" IMAGE_TAG="$sha"
+cp "$incoming/compose.slot.yaml" "$release/compose.slot.yaml"
+export IMAGE_REPOSITORY="$repo" IMAGE_TAG="$sha" SLOT_PORT="$new_port"
 if [[ -n "${3:-}" ]]; then
   registry_user=$3
   [[ "$registry_user" =~ ^[a-zA-Z0-9-]+(\[bot\])?$ ]]
   registry_config=$(mktemp -d "$root/registry.XXXXXXXX")
-  cleanup_registry() {
-    rm -f "$registry_config/config.json"
-    rmdir "$registry_config"
-  }
-  trap cleanup_registry EXIT
   export DOCKER_CONFIG="$registry_config"
   docker login ghcr.io --username "$registry_user" --password-stdin
 fi
 compose() {
-  docker compose --project-name dinevina-dev --env-file "$root/.env" -f "$1/compose.prod.yaml" "${@:2}"
+  docker compose --project-name "dinevina-$1" --env-file "$root/.env" -f "$2/compose.slot.yaml" "${@:3}"
 }
-# Download before touching the running containers.
-compose "$release" config --quiet
-compose "$release" pull
-# A failed migration leaves the running release untouched.
-compose "$release" run --rm --no-deps api python -m app.migrate
-previous=''
-if [[ -f "$root/current" ]]; then
-  read -r previous < "$root/current"
-  [[ "$previous" =~ ^[a-f0-9]{40}$ && -f "$root/releases/$previous/compose.prod.yaml" ]]
-fi
+compose "$slot" "$release" config --quiet
+compose "$slot" "$release" pull
+compose "$slot" "$release" run --rm --no-deps api python -m app.migrate
+# Record the slot before it can become active, to allow recovery after interruption.
+printf '%s\n' "$sha" > "$root/traffic/$slot.sha.tmp"
+mv "$root/traffic/$slot.sha.tmp" "$root/traffic/$slot.sha"
+switched=0
 rollback() {
-  echo "Rollout failed; attempting to restore the previous release." >&2
-  if [[ -n "$previous" ]]; then
-    export IMAGE_TAG="$previous"
-    services=(api)
-    if compose "$root/releases/$previous" config --services | grep -Fxq web; then
-      services+=(web)
-    fi
-    compose "$root/releases/$previous" up -d --wait --wait-timeout 300 --no-deps "${services[@]}" || echo 'Rollback failed; inspect docker compose logs on the VPS.' >&2
-  else
-    compose "$release" stop api || true
-    echo 'No previous release exists; application services stopped.' >&2
+  status=$?
+  trap - ERR
+  if [[ "$switched" == 1 ]]; then
+    cp "$root/traffic/previous.conf" "$config"
+    docker exec dinevina-proxy-proxy-1 nginx -t && docker exec dinevina-proxy-proxy-1 nginx -s reload || echo 'Proxy rollback failed; leave both backends running and inspect immediately.' >&2
   fi
+  echo 'Rollout failed; the previous backend has not been stopped.' >&2
+  exit "$status"
 }
 trap rollback ERR
-# The old web container owns the public port. Stop it only after the new
-# image is available, and restore the previous release if the transition fails.
-if [[ -n "$previous" ]] && IMAGE_TAG="$previous" compose "$root/releases/$previous" config --services | grep -Fxq web; then
-  IMAGE_TAG="$previous" compose "$root/releases/$previous" stop web
-fi
-compose "$release" up -d --wait --wait-timeout 300 --remove-orphans
+compose "$slot" "$release" up -d --wait --wait-timeout 300 --no-deps api
+curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:$new_port/api/health" >/dev/null
+cp "$config" "$root/traffic/previous.conf"
+sed -e "s@proxy_pass http://127.0.0.1:$old_port;@proxy_pass http://127.0.0.1:$new_port;@" -e "s/X-DineVina-Upstream $old_port/X-DineVina-Upstream $new_port/" "$config" > "$root/traffic/default.conf.tmp"
+mv "$root/traffic/default.conf.tmp" "$config"
+switched=1
+docker exec dinevina-proxy-proxy-1 nginx -t
+docker exec dinevina-proxy-proxy-1 nginx -s reload
+# Nginx reload is asynchronous; allow the new workers time to accept traffic.
+verified=0
+for attempt in 1 2 3 4 5; do
+  if curl --fail --silent --show-error --max-time 20 -D "$headers" -o /dev/null https://dinevina.duckdns.org/api/health &&
+     tr -d '\r' < "$headers" | grep -Eiq "^X-DineVina-Upstream: $new_port$"; then
+    verified=1
+    break
+  fi
+  [[ "$attempt" == 5 ]] || sleep 1
+done
+[[ "$verified" == 1 ]]
 printf '%s\n' "$sha" > "$root/current.tmp"
 mv "$root/current.tmp" "$root/current"
 trap - ERR
+# Let existing requests on old Nginx workers finish before stopping the backend.
+sleep "${DINEVINA_DRAIN_SECONDS:-30}"
+if [[ "$old_port" == 8080 ]]; then
+  old_sha=$(cat "$root/traffic/legacy.sha")
+  IMAGE_TAG="$old_sha" docker compose --project-name dinevina-dev --env-file "$root/.env" -f "$root/releases/$old_sha/compose.prod.yaml" stop api
+else
+  if [[ "$old_port" == 18081 ]]; then old_slot=blue; else old_slot=green; fi
+  old_sha=$(cat "$root/traffic/$old_slot.sha")
+  SLOT_PORT="$old_port" IMAGE_TAG="$old_sha" compose "$old_slot" "$root/releases/$old_sha" stop api
+fi
 rm -rf "$incoming"
-echo "Deployment healthy: $sha"
+echo "Deployment healthy: $sha ($slot)"
