@@ -164,7 +164,8 @@ function App() {
   )
   const filteredVenues = venuesData
 
-  useRevealOnScroll(filteredVenues)
+  // Chạy lại khi quay về từ trang /nha-hang/:id để các phần tử trang chủ vừa dựng lại được hiện ra.
+  useRevealOnScroll(venueRoute ? null : filteredVenues)
 
   const activeFilters = useMemo(() => buildActiveFilterChips(filterState), [filterState])
   const clearFilters = () => {
