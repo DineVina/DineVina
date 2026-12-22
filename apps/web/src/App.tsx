@@ -315,22 +315,22 @@ function App() {
           heroTime={heroTime} loadingVenues={loadingVenues}
           apiConnected={apiConnected} resultCount={totalVenues}
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
-        />
+        >
+          <DiscoveryFilters
+            priceRange={priceRange} cuisine={cuisine}
+            cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
+            offer={offer} amenity={amenity}
+            amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
+            sort={sort} activeFilters={activeFilters}
+            onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
+            onOfferChange={setOffer} onAmenityChange={setAmenity}
+            onSortChange={setSort} onClearFilters={clearFilters}
+          />
+        </HeroSection>
 
         <PromoCardsSection
           onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
           onOpenAssistant={() => setAssistantOpen(true)}
-        />
-
-        <DiscoveryFilters
-          priceRange={priceRange} cuisine={cuisine}
-          cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
-          offer={offer} amenity={amenity}
-          amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
-          sort={sort} activeFilters={activeFilters}
-          onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
-          onOfferChange={setOffer} onAmenityChange={setAmenity}
-          onSortChange={setSort} onClearFilters={clearFilters}
         />
 
         <LivePromotionsSection onSelectPromotion={openPromoVenue} />
