@@ -60,3 +60,15 @@ bun run test:e2e
 The homepage uses locally served Lora (Latin and Vietnamese) for “Một bữa ăn đáng nhớ.” The heading keeps the full Vietnamese copy and wraps on narrow screens. The search panel keeps its query, area and time inputs and displays the result status below the form.
 
 Preview via `npm run dev:web` with the local backend running. Check the headline, keyboard focus in the search fields and the “Tìm bàn” action at desktop and phone widths.
+
+## Rà soát UI/UX & bàn phím (#53)
+
+- **Header khách đã đăng nhập:** không còn tràn ngang ở màn 320–414px; nút "Đăng nhập" hiện đủ chữ.
+- **Trang quản trị trên điện thoại:** tên và địa chỉ (hoặc tên ưu đãi và nhà hàng) nằm trên hai dòng riêng, không đè nhau.
+- **Lớp phủ:** `useModalFocus` (`packages/shared/src/hooks/useModalFocus.ts`) giữ phím Tab trong ngăn chi tiết đơn, hộp nhập lý do và menu trên điện thoại; Escape đóng lớp trên cùng và trả focus về nút đã mở. Popup dùng `<dialog>` vẫn dùng `ReservationDialog`. Khi thêm lớp phủ mới, chọn một trong hai cách này.
+- **Menu ẩn trên điện thoại** không còn nhận phím Tab.
+- **Khi API lỗi** và chưa có dữ liệu, danh sách chỉ hiện thông báo lỗi kèm nút thử lại, không hiện thêm "không có đơn" hoặc "hàng chờ trống".
+- **Màu chữ:** `accent` đổi từ `#8a6a3b` sang `#7a5c30`, `amber` từ `#a8650f` sang `#955809`, chữ đỏ trên nền đỏ nhạt dùng `red-dark`, để đạt tương phản 4,5:1.
+- **Vùng chạm** của các nút chính trên màn hẹp tối thiểu 40px.
+
+Kiểm tra: `npx playwright test ui-a11y`.
