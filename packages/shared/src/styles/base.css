@@ -26,6 +26,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .ghost-button, .account-button, .outline-button { border: 1px solid var(--line); background: white; border-radius: 999px; padding: 10px 16px; color: var(--ink); font-weight: 700; }
 .ghost-button:hover, .outline-button:hover { border-color: var(--red); color: var(--red); }
 .account-button { color: white; background: var(--red); border-color: var(--red); }
+.account-button:disabled { opacity: .6; cursor: progress; }
 
 .eyebrow { color: var(--red); font-size: .76rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .primary-button { border: 0; background: var(--red); color: white; border-radius: 12px; padding: 14px 22px; font-weight: 800; box-shadow: 0 8px 20px rgba(217,33,45,.2); transition: .2s ease; }
