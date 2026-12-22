@@ -54,15 +54,31 @@ export default function PartnerReasonCard({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
   useEffect(() => {
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     textareaRef.current?.focus()
   }, [mode, reservationCode])
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeRef.current() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
-    <form ref={formRef} className="staff-reason-card" onSubmit={onSubmit}>
+    <form
+      ref={formRef}
+      className="staff-reason-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="partner-reason-title"
+      onSubmit={onSubmit}
+    >
       <div className="staff-reason-header">
-        <h4>
+        <h4 id="partner-reason-title">
           {cfg.title} · <code>{reservationCode}</code>
         </h4>
         <button type="button" className="outline-button" onClick={onClose}>

@@ -106,8 +106,8 @@ export default function PartnerReservations({
   }, [actor, venueFilter, statusFilter, dateFilter, page, reloadTick])
 
   function applyUpdatedReservation(updated: StaffReservation, successText: string) {
+    // Ngăn chi tiết giữ nguyên trạng thái: thao tác từ dòng bảng không tự mở ngăn (Figma B12).
     setItems((current) => current.map((row) => (row.id === updated.id ? updated : row)))
-    setExpandedId(updated.id)
     setFeedback(successText)
     setErrorMessage('')
     onNotify?.('Cập nhật đặt bàn đối tác', `${updated.reservation_code}: ${successText}`)
@@ -281,6 +281,7 @@ export default function PartnerReservations({
       )}
 
       {actionTarget && (
+        <div className="pv2-modal-layer">
         <PartnerReasonCard
           mode={actionTarget.mode}
           reservationCode={actionTarget.reservation.reservation_code}
@@ -291,6 +292,7 @@ export default function PartnerReservations({
           onClose={() => { setActionTarget(null); setReasonInput(''); setReasonError('') }}
           onSubmit={handleReasonSubmit}
         />
+        </div>
       )}
 
       {loading ? (
@@ -298,7 +300,10 @@ export default function PartnerReservations({
       ) : items.length === 0 ? (
         <div className="staff-empty">Không có yêu cầu đặt bàn nào khớp với bộ lọc hiện tại.</div>
       ) : (
-        <div className="staff-card-list">
+        <div className="staff-card-list pv2-res-table">
+          <div className="pv2-res-head" aria-hidden="true">
+            <span>Mã</span><span>Khách hàng</span><span>Ngày · giờ</span><span>Trạng thái</span><span>Thao tác</span>
+          </div>
           {items.map((item) => (
             <PartnerReservationCard
               key={item.id}

@@ -3,7 +3,6 @@
 import { FormEvent, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
   DEFAULT_PAGE_SIZE,
-  SiteFooter,
   SiteHeader,
   apiFetch,
   bookingDateLabel,
@@ -22,6 +21,7 @@ import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
 import LivePromotionsSection from './LivePromotionsSection'
+import { CustomerFooter } from './CustomerFooter'
 import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
@@ -299,7 +299,7 @@ function App() {
           unreadCount={unreadCount}
         />
         <main><AboutContent /></main>
-        <SiteFooter />
+        <CustomerFooter onWorkspace={() => requireAccount(() => openWorkspace())} />
         {panelNotifications}
         {modalAccount}
         {modalWorkspace}
@@ -366,7 +366,7 @@ function App() {
               )}
             </div>
           )}
-          {totalVenues > DEFAULT_PAGE_SIZE && <nav aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span> Trang {page} / {Math.ceil(totalVenues / DEFAULT_PAGE_SIZE)} </span><button type="button" disabled={page * DEFAULT_PAGE_SIZE >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
+          {totalVenues > DEFAULT_PAGE_SIZE && <nav className="venue-pagination" aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang <b>{page}</b> / {Math.ceil(totalVenues / DEFAULT_PAGE_SIZE)}</span><button type="button" disabled={page * DEFAULT_PAGE_SIZE >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
         </section>
 
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />
@@ -374,7 +374,7 @@ function App() {
       </main>
       )}
 
-      <SiteFooter />
+      <CustomerFooter onAssistant={() => setAssistantOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} />
       <button type="button" className="ai-fab" onClick={() => setAssistantOpen((value) => !value)} aria-label="Mở trợ lý AI">✦</button>
       {panelNotifications}
       {assistantOpen && (

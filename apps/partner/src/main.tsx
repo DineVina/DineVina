@@ -7,6 +7,7 @@ import '@dinevina/shared/styles/staffReservations.css'
 import '@dinevina/shared/styles/promotions.css'
 import '@dinevina/shared/styles/onboarding.css'
 import '@dinevina/shared/styles/events.css'
+import './partner-v2.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
