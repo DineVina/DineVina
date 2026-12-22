@@ -8,6 +8,11 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .auth_service import hash_password
+from .constants import (
+    RESERVATION_CANCELLATION_HOURS,
+    RESERVATION_RESPONSE_MINUTES,
+    SLOT_GRANULARITY_MINUTES,
+)
 from .models import (
     DishModel,
     EventInquiryModel,
@@ -169,8 +174,8 @@ def seed_f5_database(db: Session, force_refresh: bool = False) -> dict[str, int]
             special_requests=item.get("special_requests", ""),
             status=item["status"],
             idempotency_key=None,
-            response_deadline=base_now + timedelta(minutes=30),
-            cancellation_deadline=(reserved_dt - timedelta(hours=2)).astimezone(UTC),
+            response_deadline=base_now + timedelta(minutes=RESERVATION_RESPONSE_MINUTES),
+            cancellation_deadline=(reserved_dt - timedelta(hours=RESERVATION_CANCELLATION_HOURS)).astimezone(UTC),
             created_at=base_now,
             updated_at=base_now,
         )
@@ -232,7 +237,7 @@ def seed_f7_availability_dashboard(
                 VenueAvailabilitySettingsModel(
                     venue_id=venue_id,
                     default_slot_capacity=item["default_slot_capacity"],
-                    slot_granularity_minutes=30,
+                    slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
                     revision=1,
                     updated_by="f7-seed",
                     updated_at=now,
@@ -277,7 +282,7 @@ def seed_f7_availability_dashboard(
         if db.get(ReservationModel, item["id"]) is not None:
             continue
         reserved_date = today + timedelta(days=item["day_offset"])
-        deadline = now + timedelta(minutes=item.get("response_minutes", 30))
+        deadline = now + timedelta(minutes=item.get("response_minutes", RESERVATION_RESPONSE_MINUTES))
         reservation_dt = datetime.combine(
             reserved_date,
             time.fromisoformat(item["reserved_time"]),
@@ -298,7 +303,7 @@ def seed_f7_availability_dashboard(
                 status=item["status"],
                 idempotency_key=f"seed-{item['id']}",
                 response_deadline=deadline,
-                cancellation_deadline=reservation_dt - timedelta(hours=2),
+                cancellation_deadline=reservation_dt - timedelta(hours=RESERVATION_CANCELLATION_HOURS),
                 created_at=now - timedelta(minutes=5),
                 updated_at=now - timedelta(minutes=5),
             )

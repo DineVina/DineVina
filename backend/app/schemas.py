@@ -11,6 +11,8 @@ from pydantic import (
     model_validator,
 )
 
+from .constants import MAX_RESERVATION_PARTY_SIZE, SLOT_GRANULARITY_MINUTES
+
 
 class TimeSlotInfo(BaseModel):
     time: str
@@ -295,7 +297,7 @@ class VenueAvailabilityOut(BaseModel):
     venue_id: str
     date: str
     party_size: int
-    slot_granularity_minutes: int = 30
+    slot_granularity_minutes: int = SLOT_GRANULARITY_MINUTES
     closed_reason: str | None = None
     slots: list[SlotAvailabilityItemOut]
 
@@ -304,7 +306,7 @@ class ReservationCreateIn(BaseModel):
     venue_id: str = Field(min_length=1, max_length=64)
     reserved_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     reserved_time: str = Field(pattern=r"^\d{2}:\d{2}$")
-    party_size: int = Field(ge=1, le=50)
+    party_size: int = Field(ge=1, le=MAX_RESERVATION_PARTY_SIZE)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: str = Field(min_length=6, max_length=32)
     customer_email: str | None = Field(default=None, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -524,7 +526,7 @@ class UserProfileUpdateIn(BaseModel):
 
 class RecommendationRequestIn(BaseModel):
     consent_granted: bool = False
-    party_size: StrictInt | None = Field(default=None, ge=1, le=50)
+    party_size: StrictInt | None = Field(default=None, ge=1, le=MAX_RESERVATION_PARTY_SIZE)
     reserved_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     reserved_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     district: str | None = Field(default=None, max_length=100)

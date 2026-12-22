@@ -11,6 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+)
 from .models import (
     UserVenueMembershipModel,
     VenueModel,
@@ -774,7 +777,7 @@ def admin_list_venues(
     district: str | None = None,
     q: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
 ) -> AdminVenueListResponse:
     stmt = (
         select(VenueModel)

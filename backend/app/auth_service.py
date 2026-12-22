@@ -21,6 +21,11 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .constants import (
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_TIMEOUT_SECONDS,
+)
 from .models import (
     PasswordResetTokenModel,
     UserModel,
@@ -551,7 +556,7 @@ def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -
         f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n\nDineVina"
     )
     try:
-        with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as smtp:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
             smtp.ehlo()
             smtp.starttls(context=ssl.create_default_context())
             smtp.ehlo()

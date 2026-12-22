@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .availability_service import get_venue_or_404
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+)
 from .models import (
     PromotionModel,
     PromotionModerationAuditModel,
@@ -680,7 +683,7 @@ def admin_list_promotions(
     kind: str | None = None,
     q: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
 ) -> AdminPromotionListResponse:
     stmt = (
         select(PromotionModel)
@@ -947,7 +950,7 @@ def list_public_promotions(
     venue_id: str | None = None,
     kind: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
     now_utc: datetime | None = None,
 ) -> PublicPromotionListResponse:
     now = now_utc or datetime.now(UTC)

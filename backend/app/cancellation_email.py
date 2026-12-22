@@ -9,6 +9,11 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
+from .constants import (
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_TIMEOUT_SECONDS,
+)
 from .database import SessionLocal
 from .email_verification import verified_customer_email
 from .models import CancellationEmailModel, ReservationModel
@@ -40,7 +45,7 @@ def build_message(
 
 
 def send_message(message: EmailMessage) -> None:
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as smtp:
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
         smtp.ehlo()
         smtp.starttls(context=ssl.create_default_context())
         smtp.ehlo()

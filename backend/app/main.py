@@ -38,6 +38,11 @@ from .availability_service import (
     save_availability_settings,
     serialize_settings,
 )
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    MAX_RESERVATION_PARTY_SIZE,
+)
 from .database import Base, SessionLocal, engine, get_db
 from .email_verification import issue_verification, resend_verification, verify_email
 from .event_service import router as event_router
@@ -659,7 +664,7 @@ def list_approved_venues(
     ),
     page: int = Query(default=1, ge=1, description="Trang hiện tại"),
     page_size: int = Query(
-        default=20, ge=1, le=50, description="Số lượng kết quả mỗi trang"
+        default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Số lượng kết quả mỗi trang"
     ),
     db: Session = _DB_DEPENDENCY,
 ) -> VenueListResponse:
@@ -919,7 +924,7 @@ def submit_reservation_request(
 def list_my_reservations(
     status: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     actor: ActorContext = _CUSTOMER_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationListResponse:
@@ -963,7 +968,7 @@ def list_venue_reservation_queue(
     status: str | None = Query(default=None),
     reserved_date: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     actor: ActorContext = _PARTNER_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationListResponse:
@@ -1057,7 +1062,7 @@ def admin_support_lookup(
     venue_id: str | None = Query(default=None),
     status: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     _actor: ActorContext = _ADMIN_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationListResponse:
@@ -1156,7 +1161,7 @@ def partner_cancel_blocked_slot(
 def public_venue_availability(
     venue_id: str,
     date: str = Query(...),
-    party_size: int = Query(default=2, ge=1, le=50),
+    party_size: int = Query(default=2, ge=1, le=MAX_RESERVATION_PARTY_SIZE),
     db: Session = _DB_DEPENDENCY,
 ) -> VenueAvailabilityOut:
     ensure_db_seeded()
@@ -1173,9 +1178,9 @@ def partner_dashboard(
     date: str | None = Query(default=None),
     query: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     event_page: int = Query(default=1, ge=1),
-    event_page_size: int | None = Query(default=None, ge=1, le=50),
+    event_page_size: int | None = Query(default=None, ge=1, le=MAX_PAGE_SIZE),
     actor: ActorContext = _PARTNER_DEPENDENCY,
     db: Session = _DB_DEPENDENCY,
 ) -> PartnerDashboardOut:
@@ -1257,7 +1262,7 @@ def public_list_promotions(
     venue_id: str | None = Query(default=None),
     kind: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     db: Session = _DB_DEPENDENCY,
 ) -> PublicPromotionListResponse:
     """UC-C07: Public list of approved, non-suspended, currently valid offers."""
@@ -1353,7 +1358,7 @@ def admin_promotions_queue(
     kind: str | None = Query(default=None),
     q: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     _actor: ActorContext = _ADMIN_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> AdminPromotionListResponse:
@@ -1489,7 +1494,7 @@ def admin_list_venues_endpoint(
     district: str | None = Query(default=None),
     q: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=50),
+    page_size: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     _actor: ActorContext = _ADMIN_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> AdminVenueListResponse:
