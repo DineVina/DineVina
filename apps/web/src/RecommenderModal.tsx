@@ -84,7 +84,7 @@ export default function RecommenderModal({
     if (loading) return
     const parsedParty = Number(partySize)
     if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > MAX_RESERVATION_PARTY_SIZE) {
-      setErrorMessage('Số khách phải nằm trong khoảng từ 1 đến 50 người.')
+      setErrorMessage(`Số khách phải nằm trong khoảng từ 1 đến ${MAX_RESERVATION_PARTY_SIZE} người.`)
       return
     }
     if (!reservedDate || reservedDate < today) {
