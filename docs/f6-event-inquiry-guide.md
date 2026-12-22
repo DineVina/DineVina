@@ -54,3 +54,10 @@ bun run test:e2e
 ```
 
 Trên PostgreSQL, yêu cầu và báo giá được ghi trước bản ghi lịch sử tham chiếu đến chúng trong cùng transaction; nếu thao tác thất bại, toàn bộ thay đổi vẫn được rollback. Các kiểm thử F6 và migration nên chạy với PostgreSQL để kiểm tra ràng buộc khóa ngoại và nâng cấp từ dữ liệu cũ.
+
+## Kiểm tra sức chứa khi gửi báo giá (#189)
+
+- Khách xem số ghế còn trống tại giờ mong muốn, nhưng vẫn có thể gửi yêu cầu để thỏa thuận thời gian và số ghế khác.
+- Đối tác chọn ngày và khoảng `[start_time, end_time)`. Form hiển thị số ghế còn lại nhỏ nhất của tất cả các khung 30 phút, tính cả đặt bàn F5, tiệc F6 đã xác nhận và khung bị khóa F7.
+- API gửi báo giá kiểm tra lại theo từng khung trong cùng transaction. Nếu khung không đủ chỗ, đã qua, đóng cửa hoặc bị khóa, trả HTTP `409 CAPACITY_CONFLICT` với `detail.conflict.slot` và `reason`; không lưu báo giá hoặc đổi trạng thái yêu cầu. Đối tác có thể điều chỉnh và gửi lại.
+- Báo giá chỉ phản ánh chỗ trống lúc kiểm tra. Chỗ được giữ khi đối tác xác nhận tiệc, với kiểm tra lại và phân bổ nguyên tử như trước.

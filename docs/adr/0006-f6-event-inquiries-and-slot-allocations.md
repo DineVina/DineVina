@@ -40,3 +40,7 @@ Trước đây:
 - Sức chứa được tính ở cấp khung giờ toàn nhà hàng (trường `area` trên báo giá là thông tin mô tả, chưa có bảng inventory riêng từng phòng).
 - Kênh gửi thông báo/email cho F6 và thanh toán/đặt cọc nằm ngoài phạm vi ADR này.
 - Cơ chế `SELECT ... FOR UPDATE` phát huy hiệu lực đồng thời thực sự trên PostgreSQL; SQLite chỉ dùng cho dev/unit test đơn tiến trình.
+
+## Bổ sung kiểm tra trước báo giá (#189)
+
+`partner_send_proposal` dùng cùng kiểm tra sức chứa từng slot như `partner_confirm_event`, khóa theo thứ tự `venues` → `event_inquiries` → `venue_availability_settings`. Báo giá bị từ chối khi slot không phục vụ hoặc số ghế vượt phần còn lại sau F5/F6. Không tạo allocation khi báo giá thành công; xác nhận vẫn kiểm tra lại để xử lý thay đổi chỗ trống sau thời điểm gửi báo giá. Giao diện đối tác lấy số ghế trống qua API availability có sẵn, dùng giá trị nhỏ nhất của các slot được chọn. Không cần migration.
