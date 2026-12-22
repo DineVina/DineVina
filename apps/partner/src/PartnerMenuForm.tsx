@@ -12,7 +12,7 @@ export type DishFormState = {
 }
 
 export const EMPTY_DISH_FORM: DishFormState = {
-  category_name: 'Khai vị',
+  category_name: 'Món chính',
   name: '',
   description: '',
   price_vnd: '0',
@@ -44,26 +44,30 @@ export default function PartnerMenuForm({
       <div className="detail-section-heading">
         <div>
           <h4>{editingName ? `Chỉnh sửa: ${editingName}` : 'Thêm món mới'}</h4>
-          <p>Tên không rỗng, giá số nguyên ≥ 0 VNĐ, chọn danh mục hợp lệ.</p>
+          <p>Tên không rỗng, giá số nguyên ≥ 0 VNĐ. Danh mục mặc định là Món chính, đổi nếu cần.</p>
         </div>
         <button type="button" className="outline-button" onClick={onCancel} disabled={saving}>
           Đóng
         </button>
       </div>
+      <fieldset className="pv2-chip-field">
+        <legend>Danh mục</legend>
+        <div className="pv2-chip-group">
+          {categoryOptions.map((cat) => (
+            <label key={cat} className={`pv2-chip${form.category_name === cat ? ' is-active' : ''}`}>
+              <input
+                type="radio"
+                name="dish-category"
+                value={cat}
+                checked={form.category_name === cat}
+                onChange={() => onChange({ ...form, category_name: cat })}
+              />
+              <span>{cat}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="form-grid">
-        <label>
-          Danh mục
-          <select
-            value={form.category_name}
-            onChange={(event) => onChange({ ...form, category_name: event.target.value })}
-          >
-            {categoryOptions.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </label>
         <label>
           Tên món
           <input
