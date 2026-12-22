@@ -78,14 +78,14 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     // 3. Admin signs in, inspects detail, and returns with mandatory reason
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await signInAdmin(page, `admin-f2-${suffix}`)
-    await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Hỗ trợ đặt bàn' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
-    await expect(page.getByRole('heading', { name: 'Duyệt hồ sơ nhà hàng (F2)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Duyệt nhà hàng' })).toBeVisible()
 
-    const adminCardV1 = page.locator('article.onboard-card', { hasText: venueV1 })
+    await page.getByRole('button', { name: venueV1 }).click()
+    const adminCardV1 = page.getByRole('article', { name: `Hồ sơ ${venueV1}` })
     await expect(adminCardV1).toBeVisible()
-    await adminCardV1.getByRole('button', { name: 'Xem chi tiết' }).click()
     await expect(adminCardV1).toContainText('028 3822 7766')
 
     await adminCardV1.getByRole('button', { name: 'Trả sửa' }).click()
@@ -116,11 +116,12 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     // 5. Admin approves V2
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
-    const adminCardV2 = page.locator('article.onboard-card', { hasText: venueV2 })
+    await page.getByRole('button', { name: venueV2 }).click()
+    const adminCardV2 = page.getByRole('article', { name: `Hồ sơ ${venueV2}` })
     await expect(adminCardV2).toBeVisible()
-    await adminCardV2.getByRole('button', { name: 'Duyệt' }).click()
+    await adminCardV2.getByRole('button', { name: 'Duyệt', exact: true }).click()
     await expect(adminCardV2).toContainText('Đã duyệt')
-    await expect(adminCardV2).toContainText('Đang công khai trên F3')
+    await expect(adminCardV2).toContainText('Hiển thị công khai')
 
     // 6. Customer discovers approved V2 in F3 search and detail modal
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })

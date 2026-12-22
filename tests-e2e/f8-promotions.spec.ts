@@ -55,10 +55,11 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     // 3. Admin signs in and rejects V1 with required reason
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await signInAdmin(page, 'admin-f8-e2e')
-    await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Hỗ trợ đặt bàn' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt khuyến mãi' }).click()
-    const adminCardV1 = page.locator('article.promo-staff-card', { hasText: titleV1 })
+    await page.getByRole('button', { name: titleV1 }).click()
+    const adminCardV1 = page.getByRole('article', { name: `Ưu đãi ${titleV1}` })
     await expect(adminCardV1).toBeVisible()
     await adminCardV1.getByRole('button', { name: 'Từ chối' }).click()
     await adminCardV1.getByLabel('Lý do từ chối').fill(rejectReason)
@@ -84,8 +85,9 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
 
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await page.getByRole('tab', { name: 'Duyệt khuyến mãi' }).click()
-    const adminCardV2 = page.locator('article.promo-staff-card', { hasText: titleV2 })
-    await adminCardV2.getByRole('button', { name: 'Duyệt' }).click()
+    await page.getByRole('button', { name: titleV2 }).click()
+    const adminCardV2 = page.getByRole('article', { name: `Ưu đãi ${titleV2}` })
+    await adminCardV2.getByRole('button', { name: 'Duyệt', exact: true }).click()
     await expect(adminCardV2).toContainText('Đã duyệt')
     await expect(adminCardV2).toContainText('Đang công khai')
 
@@ -124,8 +126,9 @@ test.describe('F8 Promotions Moderation & Visibility Flow', () => {
     // 7. Admin suspends promotion -> disappears immediately from Customer Portal
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await page.getByRole('tab', { name: 'Duyệt khuyến mãi' }).click()
-    const adminCardV3 = page.locator('article.promo-staff-card', { hasText: titleV3 })
-    await adminCardV3.getByRole('button', { name: 'Tạm ngưng' }).click()
+    await page.getByRole('button', { name: titleV3 }).click()
+    const adminCardV3 = page.getByRole('article', { name: `Ưu đãi ${titleV3}` })
+    await adminCardV3.getByRole('button', { name: 'Tạm ngưng', exact: true }).click()
     await adminCardV3.getByLabel('Lý do tạm ngưng').fill(suspendReason)
     await adminCardV3.getByRole('button', { name: 'Xác nhận tạm ngưng' }).click()
     await expect(adminCardV3).toContainText('Tạm ngưng')
