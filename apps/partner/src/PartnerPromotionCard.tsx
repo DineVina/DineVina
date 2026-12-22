@@ -10,8 +10,12 @@ export default function PartnerPromotionCard({
   onRequestWithdraw,
   onConfirmWithdraw,
   onCancelWithdraw,
+  selected = false,
+  onSelect,
 }: {
   promo: StaffPromotion
+  selected?: boolean
+  onSelect?: (promo: StaffPromotion) => void
   saving: boolean
   confirmWithdrawId: string | null
   onEdit: (promo: StaffPromotion) => void
@@ -25,11 +29,16 @@ export default function PartnerPromotionCard({
   const isTerminal = promo.lifecycle_status === 'withdrawn' || promo.lifecycle_status === 'suspended'
 
   return (
-    <article className="promo-staff-card">
+    <article className={`promo-staff-card pv2-list-row${selected ? ' is-selected' : ''}`}>
+      <span className="pv2-row-thumb" aria-hidden="true">%</span>
       <div className="staff-card-top">
         <div>
           <div className="staff-card-title-row">
-            <h4>{rev.title}</h4>
+            <h4>
+              <button type="button" className="pv2-row-select" aria-pressed={selected} onClick={() => onSelect?.(promo)}>
+                {rev.title}
+              </button>
+            </h4>
             <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
             {rev.discount_label && <span className="promo-discount-pill">{rev.discount_label}</span>}
             {promo.is_public_active && <span className="status-chip confirmed">Đang hiển thị công khai</span>}
