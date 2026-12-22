@@ -366,7 +366,7 @@ function App() {
               )}
             </div>
           )}
-          {totalVenues > DEFAULT_PAGE_SIZE && <nav aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span> Trang {page} / {Math.ceil(totalVenues / DEFAULT_PAGE_SIZE)} </span><button type="button" disabled={page * DEFAULT_PAGE_SIZE >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
+          {totalVenues > DEFAULT_PAGE_SIZE && <nav className="venue-pagination" aria-label="Phân trang nhà hàng"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang <b>{page}</b> / {Math.ceil(totalVenues / DEFAULT_PAGE_SIZE)}</span><button type="button" disabled={page * DEFAULT_PAGE_SIZE >= totalVenues} onClick={() => setPage(page + 1)}>Trang sau</button></nav>}
         </section>
 
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />
