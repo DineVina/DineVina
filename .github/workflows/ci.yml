@@ -133,6 +133,18 @@ jobs:
           SMTP_FROM: sender@example.test
           DINEVINA_PUBLIC_URL: https://example.test
         run: docker compose -f deployment/compose.smtp.yaml config --quiet
+      - name: Validate traffic proxy, API slot and monitoring Compose files
+        env:
+          IMAGE_REPOSITORY: local/dinevina
+          IMAGE_TAG: ci
+          DATABASE_URL: postgresql://test:test@localhost/test
+          AUTH_SECRET_KEY: test-only
+          SLOT_PORT: '18081'
+          PROXY_CONFIG_DIR: /tmp
+        run: |
+          docker compose -f deployment/traffic/compose.slot.yaml config --quiet
+          docker compose -f deployment/traffic/compose.proxy.yaml config --quiet
+          docker compose -f deployment/monitoring/compose.yaml config --quiet
       - run: docker build -f Dockerfile.api -t dinevina-api:ci .
       - name: Test deployment and rollback logic
         run: python3 -m unittest discover -s deployment/tests -v
