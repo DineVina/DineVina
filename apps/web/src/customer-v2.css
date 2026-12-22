@@ -264,21 +264,24 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .partner-section .outline-button:hover { color: var(--v2-red-dark); }
 .partner-photo { width: 520px; max-width: 42%; flex: 0 0 auto; object-fit: cover; }
 
-/* ---------- Footer ---------- */
-.site-footer { border-top: 0; background: var(--v2-ink-deep); color: var(--v2-paper); }
-.footer-inner { min-height: 0; padding: 24px 0; border-top: 1px solid #ffffff24; order: 2; }
-.site-footer { display: flex; flex-direction: column; }
-.site-footer .business-info { order: 1; padding: 72px 0 40px; }
-.footer-divider { display: none; }
-.footer-inner p, .footer-inner > span { color: var(--v2-paper); opacity: .6; font-size: .8125rem; margin: 0; }
-.footer-links { gap: 24px; color: var(--v2-paper); font-size: .9375rem; font-weight: 400; }
-.footer-links a { opacity: .85; }
-.footer-links a:hover { color: var(--v2-turmeric); opacity: 1; }
-.business-info-heading .brand { color: var(--v2-paper); }
-.business-info-heading .brand > span:last-child span { color: inherit; }
-.business-info-heading h2 { color: var(--v2-turmeric); font-size: .875rem; font-weight: 600; letter-spacing: 0; }
-.business-contact-list p, .business-contact-list a { color: var(--v2-paper); opacity: .85; font-size: .9375rem; }
-.business-contact-list a:hover { color: var(--v2-turmeric); opacity: 1; }
+/* ---------- Footer (tone sáng, Figma 7. Customer v2) ---------- */
+.site-footer.customer-footer { border-top: 1px solid var(--v2-line); background: var(--v2-cream); color: var(--v2-ink); }
+.customer-footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr) 1.3fr; gap: 32px 40px; padding: 56px 0 40px; }
+.customer-footer-brand .brand { width: fit-content; margin-bottom: 16px; }
+.customer-footer-brand p { max-width: 260px; margin: 0; color: var(--v2-muted); font-size: .875rem; line-height: 1.6; }
+.customer-footer h2 { margin: 0 0 14px; color: var(--v2-red-dark); font-size: .8125rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.customer-footer nav { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.customer-footer nav a, .customer-footer nav span { color: var(--v2-ink-2); font-size: .875rem; line-height: 1.5; }
+.customer-footer nav span, .customer-footer-bottom span { cursor: default; }
+.customer-footer nav a:hover, .customer-footer-contact a:hover { color: var(--v2-red); }
+.customer-footer-contact { display: flex; flex-direction: column; gap: 12px; font-style: normal; }
+.customer-footer-contact a, .customer-footer-contact span { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; color: var(--v2-ink-2); font-size: .875rem; line-height: 1.5; }
+.customer-footer-contact svg { flex: 0 0 auto; margin-top: 2px; color: var(--v2-red); }
+.customer-footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 28px; border-top: 1px solid var(--v2-line); color: var(--v2-muted); font-size: .8125rem; }
+.customer-footer-bottom p { margin: 0; }
+.customer-footer-bottom div { display: flex; gap: 20px; }
+@media (max-width: 980px) { .customer-footer-grid { grid-template-columns: repeat(3, 1fr); } .customer-footer-brand { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .customer-footer-grid { grid-template-columns: 1fr 1fr; padding-top: 40px; } .customer-footer-grid > div:last-child { grid-column: 1 / -1; } }
 
 /* ---------- Nút trợ lý nổi ---------- */
 .ai-fab { border: 0; background: var(--v2-ink); box-shadow: var(--v2-shadow-elevated); }
@@ -572,7 +575,6 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   .partner-section { flex-direction: column-reverse; margin-block: 56px; }
   .partner-copy { padding: 32px 24px; }
   .partner-photo { width: 100%; max-width: none; height: 220px; }
-  .site-footer .business-info { padding-top: 48px; }
   .venue-page-body { grid-template-columns: 1fr; gap: 32px; }
   .venue-page .detail-booking-card { position: static; order: -1; }
   .venue-gallery, .venue-gallery[data-count] { grid-template-columns: 1fr; grid-template-rows: 1fr; }

@@ -3,7 +3,6 @@
 import { FormEvent, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
   DEFAULT_PAGE_SIZE,
-  SiteFooter,
   SiteHeader,
   apiFetch,
   bookingDateLabel,
@@ -22,6 +21,7 @@ import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
 import LivePromotionsSection from './LivePromotionsSection'
+import { CustomerFooter } from './CustomerFooter'
 import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
 import VenueCard from './VenueCard'
@@ -299,7 +299,7 @@ function App() {
           unreadCount={unreadCount}
         />
         <main><AboutContent /></main>
-        <SiteFooter />
+        <CustomerFooter onWorkspace={() => requireAccount(() => openWorkspace())} />
         {panelNotifications}
         {modalAccount}
         {modalWorkspace}
@@ -374,7 +374,7 @@ function App() {
       </main>
       )}
 
-      <SiteFooter />
+      <CustomerFooter onAssistant={() => setAssistantOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} />
       <button type="button" className="ai-fab" onClick={() => setAssistantOpen((value) => !value)} aria-label="Mở trợ lý AI">✦</button>
       {panelNotifications}
       {assistantOpen && (
