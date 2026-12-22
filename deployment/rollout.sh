@@ -51,7 +51,7 @@ rollback() {
   status=$?
   trap - ERR
   if [[ "$switched" == 1 ]]; then
-    cp "$root/traffic/previous.conf" "$config"
+    cp "$root/traffic/previous.conf.bak" "$config"
     docker exec dinevina-proxy-proxy-1 nginx -t && docker exec dinevina-proxy-proxy-1 nginx -s reload || echo 'Proxy rollback failed; leave both backends running and inspect immediately.' >&2
   fi
   echo 'Rollout failed; the previous backend has not been stopped.' >&2
@@ -60,7 +60,7 @@ rollback() {
 trap rollback ERR
 compose "$slot" "$release" up -d --wait --wait-timeout 300 --no-deps api
 curl --fail --silent --show-error --max-time 10 "http://127.0.0.1:$new_port/api/health" >/dev/null
-cp "$config" "$root/traffic/previous.conf"
+cp "$config" "$root/traffic/previous.conf.bak"
 sed -e "s@proxy_pass http://127.0.0.1:$old_port;@proxy_pass http://127.0.0.1:$new_port;@" -e "s/X-DineVina-Upstream $old_port/X-DineVina-Upstream $new_port/" "$config" > "$root/traffic/default.conf.tmp"
 mv "$root/traffic/default.conf.tmp" "$config"
 switched=1

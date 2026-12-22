@@ -46,7 +46,7 @@ are in `blue.sha`, `green.sha`, and `legacy.sha`. Each release has its own
 `compose.slot.yaml`. The `current` file records the most recently confirmed
 SHA. Do not delete the legacy Compose database volume or the database tunnel.
 
-The script restores `previous.conf` if switching or the public health check
+The script restores `previous.conf.bak` if switching or the public health check
 fails. If a process or host dies during the switch, compare the public response
 header, active Nginx configuration, running containers and the slot SHA files
 before any change. The public header can differ from the configuration file if

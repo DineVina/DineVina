@@ -74,6 +74,8 @@ fi
         self.assertLess(public, stopped)
         self.assertEqual((self.root / "current").read_text().strip(), SHA)
         self.assertIn('127.0.0.1:18081', self.config.read_text())
+        self.assertTrue((self.root / 'traffic/previous.conf.bak').exists())
+        self.assertFalse((self.root / 'traffic/previous.conf').exists())
 
     def test_second_rollout_switches_to_other_slot(self):
         self.assertEqual(self.run_rollout().returncode, 0)
