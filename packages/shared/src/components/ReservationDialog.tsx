@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 export default function ReservationDialog({
@@ -18,7 +18,8 @@ export default function ReservationDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
+  // Layout effect: đóng <dialog> trước khi React gỡ khỏi trang để trình duyệt trả focus về nút đã mở.
+  useLayoutEffect(() => {
     const element = dialog.current
     if (!element || !visible) return
     if (!element.open) element.showModal()

@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import {
   RESERVATION_RESPONSE_MINUTES,
   formatBookingDate,
   formatVnTimestamp,
   getActorRoleLabel,
   getStatusMeta,
+  useModalFocus,
 } from '@dinevina/shared'
 import type { StaffReservation } from '@dinevina/shared'
 import type { ReasonActionMode } from './PartnerReasonCard'
@@ -66,19 +67,10 @@ export default function PartnerReservationCard({
 }) {
   const meta = getStatusMeta(item.status)
   const pending = item.status === 'Pending confirmation'
-  const closeRef = useRef<HTMLButtonElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null)
   const drawerId = `reservation-drawer-${item.id}`
 
-  const toggleRef = useRef(onToggleExpand)
-  toggleRef.current = onToggleExpand
-
-  useEffect(() => {
-    if (!isExpanded) return
-    closeRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('.staff-reason-card')) toggleRef.current() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isExpanded])
+  useModalFocus(drawerRef, isExpanded, onToggleExpand)
 
   return (
     <article className={`staff-reservation-card pv2-res-row${pending ? ' is-pending' : ''}${isExpanded ? ' is-open' : ''}`}>
@@ -121,14 +113,14 @@ export default function PartnerReservationCard({
       {isExpanded && (
         <>
           <button type="button" className="pv2-drawer-scrim" aria-label="Đóng chi tiết yêu cầu" tabIndex={-1} onClick={onToggleExpand} />
-          <div id={drawerId} className="pv2-drawer" role="dialog" aria-modal="true" aria-labelledby={`${drawerId}-title`}>
+          <div ref={drawerRef} id={drawerId} className="pv2-drawer" role="dialog" aria-modal="true" aria-labelledby={`${drawerId}-title`}>
             <div className="pv2-drawer-head">
               <div>
                 <p className="pv2-overline">Yêu cầu {item.reservation_code}</p>
                 <h3 id={`${drawerId}-title`}>{item.customer_name}</h3>
                 <span className={`status-chip ${meta.tone}`}>{meta.label}</span>
               </div>
-              <button ref={closeRef} type="button" className="pv2-drawer-close" aria-label="Đóng" onClick={onToggleExpand}>×</button>
+              <button type="button" className="pv2-drawer-close" aria-label="Đóng" onClick={onToggleExpand}>×</button>
             </div>
 
             <div className="pv2-drawer-body">

@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useModalFocus } from '@dinevina/shared'
 
 export type AdminTab = 'reservations' | 'events' | 'venues' | 'promotions'
 
@@ -67,8 +69,12 @@ export default function AdminSidebar({
   userId: string
   onSignOut: () => void
 }) {
+  const sidebarRef = useRef<HTMLElement>(null)
+  useModalFocus(sidebarRef, mobileOpen, onCloseMobile)
+
   return (
     <aside
+      ref={sidebarRef}
       id="admin-sidebar"
       className={`av2-sidebar${collapsed ? ' is-collapsed' : ''}${mobileOpen ? ' is-open' : ''}`}
       aria-label="Điều hướng trang quản trị"
