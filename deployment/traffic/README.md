@@ -58,16 +58,27 @@ release images available and check schema compatibility before rolling back.
 Do not run simultaneous manual and CI deployments; the script uses a host
 `flock`, but manual operations must respect it too.
 
-## Uptime Kuma
+## Uptime Kuma on EC2
 
-Run `docker compose -f deployment/monitoring/compose.yaml up -d` on an
-independent Linux host with Docker and persistent local storage. The dashboard
-binds to `127.0.0.1:3001`; access it via an authenticated SSH tunnel, for
-example `ssh -L 3001:127.0.0.1:3001 USER@MONITOR_HOST`, then open
-`http://127.0.0.1:3001`. Create an administrator account immediately and
-configure HTTP monitors for `https://dinevina.duckdns.org/api/health` and
-`https://dinevina.duckdns.org/api/venues` (expected status 200), their polling
-interval and notification destination. Test a notification. Keep the Kuma data
-volume backed up and do not mount the Docker socket. Monitoring from the API
-host itself cannot alert independently if that host fails. Kuma and its
-monitors are not automatically installed or configured by API deployment.
+Run `docker compose -f deployment/monitoring/compose.yaml up -d` on the same
+EC2 host after confirming capacity. It joins `dinevina-dev_default` so its
+PostgreSQL monitor can reach the existing `dinevina-gcp-tunnel` at port 15432;
+the database stays on GCP and is not exposed publicly. The dashboard binds to
+`127.0.0.1:3001`; access it through an authenticated SSH or SSM port-forwarding
+session. Create an administrator account immediately, then configure:
+
+- HTTP monitors for `https://dinevina.duckdns.org/api/health` and
+  `https://dinevina.duckdns.org/api/venues` (expected status 200).
+- A PostgreSQL monitor using `dinevina-gcp-tunnel:15432`, the target database,
+  a dedicated minimally privileged monitoring account and the query `SELECT 1`.
+  Enter credentials only through the private dashboard; do not put them in Git,
+  command history or logs. Restrict access to and back up the Kuma data volume,
+  which contains monitor configuration and credentials.
+- A notification destination and suitable polling interval. Test a notification
+  and test both monitors, including a controlled failure in a safe environment.
+
+This database check tests the combined tunnel, authentication and query path;
+`/api/health` alone does not verify the database after startup. Monitoring on the
+same EC2 cannot send alerts when the host itself is down, so an independent
+external check is needed for host-wide failure detection. Kuma and its monitors
+are not automatically installed or configured by the API deployment workflow.

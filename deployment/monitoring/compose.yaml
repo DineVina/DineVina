@@ -8,3 +8,7 @@ services:
       - uptime-kuma-data:/app/data
 volumes:
   uptime-kuma-data:
+networks:
+  default:
+    external: true
+    name: dinevina-dev_default
