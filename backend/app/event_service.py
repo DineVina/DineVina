@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session
 
 from .auth import ActorContext, require_roles
 from .availability_service import expire_due_reservations, get_or_create_settings
+from .constants import (
+    SLOT_END_TIME_PATTERN,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_TIME_PATTERN,
+)
 from .database import get_db
 from .event_capacity import (
     ALLOCATION_ACTIVE,
@@ -60,7 +65,7 @@ class InquiryCreateIn(BaseModel):
     customer_phone: str = Field(min_length=8, max_length=32)
     occasion: str = Field(min_length=1, max_length=160)
     preferred_date: date
-    preferred_time: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):(00|30)$")
+    preferred_time: str = Field(default="19:00", pattern=SLOT_TIME_PATTERN)
     party_size: int = Field(ge=1, le=2000)
     budget_min_vnd: int = Field(ge=0)
     budget_max_vnd: int = Field(ge=0)
@@ -82,8 +87,8 @@ class ProposalCreateIn(BaseModel):
     price_vnd: int = Field(gt=0)
     terms: str = Field(min_length=1, max_length=4000)
     event_date: date
-    start_time: str = Field(pattern=r"^([01]\d|2[0-3]):(00|30)$")
-    end_time: str = Field(pattern=r"^(([01]\d|2[0-3]):(00|30)|24:00)$")
+    start_time: str = Field(pattern=SLOT_TIME_PATTERN)
+    end_time: str = Field(pattern=SLOT_END_TIME_PATTERN)
     seats_to_reserve: int = Field(ge=1, le=2000)
     expires_at: datetime
     expected_version: int | None = Field(default=None, ge=1)
@@ -487,7 +492,7 @@ def _check_slot_capacity(
             continue
         b_start = block.start_time.hour * 60 + block.start_time.minute
         b_end = block.end_time.hour * 60 + block.end_time.minute
-        if slot_start_m < b_end and slot_start_m + 30 > b_start:
+        if slot_start_m < b_end and slot_start_m + SLOT_GRANULARITY_MINUTES > b_start:
             return (
                 False,
                 f"Khung giờ {slot_hhmm} đang bị khóa.",
@@ -873,7 +878,7 @@ def partner_send_proposal(
     actor: ActorContext = _PARTNER,
     db: Session = _DB,
 ) -> EventInquiryOut:
-    row = _load_inquiry(db, inquiry_id, actor, lock=True)
+    venue, row = _lock_venue_then_inquiry(db, inquiry_id, actor)
     _check_expected_version(row, payload.expected_version)
 
     latest = _latest_proposal(db, row.id)
@@ -898,10 +903,6 @@ def partner_send_proposal(
         _err(422, "INVALID_SLOT_BOUNDARY", str(exc))
         slots = []
 
-    venue = db.get(VenueModel, row.venue_id)
-    if venue is None:
-        _err(404, "VENUE_NOT_FOUND", "Không tìm thấy nhà hàng.")
-    assert venue is not None
     if payload.seats_to_reserve > venue.max_capacity:
         _err(
             422,
@@ -914,6 +915,17 @@ def partner_send_proposal(
     ).replace(tzinfo=VN_TZ)
     if first_slot_dt <= datetime.now(VN_TZ):
         _err(422, "PAST_DATETIME", "Khoảng thời gian tổ chức phải ở tương lai.")
+
+    now_vn = datetime.now(VN_TZ)
+    expire_due_reservations(db, venue.id, commit=False, now=now_vn)
+    settings = get_or_create_settings(db, venue, commit_if_created=False, lock_row=True)
+    for slot_hhmm in slots:
+        ok, message, conflict_info = _check_slot_capacity(
+            db, venue, settings, payload.event_date, slot_hhmm, payload.seats_to_reserve, now_vn
+        )
+        if not ok:
+            db.rollback()
+            _err(409, "CAPACITY_CONFLICT", message, conflict=conflict_info)
 
     next_ver = 1 if latest is None else int(latest.version) + 1
     prop_id = f"evp-{uuid4().hex[:16]}"

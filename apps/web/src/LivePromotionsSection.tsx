@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fetchPublicPromotions } from '@dinevina/shared'
+import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions } from '@dinevina/shared'
 import type { PublicPromotion } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 
 export default function LivePromotionsSection({
   onSelectPromotion,
@@ -15,7 +16,7 @@ export default function LivePromotionsSection({
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    fetchPublicPromotions({ pageSize: 6 }, controller.signal)
+    fetchPublicPromotions({ pageSize: HOME_PROMOTIONS_PAGE_SIZE }, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) setItems(res.items)
       })
@@ -54,7 +55,7 @@ export default function LivePromotionsSection({
             <article className="live-promo-card" key={promo.id}>
               <div className="live-promo-media">
                 <img
-                  src={promo.image_url || promo.venue_cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80'}
+                  src={promo.image_url || venueCover({ id: promo.venue_id, image: promo.venue_cover_image, cuisine: promo.venue_cuisine, name: promo.venue_name })}
                   alt={`Ưu đãi ${promo.title} tại ${promo.venue_name}`}
                   loading="lazy"
                 />
@@ -65,10 +66,6 @@ export default function LivePromotionsSection({
               <div className="live-promo-body">
                 <p className="live-promo-venue">{promo.venue_name} · {promo.venue_district}</p>
                 <h3>{promo.title}</h3>
-                {promo.description && <p className="live-promo-desc">{promo.description}</p>}
-                {promo.conditions && (
-                  <p className="live-promo-conditions"><b>Điều kiện:</b> {promo.conditions}</p>
-                )}
                 <div className="live-promo-footer">
                   <span>Hạn dùng: {promo.ends_at_vn}</span>
                   <button

@@ -1,8 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
+  MAX_PAGE_SIZE,
   FALLBACK_DEMO_VENUES,
-  PortalHeader,
-  SiteFooter,
   apiFetch,
   StatusScreen,
   clearAuthSession,
@@ -11,6 +10,8 @@ import {
 } from '@dinevina/shared'
 import type { ApiVenueSummary, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 import PartnerAuthPage from './auth/PartnerAuthPage'
+import PartnerSidebar, { PARTNER_TAB_LABELS } from './PartnerSidebar'
+import type { PartnerTab } from './PartnerSidebar'
 
 const PartnerReservations = lazy(() => import('./PartnerReservations'))
 const PartnerOnboarding = lazy(() => import('./PartnerOnboarding'))
@@ -28,7 +29,9 @@ type PartnerSessionState = {
 export default function App() {
   const [session, setSession] = useState<PartnerSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'queue' | 'onboarding' | 'menu' | 'f7' | 'events' | 'promotions'>('queue')
+  const [tab, setTab] = useState<PartnerTab>('queue')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
   const [managedVenues, setManagedVenues] = useState<StaffVenueOption[]>([])
   const venueOptions = useMemo(() => {
@@ -42,7 +45,7 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    apiFetch('/api/venues?page_size=50', { signal: controller.signal })
+    apiFetch(`/api/venues?page_size=${MAX_PAGE_SIZE}`, { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {
@@ -72,7 +75,7 @@ export default function App() {
         if (!controller.signal.aborted && active && active.role === 'partner_staff') {
           setSession({
             userId: active.user_id,
-            displayName: active.user_id,
+            displayName: active.full_name || active.user_id,
             venueIds: active.owned_venue_ids,
           })
         }
@@ -123,16 +126,45 @@ export default function App() {
     return <PartnerAuthPage onSignedIn={(signedIn) => { setSession(signedIn); setNotice('') }} />
   }
 
-  return (
-    <div className="portal-shell">
-      <PortalHeader
-        portal="partner"
-        badge="Cổng đối tác"
-        userLabel={session ? `${session.displayName} (${session.userId})` : undefined}
-        onSignOut={session ? () => void handleSignOut() : undefined}
-      />
+  const tabLabel = PARTNER_TAB_LABELS[tab]
 
-      <main className="portal-main">
+  return (
+    <div className={`portal-shell pv2-shell${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+      {session && (
+        <PartnerSidebar
+          tab={tab}
+          onSelect={setTab}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+          venues={managedVenues}
+          displayName={session.displayName}
+          onSignOut={() => void handleSignOut()}
+        />
+      )}
+      {mobileNavOpen && (
+        <button type="button" className="pv2-scrim" aria-label="Đóng menu điều hướng" onClick={() => setMobileNavOpen(false)} />
+      )}
+
+      <main className="portal-main pv2-main">
+        <header className="pv2-topbar">
+          <button
+            type="button"
+            className="pv2-menu-button"
+            aria-label="Mở menu điều hướng"
+            aria-expanded={mobileNavOpen}
+            aria-controls="partner-sidebar"
+            onClick={() => setMobileNavOpen(true)}
+          >
+            <span aria-hidden="true" />
+          </button>
+          <div>
+            <h1 className="pv2-crumb">Điều phối vận hành nhà hàng</h1>
+            <p className="pv2-title">{restoring ? 'Cổng đối tác' : tabLabel}</p>
+          </div>
+        </header>
+
         {restoring ? (
           <div className="portal-surface">
             <p className="staff-empty" role="status">Đang kiểm tra phiên đăng nhập đối tác…</p>
@@ -149,70 +181,6 @@ export default function App() {
           </StatusScreen>
         ) : (
           <>
-            <section className="portal-hero" aria-label="Điều hướng vận hành đối tác">
-              <div>
-                <p className="eyebrow">DineVina · Quản lý vận hành</p>
-                <h1>Điều phối vận hành nhà hàng</h1>
-                <p>Xử lý hàng chờ đặt bàn (F5), quản lý thực đơn nhà hàng (F4), cấu hình giờ mở cửa, sức chứa và khung giờ khóa (F7).</p>
-              </div>
-              <div className="portal-tabs" role="tablist" aria-label="Phân hệ đối tác">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'queue'}
-                  className={tab === 'queue' ? 'active' : ''}
-                  onClick={() => setTab('queue')}
-                >
-                  Xử lý đặt bàn
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'onboarding'}
-                  className={tab === 'onboarding' ? 'active' : ''}
-                  onClick={() => setTab('onboarding')}
-                >
-                  Hồ sơ nhà hàng
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'menu'}
-                  className={tab === 'menu' ? 'active' : ''}
-                  onClick={() => setTab('menu')}
-                >
-                  Quản lý menu
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'f7'}
-                  className={tab === 'f7' ? 'active' : ''}
-                  onClick={() => setTab('f7')}
-                >
-                  Lịch mở cửa & Tổng quan
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'events'}
-                  className={tab === 'events' ? 'active' : ''}
-                  onClick={() => setTab('events')}
-                >
-                  Yêu cầu tiệc
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'promotions'}
-                  className={tab === 'promotions' ? 'active' : ''}
-                  onClick={() => setTab('promotions')}
-                >
-                  Khuyến mãi
-                </button>
-              </div>
-            </section>
-
             {notice && <div className="workspace-message" role="status">{notice}</div>}
 
             <section className="portal-surface">
@@ -260,8 +228,6 @@ export default function App() {
           </>
         )}
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

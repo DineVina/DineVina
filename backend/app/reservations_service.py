@@ -10,7 +10,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
-from .availability_service import calculate_public_availability, get_or_create_settings
+from .availability_service import (
+    RESERVATION_EXPIRED_REASON,
+    calculate_public_availability,
+    get_or_create_settings,
+)
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+    RESERVATION_ARRIVAL_GRACE_MINUTES,
+    RESERVATION_CANCELLATION_HOURS,
+    RESERVATION_CHECKIN_WINDOW_MINUTES,
+    RESERVATION_RESPONSE_MINUTES,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
+)
 from .email_verification import verified_customer_email
 from .event_capacity import active_event_seats_for_slot
 from .models import (
@@ -117,7 +130,7 @@ def _generate_slots_from_settings(
     while cursor < end_dt:
         hhmm = cursor.strftime("%H:%M")
         slots.append((hhmm, discount_map.get(hhmm, 0)))
-        cursor += timedelta(minutes=30)
+        cursor += SLOT_STEP
     return slots, hour_row
 
 
@@ -127,7 +140,7 @@ def _is_slot_blocked(
     slot_time: time,
 ) -> bool:
     slot_start_m = slot_time.hour * 60 + slot_time.minute
-    slot_end_m = slot_start_m + 30
+    slot_end_m = slot_start_m + SLOT_GRANULARITY_MINUTES
     for row in settings.blocked_slots:
         if row.status != "Active" or row.blocked_date != target_date:
             continue
@@ -222,7 +235,7 @@ def _expire_if_stale(
             to_state=STATE_EXPIRED,
             actor_id="system",
             actor_role="system",
-            reason="Partner response window (30 minutes) elapsed.",
+            reason=RESERVATION_EXPIRED_REASON,
             timestamp=now,
         )
         return True
@@ -417,7 +430,7 @@ def create_reservation(
         raise _raise_api_error(
             422,
             "INVALID_SLOT",
-            "Requested time must align with venue operating hours and 30-minute service slots.",
+            f"Requested time must align with venue operating hours and {SLOT_GRANULARITY_MINUTES}-minute service slots.",
         )
 
     effective_capacity = min(
@@ -472,8 +485,8 @@ def create_reservation(
 
     res_id = f"res-{uuid4().hex[:10]}"
     res_code = f"DV-{uuid4().hex[:6].upper()}"
-    response_deadline = ref_now + timedelta(minutes=30)
-    cancellation_deadline = reserved_dt - timedelta(hours=2)
+    response_deadline = ref_now + timedelta(minutes=RESERVATION_RESPONSE_MINUTES)
+    cancellation_deadline = reserved_dt - timedelta(hours=RESERVATION_CANCELLATION_HOURS)
 
     reservation = ReservationModel(
         id=res_id,
@@ -504,7 +517,7 @@ def create_reservation(
             to_state=STATE_PENDING,
             actor_id=actor.user_id,
             actor_role=actor.role,
-            reason="Customer submitted table reservation request.",
+            reason="Khách đã gửi yêu cầu đặt bàn.",
             timestamp=ref_now,
         )
         db.commit()
@@ -562,7 +575,7 @@ def list_customer_reservations(
     actor: ActorContext,
     status_filter: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
     now: datetime | None = None,
 ) -> ReservationListResponse:
     ref_now = now or current_vn_time()
@@ -653,7 +666,7 @@ def cancel_by_customer(
         raise _raise_api_error(
             409,
             "CANCELLATION_CUTOFF_PASSED",
-            "Less than 2 hours remain before reserved time. Contact restaurant.",
+            f"Less than {RESERVATION_CANCELLATION_HOURS} hours remain before reserved time. Contact restaurant.",
             venue_hotline=hotline,
         )
 
@@ -691,7 +704,7 @@ def list_partner_reservations(
     status_filter: str | None = None,
     reserved_date: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
     now: datetime | None = None,
 ) -> ReservationListResponse:
     ref_now = now or current_vn_time()
@@ -750,29 +763,16 @@ def partner_confirm(
     row: Any = _load_reservation_or_404(db, reservation_id)
     _enforce_partner_ownership(actor, str(row.venue_id))
 
-    if _expire_if_stale(db, row, ref_now):
-        db.commit()
-        raise _raise_api_error(
-            409,
-            "RESERVATION_EXPIRED",
-            "30-minute partner response window has expired.",
-        )
-
-    if row.status != STATE_PENDING:
-        raise _raise_api_error(
-            409,
-            "INVALID_STATE_TRANSITION",
-            f"Cannot confirm reservation in state '{row.status}'.",
-        )
-
+    # Booking creation locks the venue before touching pending reservations.
+    # Keep that order, then serialize this decision with partner decline.
     venue: Any = _get_approved_venue(db, str(row.venue_id), lock_row=True)
-    db.refresh(row)
+    db.refresh(row, with_for_update=True)
     if _expire_if_stale(db, row, ref_now):
         db.commit()
         raise _raise_api_error(
             409,
             "RESERVATION_EXPIRED",
-            "30-minute partner response window has expired.",
+            f"{RESERVATION_RESPONSE_MINUTES}-minute partner response window has expired.",
         )
     if row.status != STATE_PENDING:
         raise _raise_api_error(
@@ -838,7 +838,7 @@ def partner_confirm(
         to_state=STATE_CONFIRMED,
         actor_id=actor.user_id,
         actor_role=actor.role,
-        reason="Partner staff confirmed reservation after capacity recheck.",
+        reason="Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.",
         timestamp=ref_now,
     )
     db.commit()
@@ -862,7 +862,7 @@ def partner_decline(
         raise _raise_api_error(
             409,
             "RESERVATION_EXPIRED",
-            "30-minute partner response window has expired.",
+            f"{RESERVATION_RESPONSE_MINUTES}-minute partner response window has expired.",
         )
 
     if row.status != STATE_PENDING:
@@ -910,12 +910,12 @@ def partner_cancel(
         )
 
     reserved_dt = _reserved_datetime(row.reserved_date, row.reserved_time)
-    grace_end = reserved_dt + timedelta(minutes=30)
+    grace_end = reserved_dt + timedelta(minutes=RESERVATION_ARRIVAL_GRACE_MINUTES)
     if _ensure_aware(ref_now) > grace_end:
         raise _raise_api_error(
             409,
             "PARTNER_CANCEL_WINDOW_PASSED",
-            "Cannot operationally cancel reservation after the 30-minute arrival grace period. Mark as no-show instead.",
+            f"Cannot operationally cancel reservation after the {RESERVATION_ARRIVAL_GRACE_MINUTES}-minute arrival grace period. Mark as no-show instead.",
         )
 
     prev = row.status
@@ -961,13 +961,13 @@ def partner_check_in(
         )
 
     reserved_dt = _reserved_datetime(row.reserved_date, row.reserved_time)
-    window_start = reserved_dt - timedelta(minutes=30)
-    window_end = reserved_dt + timedelta(minutes=30)
+    window_start = reserved_dt - timedelta(minutes=RESERVATION_CHECKIN_WINDOW_MINUTES)
+    window_end = reserved_dt + timedelta(minutes=RESERVATION_CHECKIN_WINDOW_MINUTES)
     if ref_now < window_start or ref_now > window_end:
         raise _raise_api_error(
             409,
             "OUTSIDE_CHECKIN_WINDOW",
-            "Check-in allowed only within +-30 minutes of reserved time.",
+            f"Check-in allowed only within +-{RESERVATION_CHECKIN_WINDOW_MINUTES} minutes of reserved time.",
         )
 
     prev = row.status
@@ -980,7 +980,7 @@ def partner_check_in(
         to_state=STATE_COMPLETED,
         actor_id=actor.user_id,
         actor_role=actor.role,
-        reason="Partner validated customer arrival and check-in.",
+        reason="Nhà hàng đã xác nhận khách đến nhận bàn.",
         timestamp=ref_now,
     )
     db.commit()
@@ -1007,12 +1007,12 @@ def partner_no_show(
         )
 
     reserved_dt = _reserved_datetime(row.reserved_date, row.reserved_time)
-    grace_end = reserved_dt + timedelta(minutes=30)
+    grace_end = reserved_dt + timedelta(minutes=RESERVATION_ARRIVAL_GRACE_MINUTES)
     if ref_now <= grace_end:
         raise _raise_api_error(
             409,
             "GRACE_PERIOD_ACTIVE",
-            "30-minute arrival grace period has not elapsed yet.",
+            f"{RESERVATION_ARRIVAL_GRACE_MINUTES}-minute arrival grace period has not elapsed yet.",
         )
 
     prev = row.status
@@ -1026,7 +1026,7 @@ def partner_no_show(
         actor_id=actor.user_id,
         actor_role=actor.role,
         reason=reason.strip()
-        or "Customer did not arrive within 30-minute grace period.",
+        or f"Khách không đến trong thời gian chờ {RESERVATION_ARRIVAL_GRACE_MINUTES} phút.",
         timestamp=ref_now,
     )
     db.commit()
@@ -1040,7 +1040,7 @@ def admin_search_reservations(
     venue_id: str | None = None,
     status_filter: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
 ) -> ReservationListResponse:
     query = db.query(ReservationModel).options(
         selectinload(ReservationModel.status_history),

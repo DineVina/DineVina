@@ -37,6 +37,13 @@ test.describe('Partner Portal & RBAC', () => {
     // Seeded partner2 only owns v-hcmc-003 in DB memberships
     await signInPartner(page, SEED_PARTNER2_EMAIL)
     await expect(page.getByRole('heading', { name: 'Điều phối vận hành nhà hàng' })).toBeVisible()
+    const sidebarName = page.getByRole('complementary', { name: 'Điều hướng cổng đối tác' }).locator('.pv2-user-text b')
+    const staffName = page.locator('.staff-subtitle b').first()
+    await expect(sidebarName).toHaveText('Quản lý Nhà hàng 02')
+    await expect(staffName).toHaveText('Quản lý Nhà hàng 02')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(sidebarName).toHaveText('Quản lý Nhà hàng 02')
+    await expect(staffName).toHaveText('Quản lý Nhà hàng 02')
 
     // Verify RBAC probes in PartnerScopePanel
     await page.getByText('Kiểm tra phân quyền nâng cao').click()

@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '@dinevina/shared'
 export const DEFAULT_AREA = 'Tất cả khu vực'
 export const DEFAULT_CUISINE = 'Tất cả'
 export const DEFAULT_PRICE_RANGE = 'Giá trung bình'
@@ -61,7 +62,7 @@ export function buildVenueSearchParams({
   partySize,
   excludeVenueId,
   page,
-  pageSize = 20,
+  pageSize = DEFAULT_PAGE_SIZE,
 }: {
   q: string
   area: string

@@ -14,6 +14,7 @@ import type {
   StaffVenueOption,
 } from '@dinevina/shared'
 import PartnerMenuForm, { EMPTY_DISH_FORM } from './PartnerMenuForm'
+import PartnerDishRow from './PartnerDishRow'
 import type { DishFormState } from './PartnerMenuForm'
 
 const FALLBACK_CATEGORIES = [
@@ -97,7 +98,7 @@ export default function PartnerMenu({
     setEditingDish(null)
     setForm({
       ...EMPTY_DISH_FORM,
-      category_name: menu?.available_categories[0] || 'Khai vị',
+      category_name: menu?.available_categories.includes('Món chính') === false ? menu.available_categories[0] : 'Món chính',
     })
     setFormOpen(true)
     setError('')
@@ -316,43 +317,28 @@ export default function PartnerMenu({
         <div className="empty-inline" role="status">Tài khoản chưa được phân quyền quản lý nhà hàng nào.</div>
       ) : loading ? (
         <div className="empty-inline" role="status">Đang tải thực đơn nhà hàng…</div>
-      ) : !menu || menu.menu_categories.length === 0 ? (
+      ) : error && !menu ? null : !menu || menu.menu_categories.length === 0 ? (
         <div className="empty-inline" role="status">Nhà hàng chưa có món ăn nào. Nhấn “+ Thêm món mới” để bắt đầu.</div>
       ) : (
         <div className="menu-category-list">
           {menu.menu_categories.map((cat) => (
             <section className="menu-category-group" key={cat.category_name}>
-              <h4 className="menu-category-title">{cat.category_name} ({cat.dishes.length})</h4>
+              <h4 className="menu-category-title">
+                <span>{cat.category_name}</span> <small>{cat.dishes.length} món</small>
+              </h4>
               <div className="record-list compact">
                 {cat.dishes.map((dish) => (
-                  <article className={!dish.is_available ? 'dish-row unavailable' : 'dish-row'} key={dish.id}>
-                    <div className="record-main">
-                      <div className="record-title">
-                        <h4>{dish.name}</h4>
-                        <strong>{dish.price_vnd.toLocaleString('vi-VN')}đ</strong>
-                        {dish.is_signature && <span className="dish-badge signature">Món đặc trưng</span>}
-                        {!dish.is_available && <span className="status-chip cancelled">Hết món</span>}
-                      </div>
-                      {dish.description && <p>{dish.description}</p>}
-                      {dish.dietary_tags.length > 0 && (
-                        <div className="dish-tags">{dish.dietary_tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-                      )}
-                    </div>
-                    <div className="record-actions">
-                      <button type="button" className="outline-button" disabled={saving} onClick={() => void handleToggleAvailability(dish)}>
-                        {dish.is_available ? 'Đánh dấu hết món' : 'Mở bán lại'}
-                      </button>
-                      <button type="button" className="outline-button" disabled={saving} onClick={() => openEditForm(dish)}>Sửa</button>
-                      {confirmDeleteId === dish.id ? (
-                        <>
-                          <button type="button" className="primary-button small" disabled={saving} onClick={() => void handleConfirmDelete(dish)}>Xác nhận xóa</button>
-                          <button type="button" className="outline-button" disabled={saving} onClick={() => setConfirmDeleteId(null)}>Hủy</button>
-                        </>
-                      ) : (
-                        <button type="button" className="outline-button" disabled={saving} onClick={() => setConfirmDeleteId(dish.id)}>Xóa</button>
-                      )}
-                    </div>
-                  </article>
+                  <PartnerDishRow
+                    key={dish.id}
+                    dish={dish}
+                    saving={saving}
+                    confirmingDelete={confirmDeleteId === dish.id}
+                    onToggleAvailability={(target) => void handleToggleAvailability(target)}
+                    onEdit={openEditForm}
+                    onRequestDelete={(target) => setConfirmDeleteId(target.id)}
+                    onConfirmDelete={(target) => void handleConfirmDelete(target)}
+                    onCancelDelete={() => setConfirmDeleteId(null)}
+                  />
                 ))}
               </div>
             </section>

@@ -15,6 +15,10 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | 24127068 | Nguyễn Trung Kiên | Backend Engineer | ntkien2418@clc.fitus.edu.vn |
 | 24127160 | Trương Khánh Duy | AI Engineer | tkduy2414@clc.fitus.edu.vn |
 
+## Architecture
+
+See the [PA5 C4 architecture diagrams](docs/architecture.md) for system context, containers, portal and backend components, and documented deployment topology.
+
 ## Role-separated web portals
 
 | Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |

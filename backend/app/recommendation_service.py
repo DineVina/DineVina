@@ -19,10 +19,15 @@ from sqlalchemy.orm import Session, selectinload
 
 from .availability_service import (
     ACTIVE_HOLD_STATES,
-    SLOT_STEP,
+    VENUE_CLOSED_REASON,
     _overlaps,
     expire_due_reservations,
     get_or_create_settings,
+)
+from .constants import (
+    MAX_RESERVATION_PARTY_SIZE,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
 )
 from .event_capacity import active_event_seats_by_venue_date
 from .filter_taxonomy import (
@@ -51,6 +56,24 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
+
+# F9 score components, in points. Keep the existing scoring weights independent.
+DISTRICT_MATCH_POINTS = 25.0
+DISTRICT_UNSPECIFIED_POINTS = 15.0
+CUISINE_MATCH_POINTS = 25.0
+CUISINE_UNSPECIFIED_POINTS = 15.0
+BUDGET_MATCH_POINTS = 20.0
+BUDGET_NEAR_MATCH_POINTS = 10.0
+BUDGET_UNSPECIFIED_POINTS = 12.0
+OCCASION_MATCH_POINTS = 8.0
+OCCASION_UNSPECIFIED_POINTS = 4.0
+AMENITY_MATCH_POINTS = 7.0
+AMENITY_UNSPECIFIED_POINTS = 4.0
+DISH_MATCH_POINTS = 5.0
+DISH_UNSPECIFIED_POINTS = 3.0
+MAX_OCCASION_AMENITY_DISH_POINTS = 20.0
+MAX_QUALITY_POINTS = 8.0
+SLOT_DISCOUNT_POINTS = 2.0
 
 DISTRICT_CANONICAL: dict[str, tuple[str, str]] = {
     "quận 1": ("district_1", "Quận 1"),
@@ -325,7 +348,7 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
         m_party = re.search(r"(?:nhóm|bàn|cho)?\s*(\d{1,2})\s*(?:người|khách|pax)\b", nq_low)
         if m_party:
             parsed_n = int(m_party.group(1))
-            if 1 <= parsed_n <= 50:
+            if 1 <= parsed_n <= MAX_RESERVATION_PARTY_SIZE:
                 party_size = parsed_n
     if party_size is None:
         party_size = 2
@@ -460,7 +483,7 @@ def _validate_intent(intent: RecommendationParsedIntentOut) -> None:
 
 def _align_slot_key(reserved_time: str) -> str:
     t = time.fromisoformat(reserved_time)
-    minute = 0 if t.minute < 30 else 30
+    minute = 0 if t.minute < SLOT_GRANULARITY_MINUTES else SLOT_GRANULARITY_MINUTES
     return f"{t.hour:02d}:{minute:02d}"
 
 
@@ -514,9 +537,9 @@ def _score_candidate(
     req_dist_key, req_dist_label = _canonical_district(intent.district)
     venue_dist_key, _ = _canonical_district(venue.district)
     if req_dist_key is None:
-        district_score = 15.0
+        district_score = DISTRICT_UNSPECIFIED_POINTS
     elif req_dist_key == venue_dist_key:
-        district_score = 25.0
+        district_score = DISTRICT_MATCH_POINTS
         matched_attrs.append(f"Khu vực {req_dist_label or venue.district}")
     else:
         district_score = 0.0
@@ -526,9 +549,9 @@ def _score_candidate(
     req_cuisine_keys, _ = _canonical_cuisines(intent.cuisine)
     venue_cuisine_keys, _ = _canonical_cuisines(venue.cuisine)
     if not req_cuisine_keys:
-        cuisine_score = 15.0
+        cuisine_score = CUISINE_UNSPECIFIED_POINTS
     elif req_cuisine_keys & venue_cuisine_keys:
-        cuisine_score = 25.0
+        cuisine_score = CUISINE_MATCH_POINTS
         matched_attrs.append(f"Ẩm thực {venue.cuisine}")
     else:
         cuisine_score = 0.0
@@ -536,15 +559,15 @@ def _score_candidate(
 
     # 3. Budget overlap (20 pts)
     if intent.min_budget_vnd is None and intent.max_budget_vnd is None:
-        budget_score = 12.0
+        budget_score = BUDGET_UNSPECIFIED_POINTS
     else:
         req_min = intent.min_budget_vnd if intent.min_budget_vnd is not None else 0
         req_max = intent.max_budget_vnd if intent.max_budget_vnd is not None else 10_000_000
         if venue.max_budget_vnd >= req_min and venue.min_budget_vnd <= req_max:
-            budget_score = 20.0
+            budget_score = BUDGET_MATCH_POINTS
             matched_attrs.append(f"Ngân sách {venue.price_range}")
         elif venue.max_budget_vnd >= int(req_min * 0.8) and venue.min_budget_vnd <= int(req_max * 1.25):
-            budget_score = 10.0
+            budget_score = BUDGET_NEAR_MATCH_POINTS
             flags["budget"] = False
         else:
             budget_score = 0.0
@@ -578,27 +601,27 @@ def _score_candidate(
         if occ_profile:
             occ_display, occ_ams, occ_terms = occ_profile
             if any(k in venue_amenities for k in occ_ams) or any(t in venue_blob for t in occ_terms):
-                occ_score += 8.0
+                occ_score += OCCASION_MATCH_POINTS
                 occ_matched = True
                 matched_attrs.append(f"Phù hợp dịp {occ_display}")
         elif intent.occasion.casefold() in venue_blob:
-            occ_score += 8.0
+            occ_score += OCCASION_MATCH_POINTS
             occ_matched = True
             matched_attrs.append(f"Phù hợp {intent.occasion}")
         if not occ_matched:
             flags["amenity_occasion"] = False
     else:
-        occ_score += 4.0
+        occ_score += OCCASION_UNSPECIFIED_POINTS
 
     if desired_am_keys:
         am_hits = [(k, lbl) for k, lbl in desired_am_keys if k in venue_amenities]
-        occ_score += 7.0 * (len(am_hits) / len(desired_am_keys))
+        occ_score += AMENITY_MATCH_POINTS * (len(am_hits) / len(desired_am_keys))
         for k, _ in am_hits:
             matched_attrs.append(venue_amenities[k])
         if len(am_hits) < len(desired_am_keys):
             flags["amenity_occasion"] = False
     else:
-        occ_score += 4.0
+        occ_score += AMENITY_UNSPECIFIED_POINTS
 
     matched_dishes: list[str] = []
     if intent.dish_keywords:
@@ -612,19 +635,23 @@ def _score_candidate(
         text_hits = sum(1 for kw in intent.dish_keywords if kw in venue_blob)
         if matched_dishes or text_hits > 0:
             dish_hits = min(1, len(matched_dishes) + text_hits)
-            occ_score += 5.0 * dish_hits
+            occ_score += DISH_MATCH_POINTS * dish_hits
             if matched_dishes:
                 matched_attrs.append(f"Có món {', '.join(matched_dishes[:2])}")
         else:
             flags["query"] = False
     else:
-        occ_score += 3.0
+        occ_score += DISH_UNSPECIFIED_POINTS
 
-    occ_score = round(min(20.0, occ_score), 1)
+    occ_score = round(min(MAX_OCCASION_AMENITY_DISH_POINTS, occ_score), 1)
 
     # 5. Verified quality & slot discount (10 pts)
     discount = _slot_discount(venue, slot)
-    quality_score = round(min(8.0, (float(venue.rating or 4.5) / 5.0) * 8.0) + (2.0 if discount > 0 else 0.0), 1)
+    quality_score = round(
+        min(MAX_QUALITY_POINTS, (float(venue.rating or 4.5) / 5.0) * MAX_QUALITY_POINTS)
+        + (SLOT_DISCOUNT_POINTS if discount > 0 else 0.0),
+        1,
+    )
     if discount > 0:
         matched_attrs.append(f"Ưu đãi {discount}% lúc {slot.time}")
 
@@ -941,8 +968,8 @@ def _batch_calculate_availability(
                 venue_id=venue.id,
                 date=date_value,
                 party_size=party_size,
-                slot_granularity_minutes=30,
-                closed_reason="Venue is closed on this date.",
+                slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
+                closed_reason=VENUE_CLOSED_REASON,
                 slots=[],
             )
             continue
@@ -999,7 +1026,7 @@ def _batch_calculate_availability(
             venue_id=venue.id,
             date=date_value,
             party_size=party_size,
-            slot_granularity_minutes=30,
+            slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
             closed_reason=None,
             slots=slots,
         )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  RESERVATION_RESPONSE_MINUTES,
   AuthBanner,
   AuthField,
   AuthSplitLayout,
@@ -24,7 +25,7 @@ import type { PartnerSession } from './partnerAuth'
 type View = 'signin' | 'register' | 'done' | 'forgot' | 'sent'
 
 const PERKS: AuthPerk[] = [
-  { icon: authIcons.clock, iconSize: 16, text: 'Xác nhận yêu cầu trong cửa sổ 30 phút' },
+  { icon: authIcons.clock, iconSize: 16, text: `Xác nhận yêu cầu trong cửa sổ ${RESERVATION_RESPONSE_MINUTES} phút` },
   { icon: authIcons.calendarRange, iconSize: 16, text: 'Tự động kiểm tra sức chứa theo khung giờ' },
   { icon: authIcons.partyPopperSmall, iconSize: 16, text: 'Nhận yêu cầu tiệc và gửi đề xuất có phiên bản' },
   { glyph: '%', text: 'Đăng ưu đãi sau khi DineVina kiểm duyệt' },

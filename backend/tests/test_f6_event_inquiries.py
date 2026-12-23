@@ -5,8 +5,10 @@ from zoneinfo import ZoneInfo
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
 from app.models import (
+    EventActivityModel,
     EventAllocationModel,
     EventInquiryModel,
+    EventProposalModel,
     VenueAvailabilitySettingsModel,
 )
 from auth_helpers import bearer_headers
@@ -94,7 +96,9 @@ def _setup_client() -> tuple[TestClient, dict[str, str], dict[str, str], dict[st
 def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
     client, cust_a, cust_b, partner_1, partner_2 = _setup_client()
     admin = bearer_headers("f6-admin-1", "administrator")
-    target_date = _future_date(20)
+    # Pick an open day: v-hcmc-001 is closed on Mondays, so a fixed offset fails on some weekdays (#190).
+    open_days = _open_days_ahead(client, "v-hcmc-001", 20)
+    target_date = _future_date(open_days)
 
     # Check initial availability on v-hcmc-001 at 18:00, 18:30, 19:00, 19:30
     before = client.get(f"/api/venues/v-hcmc-001/availability?date={target_date}&party_size=2")
@@ -105,7 +109,7 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
 
     # 1. Customer submits inquiry (with idempotency key)
     idem = f"f6-idem-{target_date}-full"
-    r1 = _create_inquiry(client, cust_a, days_ahead=20, party_size=10, idempotency_key=idem)
+    r1 = _create_inquiry(client, cust_a, days_ahead=open_days, party_size=10, idempotency_key=idem)
     assert r1.status_code == 201
     inq = r1.json()
     assert inq["status"] == "Submitted"
@@ -113,7 +117,7 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
     assert inq["allocations"] == []
 
     # Idempotent retry returns same inquiry without duplicating
-    r1_dup = _create_inquiry(client, cust_a, days_ahead=20, party_size=10, idempotency_key=idem)
+    r1_dup = _create_inquiry(client, cust_a, days_ahead=open_days, party_size=10, idempotency_key=idem)
     assert r1_dup.status_code == 201
     assert r1_dup.json()["id"] == inq["id"]
 
@@ -250,6 +254,16 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
         assert after_slots[slot] == before_slots[slot] - 12
     assert after_slots["20:00"] == before_slots["20:00"]
 
+    # The proposal check must also count already confirmed F6 allocations.
+    other = _create_inquiry(client, cust_b, days_ahead=open_days).json()
+    blocked_proposal = client.post(
+        f"/api/partner/event-inquiries/{other['id']}/proposals",
+        json=_proposal_payload(event_date=target_date, seats_to_reserve=after_slots["18:00"] + 1),
+        headers=partner_1,
+    )
+    assert blocked_proposal.status_code == 409
+    assert blocked_proposal.json()["detail"]["conflict"]["occupied_f6"] >= 12
+
     # F7 blocked slot overlapping confirmed event is rejected with 409 CONFIRMED_EVENT_CONFLICT
     blk = client.post(
         "/api/partner/venues/v-hcmc-001/blocked-slots",
@@ -370,7 +384,7 @@ def test_full_lifecycle_multi_slot_allocation_f5_f7_and_cancellation() -> None:
 
 def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
     client, cust_a, _cust_b, partner_1, _partner_2 = _setup_client()
-    target_date = _future_date(22)
+    target_date = _future_date(_open_days_ahead(client, "v-hcmc-001", 22))
 
     # Past date rejected
     past = client.post(
@@ -435,7 +449,7 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
 
     # Expired proposal cannot be accepted, AND partner can send a new version after expiry
     e_inq = _create_inquiry(client, cust_a, days_ahead=23).json()
-    exp_date = _future_date(23)
+    exp_date = _future_date(_open_days_ahead(client, "v-hcmc-001", 23))
     future_soon = datetime.now(UTC) + timedelta(seconds=60)
     ep = client.post(
         f"/api/partner/event-inquiries/{e_inq['id']}/proposals",
@@ -445,7 +459,6 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
     assert ep.status_code == 200
     p_id = ep.json()["proposals"][0]["id"]
     with SessionLocal() as db:
-        from app.models import EventProposalModel
         row = db.get(EventProposalModel, p_id)
         assert row is not None
         row.expires_at = datetime.now(UTC) - timedelta(minutes=5)
@@ -468,12 +481,32 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
     assert ep2.status_code == 200
     assert len(ep2.json()["proposals"]) == 2
 
-    # Multi-slot atomic rollback: block 19:00 so 18:00-20:00 fails cleanly with ZERO partial allocations
-    rb_date = _future_date(25)
-    rb_inq = _create_inquiry(client, cust_a, days_ahead=25).json()
+    # Multi-slot atomic rollback: block 19:00 after acceptance, so confirmation still fails cleanly
+    rb_days = _open_days_ahead(client, "v-hcmc-001", 25)
+    rb_date = _future_date(rb_days)
+    rb_inq = _create_inquiry(client, cust_a, days_ahead=rb_days).json()
     with SessionLocal() as db:
         settings = db.get(VenueAvailabilitySettingsModel, "v-hcmc-001")
         cap = settings.default_slot_capacity if settings else 20
+    rbp = client.post(
+        f"/api/partner/event-inquiries/{rb_inq['id']}/proposals",
+        json=_proposal_payload(
+            event_date=rb_date,
+            start_time="18:00",
+            end_time="20:00",
+            seats_to_reserve=min(10, cap),
+        ),
+        headers=partner_1,
+    )
+    assert rbp.status_code == 200
+    rbp = rbp.json()
+    rb_acc = client.post(
+        f"/api/event-inquiries/{rb_inq['id']}/accept",
+        json={"proposal_id": rbp["proposals"][0]["id"]},
+        headers=cust_a,
+    )
+    assert rb_acc.status_code == 200
+
     # Block middle slot
     blk = client.post(
         "/api/partner/venues/v-hcmc-001/blocked-slots",
@@ -486,23 +519,6 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
         headers=partner_1,
     )
     assert blk.status_code == 201
-    rbp = client.post(
-        f"/api/partner/event-inquiries/{rb_inq['id']}/proposals",
-        json=_proposal_payload(
-            event_date=rb_date,
-            start_time="18:00",
-            end_time="20:00",
-            seats_to_reserve=min(10, cap),
-        ),
-        headers=partner_1,
-    ).json()
-    rb_acc = client.post(
-        f"/api/event-inquiries/{rb_inq['id']}/accept",
-        json={"proposal_id": rbp["proposals"][0]["id"]},
-        headers=cust_a,
-    )
-    assert rb_acc.status_code == 200
-
     rb_conf = client.post(
         f"/api/partner/event-inquiries/{rb_inq['id']}/confirm",
         json={"proposal_id": rbp["proposals"][0]["id"]},
@@ -516,6 +532,57 @@ def test_validation_decline_expiry_and_multi_slot_rollback() -> None:
         assert leftover == []
         inq_row = db.get(EventInquiryModel, rb_inq["id"])
         assert inq_row is not None and inq_row.status == "Proposal accepted"
+
+
+def test_proposal_rejects_unavailable_slots_without_mutating_inquiry() -> None:
+    client, cust_a, _, partner, _ = _setup_client()
+    days = _open_days_ahead(client, "v-hcmc-001", 38)
+    target = _future_date(days)
+    inquiry = _create_inquiry(client, cust_a, days_ahead=days).json()
+    path = f"/api/partner/event-inquiries/{inquiry['id']}/proposals"
+    availability = client.get(f"/api/venues/v-hcmc-001/availability?date={target}&party_size=1").json()
+    limit = next(slot["remaining_capacity"] for slot in availability["slots"] if slot["time"] == "18:00")
+    response = client.post(path, json=_proposal_payload(event_date=target, seats_to_reserve=limit + 1), headers=partner)
+    assert response.status_code == 409
+    assert response.json()["detail"]["conflict"]["reason"] == "insufficient_capacity"
+    assert response.json()["detail"]["conflict"]["slot"] == "18:00"
+
+    # A pending F5 reservation in a later slot reduces the proposal's usable capacity.
+    reservation = client.post(
+        "/api/reservations",
+        json={"venue_id": "v-hcmc-001", "reserved_date": target, "reserved_time": "18:30",
+              "party_size": 2, "customer_name": "F5 regression", "customer_phone": "0901234567"},
+        headers=cust_a,
+    )
+    assert reservation.status_code == 201
+    updated = client.get(f"/api/venues/v-hcmc-001/availability?date={target}&party_size=1").json()
+    remaining = next(slot["remaining_capacity"] for slot in updated["slots"] if slot["time"] == "18:30")
+    response = client.post(
+        path, json=_proposal_payload(event_date=target, start_time="18:30", end_time="19:00", seats_to_reserve=remaining + 1),
+        headers=partner,
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["conflict"]["occupied_f5"] >= 2
+
+    block = client.post(
+        "/api/partner/venues/v-hcmc-001/blocked-slots",
+        json={"blocked_date": target, "start_time": "19:00", "end_time": "19:30", "reason": "Regression #189"},
+        headers=partner,
+    )
+    assert block.status_code == 201
+    response = client.post(path, json=_proposal_payload(event_date=target, seats_to_reserve=1), headers=partner)
+    assert response.status_code == 409
+    assert response.json()["detail"]["conflict"] == {"slot": "19:00", "reason": "blocked"}
+    with SessionLocal() as db:
+        row = db.get(EventInquiryModel, inquiry["id"])
+        assert row is not None and row.status == "Submitted" and row.version == inquiry["version"]
+        assert db.query(EventProposalModel).filter_by(inquiry_id=row.id).count() == 0
+        assert db.query(EventAllocationModel).filter_by(inquiry_id=row.id).count() == 0
+        assert db.query(EventActivityModel).filter_by(inquiry_id=row.id).count() == len(inquiry["activities"])
+
+    valid = client.post(path, json=_proposal_payload(event_date=target, end_time="19:00", seats_to_reserve=1), headers=partner)
+    assert valid.status_code == 200
+    assert valid.json()["allocations"] == []
 
 
 def _open_days_ahead(client: TestClient, venue_id: str, start_days: int) -> int:

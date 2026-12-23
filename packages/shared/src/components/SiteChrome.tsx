@@ -18,6 +18,7 @@ export function SiteHeader({
   onNotifications,
   userName,
   unreadCount = 0,
+  restoring = false,
 }: {
   isAbout?: boolean
   onAssistant?: () => void
@@ -26,6 +27,8 @@ export function SiteHeader({
   onNotifications?: () => void
   userName?: string
   unreadCount?: number
+  /** Đang kiểm tra phiên: chưa biết khách đã đăng nhập hay chưa. */
+  restoring?: boolean
 }) {
   return (
     <>
@@ -62,8 +65,8 @@ export function SiteHeader({
               Lịch của tôi
             </button>
           )}
-          <button type="button" className="account-button" onClick={onAccount}>
-            {userName || 'Đăng nhập'}
+          <button type="button" className="account-button" onClick={onAccount} disabled={restoring} aria-busy={restoring}>
+            {restoring ? 'Tài khoản' : userName || 'Đăng nhập'}
           </button>
         </div>
       </header>

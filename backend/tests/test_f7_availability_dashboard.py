@@ -441,7 +441,7 @@ def test_public_availability_capacity_and_closed_day() -> None:
     closed = client.get(f"/api/venues/{VENUE_ID}/availability?date={monday}")
     assert closed.status_code == 200
     assert closed.json()["slots"] == []
-    assert closed.json()["closed_reason"]
+    assert closed.json()["closed_reason"] == "Nhà hàng đóng cửa vào ngày này."
 
 
 def test_public_availability_marks_today_past_slots_in_vietnam_time(
@@ -726,7 +726,9 @@ def test_dashboard_pending_expiration_boundary(
             .all()
         )
         assert any(
-            h.from_state == "Pending confirmation" and h.to_state == "Expired"
+            h.from_state == "Pending confirmation"
+            and h.to_state == "Expired"
+            and h.reason == "Đã hết thời hạn phản hồi của nhà hàng."
             for h in overdue_history
         )
 
@@ -749,7 +751,9 @@ def test_dashboard_pending_expiration_boundary(
             .all()
         )
         assert any(
-            h.from_state == "Pending confirmation" and h.to_state == "Expired"
+            h.from_state == "Pending confirmation"
+            and h.to_state == "Expired"
+            and h.reason == "Đã hết thời hạn phản hồi của nhà hàng."
             for h in active_history
         )
 

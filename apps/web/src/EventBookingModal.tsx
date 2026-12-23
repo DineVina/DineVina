@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  EVENT_VENUE_CAPACITY_FALLBACK,
+  MAX_PAGE_SIZE,
   EVENT_TIME_SLOTS,
   ReservationDialog,
   createEventInquiry,
   apiFetch,
+  loadAvailability,
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
@@ -39,6 +42,7 @@ export default function EventBookingModal({
   const [budgetMin, setBudgetMin] = useState('5000000')
   const [budgetMax, setBudgetMax] = useState('12000000')
   const [specialNeeds, setSpecialNeeds] = useState('')
+  const [preferredCapacity, setPreferredCapacity] = useState<{ key: string; seats: number } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState<EventInquiry | null>(null)
@@ -51,7 +55,7 @@ export default function EventBookingModal({
       let page = 1
       let total = 0
       do {
-        const response = await apiFetch(`/api/venues?exclude_demo=true&page_size=50&page=${page}`, { signal: controller.signal })
+        const response = await apiFetch(`/api/venues?exclude_demo=true&page_size=${MAX_PAGE_SIZE}&page=${page}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Không tải được danh sách nhà hàng.')
         const data = await response.json() as { items: ApiVenueSummary[]; total: number }
         venues.push(...data.items.map(mapSummaryToVenue))
@@ -69,7 +73,19 @@ export default function EventBookingModal({
   }, [])
 
   const selectedVenue = options.find((v) => String(v.id) === venueId) ?? options[0]
-  const maxCap = selectedVenue?.maxCapacity || 200
+  const maxCap = selectedVenue?.maxCapacity || EVENT_VENUE_CAPACITY_FALLBACK
+
+  const capacityKey = `${venueId}/${preferredDate}/${preferredTime}`
+  useEffect(() => {
+    if (!venueId || !preferredDate) return
+    const controller = new AbortController()
+    void loadAvailability(venueId, preferredDate, 1, controller.signal).then((slots) => {
+      const slot = slots.find((item) => item.time === preferredTime)
+      const seats = slot?.status === 'Available' && !slot.is_blocked ? (slot.remaining_capacity ?? 0) : 0
+      if (!controller.signal.aborted) setPreferredCapacity({ key: capacityKey, seats })
+    }).catch(() => { if (!controller.signal.aborted) setPreferredCapacity(null) })
+    return () => controller.abort()
+  }, [venueId, preferredDate, preferredTime, capacityKey])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -143,7 +159,7 @@ export default function EventBookingModal({
                 <select value={venueId} onChange={(e) => setVenueId(e.target.value)} required>
                   {options.map((venue) => (
                     <option key={String(venue.id)} value={String(venue.id)}>
-                      {venue.name} (tối đa {venue.maxCapacity || 200} khách)
+                      {venue.name} (tối đa {venue.maxCapacity || EVENT_VENUE_CAPACITY_FALLBACK} khách)
                     </option>
                   ))}
                 </select>
@@ -191,7 +207,7 @@ export default function EventBookingModal({
                 </select>
               </label>
               <label>
-                Số khách (tối đa {maxCap})
+                Số khách (tối đa {maxCap} cho cả nhà hàng)
                 <input
                   type="number"
                   min={1}
@@ -224,6 +240,9 @@ export default function EventBookingModal({
                 />
               </label>
             </div>
+            {preferredCapacity?.key === capacityKey && (
+                <p role="status">Khung giờ mong muốn hiện còn {preferredCapacity.seats} ghế. Bạn vẫn có thể gửi yêu cầu để thỏa thuận thời gian và số ghế với nhà hàng.</p>
+            )}
             <label>
               Yêu cầu đặc biệt
               <textarea

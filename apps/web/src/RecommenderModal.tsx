@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  MAX_RESERVATION_PARTY_SIZE,
   RecommendationApiError,
   ReservationDialog,
   fetchRecommendationOptions,
@@ -82,8 +83,8 @@ export default function RecommenderModal({
   async function runRecommendation(overrideTime?: string) {
     if (loading) return
     const parsedParty = Number(partySize)
-    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > 50) {
-      setErrorMessage('Số khách phải nằm trong khoảng từ 1 đến 50 người.')
+    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > MAX_RESERVATION_PARTY_SIZE) {
+      setErrorMessage(`Số khách phải nằm trong khoảng từ 1 đến ${MAX_RESERVATION_PARTY_SIZE} người.`)
       return
     }
     if (!reservedDate || reservedDate < today) {
@@ -213,7 +214,7 @@ export default function RecommenderModal({
                 type="number"
                 required
                 min={1}
-                max={50}
+                max={MAX_RESERVATION_PARTY_SIZE}
                 value={partySize}
                 onChange={(event) => setPartySize(event.target.value)}
               />

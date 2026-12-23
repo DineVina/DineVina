@@ -1,3 +1,4 @@
+import { RESERVATION_ARRIVAL_GRACE_MINUTES, useModalFocus } from '@dinevina/shared'
 import { useEffect, useRef } from 'react'
 import type { FormEvent } from 'react'
 
@@ -23,7 +24,7 @@ export const REASON_ACTION_CONFIG: Record<
   },
   'no-show': {
     title: 'Đánh dấu khách không đến (No-show)',
-    label: 'Ghi chú (không bắt buộc — chỉ áp dụng sau 30 phút kể từ giờ hẹn)',
+    label: `Ghi chú (không bắt buộc — chỉ áp dụng sau ${RESERVATION_ARRIVAL_GRACE_MINUTES} phút kể từ giờ hẹn)`,
     required: false,
     placeholder: 'VD: Đã liên hệ điện thoại nhưng khách không nghe máy...',
     submitLabel: 'Xác nhận khách không đến',
@@ -53,15 +54,24 @@ export default function PartnerReasonCard({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
+  useModalFocus(formRef, true, onClose)
+
   useEffect(() => {
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     textareaRef.current?.focus()
   }, [mode, reservationCode])
 
   return (
-    <form ref={formRef} className="staff-reason-card" onSubmit={onSubmit}>
+    <form
+      ref={formRef}
+      className="staff-reason-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="partner-reason-title"
+      onSubmit={onSubmit}
+    >
       <div className="staff-reason-header">
-        <h4>
+        <h4 id="partner-reason-title">
           {cfg.title} · <code>{reservationCode}</code>
         </h4>
         <button type="button" className="outline-button" onClick={onClose}>

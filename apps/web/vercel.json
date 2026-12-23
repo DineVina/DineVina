@@ -4,6 +4,10 @@
     {
       "source": "/gioi-thieu",
       "destination": "/index.html"
+    },
+    {
+      "source": "/nha-hang/:id",
+      "destination": "/index.html"
     }
   ],
   "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git cat-file -e \"$VERCEL_GIT_PREVIOUS_SHA^{commit}\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages/shared"

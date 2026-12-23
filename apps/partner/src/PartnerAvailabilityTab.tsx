@@ -1,17 +1,12 @@
 import { FormEvent, useState } from 'react'
-import { formatBookingDate, formatVnTimestamp, todayInVietnam } from '@dinevina/shared'
+import { SERVICE_TIME_SLOTS, SLOT_GRANULARITY_MINUTES, formatBookingDate, formatVnTimestamp, todayInVietnam } from '@dinevina/shared'
 import type { AvailabilitySettings, OperatingHour } from '@dinevina/shared'
 
 const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
-const timeOptions24h = Array.from({ length: 48 }, (_, index) => {
-  const hour = String(Math.floor(index / 2)).padStart(2, '0')
-  const minute = index % 2 === 0 ? '00' : '30'
-  return `${hour}:${minute}`
-})
 const timeOptionsFor = (current: string) =>
-  !current || timeOptions24h.includes(current)
-    ? timeOptions24h
-    : [current, ...timeOptions24h].sort()
+  !current || SERVICE_TIME_SLOTS.includes(current)
+    ? SERVICE_TIME_SLOTS
+    : [current, ...SERVICE_TIME_SLOTS].sort()
 
 export type BlockConflictInfo = {
   message: string
@@ -113,7 +108,7 @@ export default function PartnerAvailabilityTab({
         )}
 
         <label className="f7-capacity">
-          Sức chứa mỗi khung 30 phút
+          Sức chứa mỗi khung {SLOT_GRANULARITY_MINUTES} phút
           <input
             type="number"
             min={1}

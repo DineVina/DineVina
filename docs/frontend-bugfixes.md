@@ -13,6 +13,8 @@ Tài liệu tóm tắt các lỗi UI, state và đồng bộ API đã được k
 - **Trang `/gioi-thieu`, phím `Escape` & Đăng xuất (`App.tsx`):**
   - Bật đầy đủ `onWorkspace`, `onNotifications`, `NotificationPanel` và `WorkspaceModal` khi ở `/gioi-thieu`.
   - Đóng `notificationsOpen` và `eventOpen` khi đăng xuất; không đóng `RecommenderModal` bằng listener `Escape` ngoài khi modal đang bận (`busy`).
+- **Thứ tự section trang chủ (`App.tsx`, `PromoAndCtaSections.tsx`):**
+  - Tách `PromoCardsSection` (hai thẻ `ƯU ĐÃI ĐẶT BÀN` và `GỢI Ý BỞI DINE AI`) khỏi `DealsPromoSection` và render lên trên `DiscoveryFilters`; `LivePromotionsSection` vẫn nằm dưới bộ lọc, trước danh sách kết quả.
 - **Đặt bàn F5 (`BookingModal.tsx`, `CustomerReservations.tsx`):**
   - Clamp `partySize` khởi tạo theo sức chứa tối đa của nhà hàng, xóa lỗi chéo giữa tên/SĐT, và tải lại availability khi gặp `INVALID_SLOT` / `PAST_DATETIME`.
   - Bỏ lọc cứng mã `DV-FB5CC7` trong `CustomerReservations.tsx` và giữ dữ liệu hiển thị khi bấm `Cập nhật` chi tiết.
@@ -58,3 +60,18 @@ bun run test:e2e
 The homepage uses locally served Lora (Latin and Vietnamese) for “Một bữa ăn đáng nhớ.” The heading keeps the full Vietnamese copy and wraps on narrow screens. The search panel keeps its query, area and time inputs and displays the result status below the form.
 
 Preview via `npm run dev:web` with the local backend running. Check the headline, keyboard focus in the search fields and the “Tìm bàn” action at desktop and phone widths.
+
+## Rà soát UI/UX & bàn phím (#53)
+
+- **Header khách đã đăng nhập:** không còn tràn ngang ở màn 320–414px; nút "Đăng nhập" hiện đủ chữ.
+- **Trang quản trị trên điện thoại:** tên và địa chỉ (hoặc tên ưu đãi và nhà hàng) nằm trên hai dòng riêng, không đè nhau.
+- **Lớp phủ:** `useModalFocus` (`packages/shared/src/hooks/useModalFocus.ts`) giữ phím Tab trong ngăn chi tiết đơn, hộp nhập lý do và menu trên điện thoại; Escape đóng lớp trên cùng và trả focus về nút đã mở. Popup dùng `<dialog>` vẫn dùng `ReservationDialog`. Khi thêm lớp phủ mới, chọn một trong hai cách này.
+- **Menu ẩn trên điện thoại** không còn nhận phím Tab.
+- **Khi API lỗi** và chưa có dữ liệu, danh sách chỉ hiện thông báo lỗi kèm nút thử lại, không hiện thêm "không có đơn" hoặc "hàng chờ trống".
+- **Màu chữ:** `accent` đổi từ `#8a6a3b` sang `#7a5c30`, `amber` từ `#a8650f` sang `#955809`, chữ đỏ trên nền đỏ nhạt dùng `red-dark`, để đạt tương phản 4,5:1.
+- **Vùng chạm** của các nút chính trên màn hẹp tối thiểu 40px.
+
+- **Trang khách khi đang kiểm tra phiên:** trang hiện ngay, không chờ `/api/auth/session`. Nút tài khoản tạm khóa; thao tác cần đăng nhập bấm trong lúc này được giữ lại và chạy khi biết kết quả.
+- **Font Google:** ba cổng dùng `preconnect` trong `index.html`.
+
+Kiểm tra: `npx playwright test ui-a11y`.

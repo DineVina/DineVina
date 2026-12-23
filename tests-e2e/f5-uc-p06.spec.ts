@@ -4,6 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 import {
   API_URL,
   SEED_PARTNER2_EMAIL,
+  SEED_PARTNER_EMAIL,
   apiRegisterCustomer,
   signInCustomer,
   signInPartner,
@@ -35,10 +36,38 @@ async function createPendingBooking(request: APIRequestContext, scenario: string
   expect(response.status(), await response.text()).toBe(201)
   const booking = await response.json()
   expect(booking.status).toBe('Pending confirmation')
-  return { email, code: booking.reservation_code as string }
+  return { email, date, code: booking.reservation_code as string }
 }
 
 test.describe('UC-P06 Partner reservation decisions', () => {
+  test('TC-P06-04 hides a pending booking from a different venue partner', async ({ page, request }) => {
+    const booking = await createPendingBooking(request, 'other-venue', 12)
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await signInPartner(page, SEED_PARTNER_EMAIL)
+    const queue = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/partner/reservations' && url.searchParams.get('reserved_date') === booking.date
+    })
+    await page.getByLabel('Ngày đặt bàn').fill(booking.date)
+    expect((await queue).ok()).toBeTruthy()
+    await expect(page.getByText('Không có yêu cầu đặt bàn nào khớp với bộ lọc hiện tại.')).toBeVisible()
+    await expect(page.getByText(booking.code, { exact: true })).toHaveCount(0)
+  })
+
+  test('TC-P06-09 shows only bookings on the selected date', async ({ page, request }) => {
+    const selected = await createPendingBooking(request, 'selected-date', 13)
+    const other = await createPendingBooking(request, 'other-date', 14)
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await signInPartner(page, SEED_PARTNER2_EMAIL)
+    const selectedCode = page.getByText(selected.code, { exact: true })
+    const otherCode = page.getByText(other.code, { exact: true })
+    await page.getByLabel('Ngày đặt bàn').fill(other.date)
+    await expect(otherCode).toBeVisible()
+    await page.getByLabel('Ngày đặt bàn').fill(selected.date)
+    await expect(selectedCode).toBeVisible()
+    await expect(otherCode).toHaveCount(0)
+  })
+
   for (const scenario of [
     { action: 'confirm', button: 'Xác nhận', status: 'Đã xác nhận', daysAhead: 10 },
     { action: 'decline', button: 'Từ chối', status: 'Đã từ chối', daysAhead: 11 },
@@ -65,9 +94,12 @@ test.describe('UC-P06 Partner reservation decisions', () => {
       }
 
       await expect(card.locator('.staff-badge')).toHaveText(scenario.status)
+      await card.getByRole('button', { name: 'Xem', exact: true }).click()
       const history = card.locator('.staff-history-box')
       await expect(history).toBeVisible()
       await expect(history).toContainText(scenario.status)
+      await expect(history).toContainText('Khách đã gửi yêu cầu đặt bàn.')
+      if (scenario.action === 'confirm') await expect(history).toContainText('Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.')
       if (scenario.action === 'decline') await expect(history).toContainText(reason)
       const evidence = testInfo.outputPath(`uc-p06-${scenario.action}.png`)
       await card.screenshot({ path: evidence })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PartnerVenueSideDetail } from './PartnerSideDetails'
 import type { FormEvent } from 'react'
 import {
   VENUE_REQUIRED_FIELD_LABELS,
@@ -51,6 +52,7 @@ export default function PartnerOnboarding({
   const [editingVenue, setEditingVenue] = useState<StaffVenueItem | null>(null)
   const [form, setForm] = useState<VenueFormState>(() => emptyFormState())
   const [reloadTick, setReloadTick] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const refresh = useCallback(() => setReloadTick((v) => v + 1), [])
 
@@ -215,6 +217,8 @@ export default function PartnerOnboarding({
     }
   }
 
+  const selectedVenue = items.find((venue) => venue.id === selectedId) ?? items[0] ?? null
+
   return (
     <div className="staff-panel">
       <div className="staff-header-row">
@@ -256,7 +260,33 @@ export default function PartnerOnboarding({
       )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
 
-      {formOpen && (
+      <div className={`pv2-split${formOpen ? ' has-form' : ''}`}>
+      <div className="pv2-split-main">
+      {loading ? (
+        <div className="empty-inline" role="status">Đang tải danh sách hồ sơ nhà hàng…</div>
+      ) : error && !items.length ? null : items.length === 0 ? (
+        <div className="empty-inline" role="status">
+          Chưa có hồ sơ nhà hàng nào ở bộ lọc này. Nhấn “+ Tạo hồ sơ nhà hàng” để bắt đầu.
+        </div>
+      ) : (
+        <div className="promo-card-stack pv2-list-card">
+          {items.map((venue) => (
+            <PartnerVenueCard
+              key={venue.id}
+              venue={venue}
+              saving={saving}
+              selected={!formOpen && venue.id === selectedVenue?.id}
+              onSelect={(target) => { setSelectedId(target.id); setFormOpen(false); setEditingVenue(null) }}
+              onEdit={openEditForm}
+              onSubmitReview={(target) => void handleSubmitReview(target)}
+            />
+          ))}
+        </div>
+      )}
+      </div>
+
+      <div className="pv2-split-side">
+      {formOpen ? (
         <PartnerVenueForm
           editingTitle={editingVenue?.latest_revision.name ?? null}
           hasPublishedVersion={Boolean(editingVenue?.has_published_version)}
@@ -272,27 +302,11 @@ export default function PartnerOnboarding({
           onSaveDraft={handleSaveDraft}
           onSaveAndSubmit={() => void saveDraftInternal(true)}
         />
-      )}
-
-      {loading ? (
-        <div className="empty-inline" role="status">Đang tải danh sách hồ sơ nhà hàng…</div>
-      ) : items.length === 0 ? (
-        <div className="empty-inline" role="status">
-          Chưa có hồ sơ nhà hàng nào ở bộ lọc này. Nhấn “+ Tạo hồ sơ nhà hàng” để bắt đầu.
-        </div>
-      ) : (
-        <div className="promo-card-stack">
-          {items.map((venue) => (
-            <PartnerVenueCard
-              key={venue.id}
-              venue={venue}
-              saving={saving}
-              onEdit={openEditForm}
-              onSubmitReview={(target) => void handleSubmitReview(target)}
-            />
-          ))}
-        </div>
-      )}
+      ) : selectedVenue ? (
+        <PartnerVenueSideDetail venue={selectedVenue} saving={saving} onEdit={openEditForm} />
+      ) : null}
+      </div>
+      </div>
     </div>
   )
 }

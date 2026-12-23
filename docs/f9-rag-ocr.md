@@ -9,12 +9,12 @@ Tài liệu mô tả bản đầu của tra cứu hướng dẫn frontend có ng
 - Giữ nguyên cấu trúc theo mục, món hoặc chính sách. Chia văn bản dài thành tối đa **350 token Gemini**, overlap **50 token** giữa các chunk liên tiếp trong cùng nguồn. Chunk ngắn giữ nguyên; không ghép nguồn khác nhau để đủ độ dài. Đếm token bằng tokenizer/API phù hợp với model cấu hình; số chữ hoặc byte không chứng minh giới hạn token.
 - Tạo embedding bằng Gemini; lưu model, số chiều, phiên bản nguồn và cấu hình chia chunk cùng chỉ mục. Khi các thông số thay đổi phải tạo lại chỉ mục tương thích. Không lưu khóa trong repo hoặc dataset.
 - Truy xuất mặc định **top 3** chunk đủ điều kiện. Lọc theo quyền và trạng thái nguồn trước khi công bố; bỏ kết quả cũ, không liên quan hoặc không còn công khai. Nếu không đủ bằng chứng, trả ít hơn ba kết quả hoặc từ chối trả lời, kèm nguồn hợp lệ khi có.
-- Dataset Hugging Face riêng [DineVina/vector-DB](https://huggingface.co/datasets/DineVina/vector-DB) được dành để lưu artifact đã được kiểm tra và phiên bản hóa. Chín tài liệu và embedding được gửi trong [pull request dataset #1](https://huggingface.co/datasets/DineVina/vector-DB/discussions/1); nhánh chính chỉ nhận dữ liệu sau khi PR được merge. Chỉ mục LanceDB dự kiến chạy gần backend EC2 trên volume bền vững; bản trên Hub là artifact, không phải database phục vụ truy vấn trực tiếp.
+- Dataset Hugging Face riêng [DineVina/vector-DB](https://huggingface.co/datasets/DineVina/vector-DB) được dành để lưu artifact đã được kiểm tra và phiên bản hóa. Chín tài liệu hướng dẫn, embedding của chúng và một snapshot 50 quán đã được gửi trong [pull request dataset #1](https://huggingface.co/datasets/DineVina/vector-DB/discussions/1); nhánh chính chỉ nhận dữ liệu sau khi PR được merge. Chỉ mục LanceDB dự kiến chạy gần backend EC2 trên volume bền vững; bản trên Hub là artifact, không phải database phục vụ truy vấn trực tiếp.
 - Khi triển khai cần kiểm thử truy xuất tiếng Việt, nguồn sai/cũ, nguồn không còn được duyệt, không đủ bằng chứng, rò rỉ dữ liệu và thay đổi model; đo chất lượng trên tập câu hỏi có đáp án trước khi chốt ngưỡng liên quan.
 
 ## OCR thực đơn
 
-OCR hỗ trợ đối tác trích xuất thực đơn để rà soát, không tự tạo hoặc xuất bản món. Chỉ đối tác có quyền trên nhà hàng được tải ảnh lên; giới hạn định dạng, dung lượng và thời gian xử lý, cô lập tệp tải lên và xóa theo chính sách lưu giữ. Kết quả phải nêu trường độ tin cậy thấp; đối tác kiểm tra, chỉnh sửa và xác nhận qua luồng F4 hiện có. Chưa chọn và triển khai OCR provider hay chính sách lưu giữ cụ thể.
+OCR tạm hoãn và không thuộc phạm vi PR chỉ mục nhà hàng hiện tại. OCR hỗ trợ đối tác trích xuất thực đơn để rà soát, không tự tạo hoặc xuất bản món. Chỉ đối tác có quyền trên nhà hàng được tải ảnh lên; giới hạn định dạng, dung lượng và thời gian xử lý, cô lập tệp tải lên và xóa theo chính sách lưu giữ. Kết quả phải nêu trường độ tin cậy thấp; đối tác kiểm tra, chỉnh sửa và xác nhận qua luồng F4 hiện có. Chưa chọn và triển khai OCR provider hay chính sách lưu giữ cụ thể.
 
 ## Vận hành và trạng thái
 
@@ -30,3 +30,13 @@ API `POST /api/assistant/guides` nhận `{"question": "..."}`, trả đoạn tr�
 3. Với Compose, mặc định mount thư mục này ở `/app/rag-index` chỉ đọc; `F9_RAG_INDEX_DIR_HOST` thay đổi vị trí host. Chạy local với `F9_RAG_INDEX_DIR` trỏ tới thư mục chứa `manifest.json` và `lancedb/`.
 4. Để tạo lại, tải các file `raw/` từ revision dataset đã duyệt, rồi chạy `python scripts/build-rag-index.py <thu-muc-trong> --source-dir <thu-muc-raw>` với Gemini key đã được inject. Tài liệu thô không nằm trong GitHub. Script kiểm tra token bằng Gemini, tạo `embeddings.jsonl`, `manifest.json`, và bảng LanceDB. Nếu tài liệu trên 350 token, tách theo mục và xem xét overlap trước khi thử lại.
 5. Rà soát nguồn công khai, cập nhật raw và embedding cùng phiên bản, kiểm tra truy xuất và không công khai dữ liệu cá nhân. Chỉ mục đã công bố phải được thay thế và triển khai có kiểm soát.
+
+## Chỉ mục nhà hàng (50 quán mẫu)
+
+Tại thời điểm tạo snapshot, PostgreSQL có 1.992 quán ở trạng thái `approved`. Chỉ mục trong PR dataset gồm đúng 50 quán: 20 fixture của dự án và 30 bản ghi Foody 2022, chọn theo khu vực từ những quán còn được duyệt. Nhóm đã xác nhận quyền công khai tập Foody. Toàn bộ bản ghi trong bộ này được gắn nhãn dữ liệu mẫu; snapshot không chứng minh quán, giá hay chỗ còn đúng hiện tại.
+
+Artifact nằm tại `venues/catalog/` trên Hugging Face: `raw/venues.jsonl.gz` chứa snapshot 50 quán, `embedded/lancedb/` là bảng `venue_catalog` và `embedded/manifest.json` ghi model, số chiều, số lượng và quy tắc chia chunk. Mỗi quán là một chunk, dài nhất 170 token theo Gemini. Không phát sinh overlap khi nguồn chỉ có một chunk; nguồn dài hơn vẫn cần xử lý giới hạn 350 token và overlap 50 token.
+
+Các vector được tái sử dụng từ các lượt tạo Gemini trước sau khi đối chiếu ID và hash của nội dung; 50 bản ghi tiếp tục được kiểm tra lại với PostgreSQL trước khi gửi. Job 41.536 quán cũ đã dừng sau khi Gemini trả 429, không tự tiếp tục; bộ dựng hiện từ chối snapshot có hơn 50 quán để tránh chạy vượt phạm vi. Dữ liệu quán và tài liệu thô không được đưa lên GitHub.
+
+Chỉ mục nhà hàng riêng chưa được nối vào endpoint trợ lý. Trước khi sử dụng phải đối chiếu PostgreSQL về trạng thái duyệt và dữ liệu hiện tại, kiểm tra sức chứa F7, xử lý dữ liệu bị thu hồi/sửa và đánh giá chất lượng tìm kiếm. Không lấy giá, khuyến mãi hoặc sức chứa từ snapshot vector. Dataset PR cần được người có quyền duyệt trước khi nhánh chính nhận nội dung.

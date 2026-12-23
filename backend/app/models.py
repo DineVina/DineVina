@@ -17,6 +17,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .constants import (
+    DEFAULT_VENUE_CAPACITY,
+    SLOT_GRANULARITY_MINUTES,
+)
 from .database import Base
 
 
@@ -35,7 +39,7 @@ class VenueModel(Base):
     price_range: Mapped[str] = mapped_column(String(120), nullable=False)
     min_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=0)
     max_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=0)
-    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=20)
+    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=DEFAULT_VENUE_CAPACITY)
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=4.5)
     review_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cover_image: Mapped[str] = mapped_column(String(500), nullable=False, default="")
@@ -119,7 +123,7 @@ class VenueRevisionModel(Base):
     price_range: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     min_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=DEFAULT_VENUE_CAPACITY)
     cover_image: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     gallery_images: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     amenities: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
@@ -230,7 +234,7 @@ class VenueAvailabilitySettingsModel(Base):
     )
     default_slot_capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     slot_granularity_minutes: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=30
+        Integer, nullable=False, default=SLOT_GRANULARITY_MINUTES
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")

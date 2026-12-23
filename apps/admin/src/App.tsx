@@ -1,15 +1,18 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import {
+  DEFAULT_PAGE_SIZE,
   FALLBACK_DEMO_VENUES,
-  PortalHeader,
-  SiteFooter,
   apiFetch,
-  StatusScreen,
   clearAuthSession,
+  fetchAdminPromotions,
+  fetchAdminVenues,
   getAuthSession,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, StaffVenueOption } from '@dinevina/shared'
 import AdminSignInPage from './auth/AdminSignInPage'
+import AdminSidebar, { ADMIN_TAB_LABELS, AdminIcon } from './AdminSidebar'
+import type { AdminTab } from './AdminSidebar'
+import AdminNotFound from './AdminNotFound'
 
 const AdminReservations = lazy(() => import('./AdminReservations'))
 const AdminVenues = lazy(() => import('./AdminVenues'))
@@ -24,13 +27,15 @@ type AdminSessionState = {
 export default function App() {
   const [session, setSession] = useState<AdminSessionState | null>(null)
   const [restoring, setRestoring] = useState(true)
-  const [tab, setTab] = useState<'reservations' | 'events' | 'venues' | 'promotions'>('reservations')
+  const [tab, setTab] = useState<AdminTab>('reservations')
   const [venues, setVenues] = useState<StaffVenueOption[]>(FALLBACK_DEMO_VENUES)
-
+  const [counts, setCounts] = useState<Partial<Record<AdminTab, number>>>({})
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    apiFetch('/api/venues?page_size=20', { signal: controller.signal })
+    apiFetch(`/api/venues?page_size=${DEFAULT_PAGE_SIZE}`, { signal: controller.signal })
       .then((res) => (res.ok ? (res.json() as Promise<{ items: ApiVenueSummary[] }>) : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.items?.length) {
@@ -46,7 +51,7 @@ export default function App() {
     getAuthSession(controller.signal)
       .then((active) => {
         if (!controller.signal.aborted && active && active.role === 'administrator') {
-          setSession({ userId: active.user_id, displayName: active.user_id })
+          setSession({ userId: active.user_id, displayName: active.full_name || active.user_id })
         }
       })
       .catch(() => {})
@@ -56,6 +61,25 @@ export default function App() {
 
     return () => controller.abort()
   }, [])
+
+  // Số hồ sơ / ưu đãi đang chờ duyệt hiển thị trên thanh bên; cập nhật lại mỗi lần đổi tab.
+  useEffect(() => {
+    if (!session) return
+    const controller = new AbortController()
+    const actor = { userId: session.userId }
+    const query = { status: 'pending', page: 1, pageSize: 1 }
+    Promise.allSettled([
+      fetchAdminVenues(actor, query, controller.signal),
+      fetchAdminPromotions(actor, query, controller.signal),
+    ]).then(([venueRes, promoRes]) => {
+      if (controller.signal.aborted) return
+      setCounts({
+        venues: venueRes.status === 'fulfilled' ? venueRes.value.pending_count : undefined,
+        promotions: promoRes.status === 'fulfilled' ? promoRes.value.pending_count : undefined,
+      })
+    })
+    return () => controller.abort()
+  }, [session, tab])
 
   async function handleSignOut() {
     await clearAuthSession()
@@ -68,107 +92,83 @@ export default function App() {
     return <AdminSignInPage onSignedIn={setSession} />
   }
 
+  if (restoring || !session) {
+    return (
+      <div className="av2-loading" role="status">
+        <span className="av2-logo-mark" aria-hidden="true">D</span>
+        <span className="av2-spinner" aria-hidden="true" />
+        <p>Đang kiểm tra phiên quản trị…</p>
+      </div>
+    )
+  }
+
+  const pageTitle = isUnknownPath ? 'Không tìm thấy trang' : ADMIN_TAB_LABELS[tab]
+  const pagePath = `${window.location.host}${window.location.pathname}`
+
   return (
-    <div className="portal-shell">
-      <PortalHeader
-        portal="admin"
-        badge="Admin Portal"
-        userLabel={session ? `${session.displayName} (${session.userId})` : undefined}
-        onSignOut={session ? () => void handleSignOut() : undefined}
+    <div className={`av2-shell${collapsed ? ' is-collapsed' : ''}`}>
+      <AdminSidebar
+        tab={isUnknownPath ? null : tab}
+        onSelect={(next) => {
+          if (isUnknownPath) {
+            window.location.assign('/')
+            return
+          }
+          setTab(next)
+        }}
+        counts={counts}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((value) => !value)}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        displayName={session.displayName}
+        userId={session.userId}
+        onSignOut={() => void handleSignOut()}
       />
+      {mobileOpen && (
+        <button type="button" className="av2-scrim" aria-label="Đóng thanh bên" onClick={() => setMobileOpen(false)} />
+      )}
 
-      <main className="portal-main">
-        {restoring ? (
-          <div className="portal-surface">
-            <p className="staff-empty" role="status">Đang kiểm tra phiên quản trị…</p>
-          </div>
-        ) : !session ? null : isUnknownPath ? (
-          <StatusScreen
-            code="404 · Không tìm thấy trang"
-            icon="none"
-            title="Trang này không tồn tại trong trang quản trị"
-            path={`dinevina.vn${window.location.pathname}`}
-            actions={<a className="auth-submit" href="/">Về trang quản trị</a>}
+      <div className="av2-main">
+        <header className="av2-topbar">
+          <button
+            type="button"
+            className="av2-menu"
+            aria-label="Mở thanh bên"
+            aria-controls="admin-sidebar"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
           >
-            Đường dẫn có thể đã thay đổi hoặc bạn gõ nhầm. Không có dữ liệu kiểm duyệt nào bị ảnh hưởng.
-          </StatusScreen>
-        ) : (
-          <>
-            <section className="portal-hero" aria-label="Tổng quan quản trị">
-              <div>
-                <p className="eyebrow">DineVina · Giám sát & hỗ trợ</p>
-                <h1>Kiểm duyệt nền tảng</h1>
-                <p>Tra cứu đặt bàn liên nhà hàng, duyệt khuyến mãi đối tác (F8) và xác minh phân quyền RBAC.</p>
-              </div>
-              <div className="portal-tabs" role="tablist" aria-label="Phân hệ quản trị">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'reservations'}
-                  className={tab === 'reservations' ? 'active' : ''}
-                  onClick={() => setTab('reservations')}
-                >
-                  Hỗ trợ đặt bàn
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'events'}
-                  className={tab === 'events' ? 'active' : ''}
-                  onClick={() => setTab('events')}
-                >
-                  Yêu cầu tiệc
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'venues'}
-                  className={tab === 'venues' ? 'active' : ''}
-                  onClick={() => setTab('venues')}
-                >
-                  Duyệt nhà hàng
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'promotions'}
-                  className={tab === 'promotions' ? 'active' : ''}
-                  onClick={() => setTab('promotions')}
-                >
-                  Duyệt khuyến mãi
-                </button>
-              </div>
-            </section>
+            <AdminIcon name="menu" />
+          </button>
+          <div className="av2-topbar-heading">
+            <p>{isUnknownPath ? pagePath : `${pagePath} · ${pageTitle}`}</p>
+            <h1>{pageTitle}</h1>
+          </div>
+        </header>
 
-            <section className="portal-surface">
-              <Suspense fallback={<p className="staff-empty" role="status">Đang tải không gian quản trị…</p>}>
-                {tab === 'reservations' ? (
-                  <AdminReservations
-                    adminName={session.displayName}
-                    initialAdminId={session.userId}
-                    venues={venues}
-                  />
-                ) : tab === 'events' ? (
-                  <AdminEvents venues={venues} />
-                ) : tab === 'venues' ? (
-                  <AdminVenues
-                    adminName={session.displayName}
-                    adminId={session.userId}
-                  />
-                ) : (
-                  <AdminPromotions
-                    adminName={session.displayName}
-                    adminId={session.userId}
-                    venues={venues}
-                  />
-                )}
-              </Suspense>
-            </section>
-          </>
-        )}
-      </main>
-
-      <SiteFooter portal="admin" />
+        <main className="av2-content">
+          {isUnknownPath ? (
+            <AdminNotFound path={pagePath} />
+          ) : (
+            <Suspense fallback={<p className="av2-empty" role="status">Đang tải không gian quản trị…</p>}>
+              {tab === 'reservations' ? (
+                <AdminReservations
+                  adminName={session.displayName}
+                  initialAdminId={session.userId}
+                  venues={venues}
+                />
+              ) : tab === 'events' ? (
+                <AdminEvents venues={venues} />
+              ) : tab === 'venues' ? (
+                <AdminVenues adminId={session.userId} />
+              ) : (
+                <AdminPromotions adminId={session.userId} venues={venues} />
+              )}
+            </Suspense>
+          )}
+        </main>
+      </div>
     </div>
   )
 }

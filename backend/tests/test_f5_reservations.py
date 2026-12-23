@@ -210,6 +210,7 @@ def test_create_reservation_holds_capacity_and_supports_idempotency() -> None:
     created = res1.json()
     assert created["status"] == "Pending confirmation"
     assert len(created["status_history"]) == 1
+    assert created["status_history"][0]["reason"] == "Khách đã gửi yêu cầu đặt bàn."
 
     res2 = client.post(
         "/api/reservations",
@@ -291,6 +292,9 @@ def test_partner_confirm_and_decline_with_mandatory_reason_and_ownership() -> No
     assert res_confirm.status_code == 200
     assert res_confirm.json()["status"] == "Confirmed"
     assert len(res_confirm.json()["status_history"]) == 2
+    assert res_confirm.json()["status_history"][-1]["reason"] == (
+        "Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn."
+    )
 
     booking2 = _create_booking(
         headers=CUST_2,
@@ -311,6 +315,120 @@ def test_partner_confirm_and_decline_with_mandatory_reason_and_ownership() -> No
     )
     assert res_decline.status_code == 200
     assert res_decline.json()["status"] == "Declined"
+
+
+def _p06_current_booking(booking: dict) -> dict:
+    response = client.get(f"/api/reservations/{booking['id']}", headers=CUST_1)
+    assert response.status_code == 200
+    return response.json()
+
+
+def _p06_remaining_capacity(booking: dict) -> int:
+    response = client.get(
+        f"/api/venues/{booking['venue_id']}/availability",
+        params={"date": booking["reserved_date"], "party_size": 1},
+    )
+    assert response.status_code == 200
+    return next(
+        slot["remaining_capacity"]
+        for slot in response.json()["slots"]
+        if slot["time"] == booking["reserved_time"]
+    )
+
+
+def test_p06_05_wrong_venue_cannot_confirm_or_change_history() -> None:
+    booking = _create_booking()
+    response = client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_OTHER
+    )
+    assert response.status_code == 403
+    current = _p06_current_booking(booking)
+    assert current["status"] == booking["status"]
+    assert current["status_history"] == booking["status_history"]
+
+
+def test_p06_06_expired_confirmation_releases_held_seats() -> None:
+    booking = _create_booking()
+    held_capacity = _p06_remaining_capacity(booking)
+    with SessionLocal() as db:
+        row = db.get(ReservationModel, booking["id"])
+        row.response_deadline = datetime.now(UTC) - timedelta(minutes=1)
+        db.commit()
+
+    response = client.post(
+        f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "RESERVATION_EXPIRED"
+    current = _p06_current_booking(booking)
+    assert current["status"] == "Expired"
+    assert [entry["to_state"] for entry in current["status_history"]] == [
+        "Pending confirmation", "Expired",
+    ]
+    assert _p06_remaining_capacity(booking) == held_capacity + booking["party_size"]
+
+
+def test_p06_07_second_decision_preserves_first_decision() -> None:
+    booking = _create_booking()
+    url = f"/api/partner/reservations/{booking['id']}"
+    confirmed = client.post(f"{url}/confirm", headers=PARTNER_V1)
+    assert confirmed.status_code == 200
+    declined = client.post(
+        f"{url}/decline", headers=PARTNER_V1, json={"reason": "No tables"}
+    )
+    assert declined.status_code == 409
+    assert declined.json()["detail"]["code"] == "INVALID_STATE_TRANSITION"
+    current = _p06_current_booking(booking)
+    assert current["status"] == "Confirmed"
+    assert [entry["to_state"] for entry in current["status_history"]] == [
+        "Pending confirmation", "Confirmed",
+    ]
+
+
+def test_p06_08_decline_restores_exact_party_size() -> None:
+    booking = _create_booking(party_size=3)
+    held_capacity = _p06_remaining_capacity(booking)
+    response = client.post(
+        f"/api/partner/reservations/{booking['id']}/decline",
+        json={"reason": "No tables"},
+        headers=PARTNER_V1,
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "Declined"
+    assert _p06_remaining_capacity(booking) == held_capacity + 3
+
+
+def test_p06_10_competing_decisions_record_only_the_winner() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.database import engine
+
+    if engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL row locking required")
+    booking = _create_booking()
+    url = f"/api/partner/reservations/{booking['id']}"
+    barrier = Barrier(2)
+
+    def decide(action: str):
+        with TestClient(app) as concurrent_client:
+            payload = {"json": {"reason": "No tables"}} if action == "decline" else {}
+            barrier.wait(timeout=10)
+            return concurrent_client.post(f"{url}/{action}", headers=PARTNER_V1, **payload)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(decide, ("confirm", "decline")))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    winner = next(response.json()["status"] for response in responses if response.is_success)
+    loser = next(response for response in responses if response.status_code == 409)
+    assert loser.json()["detail"]["code"] == "INVALID_STATE_TRANSITION"
+    assert winner in {"Confirmed", "Declined"}
+    current = _p06_current_booking(booking)
+    assert current["status"] == winner
+    assert [entry["to_state"] for entry in current["status_history"]] == [
+        "Pending confirmation", winner,
+    ]
 
 
 def test_customer_cancel_2h_cutoff_and_hotline_fallback() -> None:
@@ -375,6 +493,9 @@ def test_partner_30m_expiry_and_operational_cancel() -> None:
         f"/api/reservations/{stale_booking['id']}", headers=CUST_1
     ).json()
     assert refreshed["status"] == "Expired"
+    assert refreshed["status_history"][-1]["reason"] == (
+        "Đã hết thời hạn phản hồi của nhà hàng."
+    )
 
     op_booking = _create_booking(
         headers=CUST_1, reserved_date=target_date, reserved_time="19:00"
@@ -416,6 +537,7 @@ def test_partner_checkin_and_30m_no_show_grace_and_admin_support() -> None:
     with SessionLocal() as db:
         completed = partner_check_in(db, partner_actor, b1["id"], now=dt_b1)
         assert completed.status == "Completed"
+        assert completed.status_history[-1].reason == "Nhà hàng đã xác nhận khách đến nhận bàn."
 
         with pytest.raises(HTTPException) as early_ns:
             partner_no_show(
@@ -435,6 +557,7 @@ def test_partner_checkin_and_30m_no_show_grace_and_admin_support() -> None:
             now=dt_b2 + timedelta(minutes=31),
         )
         assert no_show.status == "No-show"
+        assert no_show.status_history[-1].reason == "Khách không đến trong thời gian chờ 30 phút."
 
     res_admin_forbidden = client.get(
         f"/api/admin/reservations/{b1['id']}", headers=CUST_1

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  SLOT_GRANULARITY_MINUTES,
   eventStatusLabel,
   eventStatusTone,
   formatBookingDate,
@@ -63,7 +64,7 @@ export default function PartnerEvents({
       <div className="detail-section-heading">
         <div>
           <h2>Yêu cầu đặt tiệc (F6)</h2>
-          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung 30 phút và xác nhận giữ chỗ F7.</p>
+          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung {SLOT_GRANULARITY_MINUTES} phút và xác nhận giữ chỗ F7.</p>
         </div>
         <button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>
           Làm mới
@@ -101,7 +102,7 @@ export default function PartnerEvents({
       {error && <div className="event-error-banner" role="alert">{error}</div>}
       {loading ? (
         <p className="staff-empty" role="status">Đang tải danh sách yêu cầu tiệc...</p>
-      ) : filtered.length === 0 ? (
+      ) : error && !items.length ? null : filtered.length === 0 ? (
         <div className="empty-inline">Không có yêu cầu đặt tiệc trong nhóm này.</div>
       ) : (
         <div className="event-panel-grid">

@@ -1,4 +1,5 @@
 import { mapSummaryToVenue } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 import type {
   RecommendationF3Fallback,
   RecommendationItem,
@@ -64,7 +65,7 @@ export default function RecommenderResults({
               <article className="recommender-card" key={item.venue.id}>
                 <div className="recommender-card-media">
                   <img
-                    src={venueModel.image}
+                    src={venueCover(venueModel)}
                     alt={`Không gian ${item.venue.name}`}
                     loading="lazy"
                   />
