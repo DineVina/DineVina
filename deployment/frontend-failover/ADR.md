@@ -51,6 +51,6 @@ Vercel alias updates; it does not prove a particular release was mirrored. The
 timer provides another attempt. The current backend connection uses HTTP. The regex-based mirror must
 be revisited if the frontend starts emitting other asset formats or paths.
 These limitations and follow-up work are tracked in
-[issue #67](https://github.com/nhankun2006/DineVina/issues/67).
+[ADR 0010](../../docs/adr/0010-availability-scope-and-recovery.md).
 
 See [README.md](README.md) for operation, checks, and rollback.
