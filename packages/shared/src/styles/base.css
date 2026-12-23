@@ -473,7 +473,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .partner-menu-form input, .partner-menu-form select, .partner-menu-form textarea { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; background: #fff; }
 .partner-menu-field-full { grid-column: 1 / -1; }
 .partner-menu-checks { display: flex; gap: 18px; flex-wrap: wrap; }
-.partner-menu-checks label { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+.partner-menu-checks label { display: flex; min-height: 40px; align-items: center; gap: 7px; font-weight: 700; }
 .dish-row.unavailable { background: #f7f4ef; border-style: dashed; opacity: 0.78; }
 
 /* F9 AI Recommender */

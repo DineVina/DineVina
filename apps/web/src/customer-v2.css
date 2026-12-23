@@ -625,6 +625,9 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   .venue-breadcrumb, .venue-breadcrumb ol { align-items: center; }
   .customer-footer nav a { min-width: 40px; }
   .modal-close, .passport-modal .modal-close, .auth-password-toggle { width: 40px; height: 40px; }
+  .header-actions .workspace-button, .header-actions .account-button, .event-section .cream-button, .mark-all-button { min-height: 40px; }
+  .panel-heading button { min-width: 40px; min-height: 40px; }
+  .search-field input, .search-field select { min-height: 40px; }
 }
 
 @media (max-width: 540px) {
@@ -634,6 +637,8 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 
 @media (max-width: 430px) {
   .site-header:has(.workspace-button) > .brand { gap: 5px; font-size: 1.12rem; }
+  /* Chữ nhỏ dưới 18,66px cần tương phản 4,5:1; đỏ thương hiệu trên nền kem chỉ đạt 4,35:1. */
+  .site-header:has(.workspace-button) > .brand > span:last-child span { color: var(--v2-red-dark); }
   .site-header:has(.workspace-button) .brand-mark { width: 28px; height: 28px; }
   .header-actions:has(.workspace-button) { gap: 5px; }
   .header-actions:has(.workspace-button) .workspace-button { padding-inline: 6px; font-size: .72rem; }

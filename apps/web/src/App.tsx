@@ -251,7 +251,7 @@ function App() {
       <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} restoring={restoringSession} />
 
       {venueRoute ? (
-        <Suspense fallback={<main className="venue-page" />}>
+        <Suspense fallback={<main className="venue-page"><p className="staff-empty" role="status">Đang tải thông tin nhà hàng…</p></main>}>
           <VenueDetailPage venueId={venueRoute.id} venue={venueRoute.venue} initialTab={venueRoute.tab} onBack={leaveVenue} onBook={openBooking} />
         </Suspense>
       ) : (
