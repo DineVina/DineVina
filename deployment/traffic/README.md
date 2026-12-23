@@ -73,6 +73,28 @@ release images available and check schema compatibility before rolling back.
 Do not run simultaneous manual and CI deployments; the script uses a host
 `flock`, but manual operations must respect it too.
 
+## External check and outage measurement
+
+`.github/workflows/availability-check.yml` probes the three portals,
+`/api/health` and `/api/venues` from GitHub Actions every 30 minutes, outside
+both hosts. A run fails when a URL is down for 45 seconds or is still down when
+the one-minute probe ends. GitHub sends scheduled-run notifications to the
+person who last changed the cron line, subject to their notification settings.
+Other members can watch the Actions tab. Run it manually with **Run workflow**.
+
+To measure an interruption during a release or an outage test, start the probe
+before the change and stop the service only in an agreed maintenance window:
+
+```bash
+python3 deployment/monitoring/availability_probe.py --duration 300 --interval 1 \
+  https://dinevina.duckdns.org/ https://dinevina.duckdns.org/api/venues
+```
+
+The JSON output lists each outage in seconds, accurate to about one interval.
+The exit code is 1 if an outage reaches `--max-outage` (default 30 seconds) or
+the URL is still down at the end. Targets are in
+[ADR 0010](../../docs/adr/0010-availability-scope-and-recovery.md).
+
 ## Uptime Kuma on EC2
 
 Run `docker compose -f deployment/monitoring/compose.yaml up -d` on the same
