@@ -29,7 +29,7 @@ export function PartnerVenueSideDetail({
       {venue.is_public && <p className="pv2-side-live">Đang công khai với khách</p>}
       {rev.cover_image && <img className="pv2-side-cover" src={rev.cover_image} alt={`Ảnh bìa ${rev.name}`} />}
       <p className="pv2-side-meta">
-        Mã: {venue.id} · Phiên bản #{rev.revision_number} · Chủ sở hữu: {venue.owner_user_id}
+        Phiên bản #{rev.revision_number}
       </p>
       <p className="pv2-side-meta">
         Quận: {rev.district || 'Chưa nhập'} · Ẩm thực: {rev.cuisine || 'Chưa nhập'} · Khoảng giá: {rev.price_range || 'Chưa nhập'} ·

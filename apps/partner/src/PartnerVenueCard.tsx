@@ -42,7 +42,7 @@ export default function PartnerVenueCard({
             {venue.is_sample && <span className="status-chip neutral">Dữ liệu mẫu</span>}
           </div>
           <p className="staff-meta-line">
-            Phiên bản #{rev.revision_number} · Chủ sở hữu: <b>{venue.owner_user_id}</b>
+            Phiên bản #{rev.revision_number}
           </p>
         </div>
 

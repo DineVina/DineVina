@@ -1,4 +1,4 @@
-import { getPromotionStatusMeta } from '@dinevina/shared'
+import { getPromotionStatusMeta, getVenueStatusMeta } from '@dinevina/shared'
 import type { StaffPromotion } from '@dinevina/shared'
 import AdminReasonForm from './AdminReasonForm'
 
@@ -63,7 +63,7 @@ export default function AdminPromotionDetail({
         </div>
         <div>
           <dt>Nhà hàng liên kết</dt>
-          <dd>{promo.venue_name} · {promo.venue_id} · {promo.venue_status}</dd>
+          <dd>{promo.venue_name} · {getVenueStatusMeta(promo.venue_status).label}</dd>
         </div>
         {rev.decision_reason && (
           <div>
