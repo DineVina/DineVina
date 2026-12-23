@@ -8,8 +8,10 @@ import time as time_mod
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from threading import BoundedSemaphore
 from typing import Any
 from uuid import uuid4
 
@@ -21,8 +23,9 @@ from .availability_service import (
     ACTIVE_HOLD_STATES,
     VENUE_CLOSED_REASON,
     _overlaps,
+    default_hours_from_venue,
+    default_slot_capacity,
     expire_due_reservations,
-    get_or_create_settings,
 )
 from .constants import (
     MAX_RESERVATION_PARTY_SIZE,
@@ -56,6 +59,10 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
+MAX_LLM_WAIT_SECONDS = 2.0
+_LLM_WORKERS = 4
+_llm_executor = ThreadPoolExecutor(max_workers=_LLM_WORKERS, thread_name_prefix="f9-provider")
+_llm_slots = BoundedSemaphore(_LLM_WORKERS)
 
 # F9 score components, in points. Keep the existing scoring weights independent.
 DISTRICT_MATCH_POINTS = 25.0
@@ -748,12 +755,38 @@ def _is_grounded_explanation(text: str, candidate: _EvaluatedCandidate, party_si
 
 def _llm_provider_config() -> tuple[str, str, float]:
     provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
-    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "5.0")
+    try:
+        configured_timeout = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", ""))
+    except ValueError:
+        configured_timeout = MAX_LLM_WAIT_SECONDS
+    timeout_sec = (
+        configured_timeout if 0 < configured_timeout < MAX_LLM_WAIT_SECONDS
+        else MAX_LLM_WAIT_SECONDS
+    )
     model = (
         os.getenv("F9_LLM_MODEL", "").strip()
         or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
     )
     return provider, model, timeout_sec
+
+
+def _read_provider_json(req: urllib.request.Request, timeout_sec: float) -> Any:
+    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _request_provider_json(req: urllib.request.Request, timeout_sec: float) -> Any:
+    # The socket timeout is per operation. Bound the caller's total wait as well
+    # and avoid queueing more work while slow provider calls are still draining.
+    if not _llm_slots.acquire(blocking=False):
+        raise RuntimeError("LLM_PROVIDER_BUSY")
+    try:
+        future = _llm_executor.submit(_read_provider_json, req, timeout_sec)
+    except RuntimeError:
+        _llm_slots.release()
+        raise
+    future.add_done_callback(lambda _: _llm_slots.release())
+    return future.result(timeout=timeout_sec)
 
 
 def _call_llm_provider(
@@ -810,8 +843,7 @@ def _call_llm_provider(
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        raw = _request_provider_json(req, timeout_sec)
         text_out = raw["candidates"][0]["content"]["parts"][0]["text"]
     else:
         base_url = (
@@ -833,8 +865,7 @@ def _call_llm_provider(
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        raw = _request_provider_json(req, timeout_sec)
         text_out = raw["choices"][0]["message"]["content"]
 
     parsed = json.loads(text_out)
@@ -920,8 +951,6 @@ def _batch_calculate_availability(
     weekday = target_date.weekday()
     venue_ids = [v.id for v in venues]
 
-    expire_due_reservations(db)
-
     settings_rows = list(
         db.scalars(
             select(VenueAvailabilitySettingsModel)
@@ -933,10 +962,6 @@ def _batch_calculate_availability(
         ).all()
     )
     settings_by_venue = {row.venue_id: row for row in settings_rows}
-    for venue in venues:
-        if venue.id not in settings_by_venue:
-            settings_by_venue[venue.id] = get_or_create_settings(db, venue)
-
     reservation_rows = list(
         db.scalars(
             select(ReservationModel).where(
@@ -954,31 +979,39 @@ def _batch_calculate_availability(
 
     out: dict[str, VenueAvailabilityOut] = {}
     for venue in venues:
-        settings = settings_by_venue[venue.id]
-        hour_row = next(
-            (
-                row
-                for row in settings.operating_hours
-                if row.day_of_week == weekday and row.is_active
-            ),
-            None,
-        )
-        if hour_row is None:
-            out[venue.id] = VenueAvailabilityOut(
-                venue_id=venue.id,
-                date=date_value,
-                party_size=party_size,
-                slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
-                closed_reason=VENUE_CLOSED_REASON,
-                slots=[],
+        settings = settings_by_venue.get(venue.id)
+        if settings is None:
+            # The catalog read uses the same defaults F7 would persist on first use.
+            open_time, close_time = default_hours_from_venue(venue)
+            capacity = default_slot_capacity(venue)
+            active_blocks = []
+        else:
+            hour_row = next(
+                (
+                    row
+                    for row in settings.operating_hours
+                    if row.day_of_week == weekday and row.is_active
+                ),
+                None,
             )
-            continue
+            if hour_row is None:
+                out[venue.id] = VenueAvailabilityOut(
+                    venue_id=venue.id,
+                    date=date_value,
+                    party_size=party_size,
+                    slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
+                    closed_reason=VENUE_CLOSED_REASON,
+                    slots=[],
+                )
+                continue
+            open_time, close_time = hour_row.open_time, hour_row.close_time
+            capacity = settings.default_slot_capacity
+            active_blocks = [
+                row
+                for row in settings.blocked_slots
+                if row.status == "Active" and row.blocked_date == target_date
+            ]
 
-        active_blocks = [
-            row
-            for row in settings.blocked_slots
-            if row.status == "Active" and row.blocked_date == target_date
-        ]
         discount_map = {
             str(raw.get("time", "")): int(raw.get("discount_percent") or 0)
             for raw in (venue.available_slots or [])
@@ -986,8 +1019,8 @@ def _batch_calculate_availability(
         }
 
         slots: list[SlotAvailabilityItemOut] = []
-        cursor = datetime.combine(target_date, hour_row.open_time)
-        close = datetime.combine(target_date, hour_row.close_time)
+        cursor = datetime.combine(target_date, open_time)
+        close = datetime.combine(target_date, close_time)
         while cursor < close:
             slot_time = cursor.time()
             slot_key = slot_time.strftime("%H:%M")
@@ -1001,7 +1034,7 @@ def _batch_calculate_availability(
                 for row in active_blocks
             )
             occupied = occupied_by_venue_time.get((venue.id, slot_key), 0)
-            remaining = max(0, settings.default_slot_capacity - occupied)
+            remaining = max(0, capacity - occupied)
             fits_party = remaining >= party_size
             status = (
                 "blocked"
@@ -1015,7 +1048,7 @@ def _batch_calculate_availability(
                     time=slot_key,
                     status=status,
                     remaining_capacity=remaining,
-                    total_capacity=settings.default_slot_capacity,
+                    total_capacity=capacity,
                     is_blocked=is_blocked,
                     discount_percent=discount_map.get(slot_key, 0),
                 )
@@ -1046,6 +1079,8 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     _validate_intent(intent)
 
     db_started = time_mod.perf_counter()
+    # Expiry can commit and expire ORM rows. Do it before loading the catalog.
+    expire_due_reservations(db)
     approved_venues = (
         db.query(VenueModel)
         .options(selectinload(VenueModel.dishes))
@@ -1122,7 +1157,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     )
     top_candidates = selected_pool[: payload.limit]
 
-    # Explanations: optional external LLM + strict grounding + <500ms rule-based fallback
+    # Explanations are optional and validated against the ranked facts.
     explanation_mode: str = "deterministic"
     fallback_used = False
     fallback_reason: str | None = None

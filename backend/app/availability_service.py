@@ -155,7 +155,7 @@ def _ensure_venue_editable(venue: VenueModel) -> None:
         )
 
 
-def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
+def default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
     try:
         first, last = venue.opening_hours.split("-", 1)
         open_time = _parse_time(first.strip(), "opening_hours")
@@ -165,6 +165,10 @@ def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
     except (AttributeError, TypeError, ValueError):
         return DEFAULT_OPERATING_HOURS
     return DEFAULT_OPERATING_HOURS
+
+
+def default_slot_capacity(venue: VenueModel) -> int:
+    return max(1, min(venue.max_capacity or DEFAULT_VENUE_CAPACITY, DEFAULT_SLOT_CAPACITY_LIMIT))
 
 
 def get_or_create_settings(
@@ -185,10 +189,9 @@ def get_or_create_settings(
 
     now_vn = _ensure_aware(_now())
     now_utc = _to_utc(now_vn)
-    capacity = max(1, min(venue.max_capacity or DEFAULT_VENUE_CAPACITY, DEFAULT_SLOT_CAPACITY_LIMIT))
     settings = VenueAvailabilitySettingsModel(
         venue_id=venue.id,
-        default_slot_capacity=capacity,
+        default_slot_capacity=default_slot_capacity(venue),
         slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
         revision=1,
         updated_by="system",
@@ -196,7 +199,7 @@ def get_or_create_settings(
     )
     db.add(settings)
     db.flush()
-    open_time, close_time = _default_hours_from_venue(venue)
+    open_time, close_time = default_hours_from_venue(venue)
     for day in range(7):
         db.add(
             VenueOperatingHoursModel(

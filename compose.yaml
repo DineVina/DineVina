@@ -23,7 +23,7 @@ services:
       F9_LLM_MODEL: ${F9_LLM_MODEL:-gemini-3.5-flash-lite}
       F9_LLM_API_KEY: ${F9_LLM_API_KEY:-}
       F9_LLM_BASE_URL: ${F9_LLM_BASE_URL:-}
-      F9_LLM_TIMEOUT_SECONDS: ${F9_LLM_TIMEOUT_SECONDS:-5.0}
+      F9_LLM_TIMEOUT_SECONDS: ${F9_LLM_TIMEOUT_SECONDS:-2.0}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       F9_RAG_INDEX_DIR: /app/rag-index
     volumes:
