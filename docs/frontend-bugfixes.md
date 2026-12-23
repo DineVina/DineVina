@@ -82,6 +82,8 @@ Kiểm tra: `npx playwright test ui-a11y`.
 - **Chữ hiển thị:** không để mã phân hệ (F3, F7…), mã use case, mã HTTP, khóa vai trò (`partner_staff`) hoặc ID tài khoản trong giao diện. Dùng `getActorRoleLabel`, `getVenueStatusMeta`, `getPromotionStatusMeta` để đổi khóa thành nhãn.
 - **Mất kết nối:** dùng `requestErrorMessage(error, câu dự phòng)` (`packages/shared/src/api/errorMessage.ts`) thay cho `error.message`, vì trình duyệt trả câu tiếng Anh "Failed to fetch". Danh sách tiệc và ưu đãi có nút thử lại; danh sách tiệc của khách không còn báo nhầm "chưa gửi yêu cầu" khi API lỗi.
 - **Vùng chạm và tương phản:** các nút còn lại trên header, panel thông báo và form menu đạt 40px trên điện thoại; chữ "Vina" cỡ nhỏ dùng đỏ đậm.
+- **Nhật ký kiểm duyệt:** dùng `getVenueAuditActionLabel` và `getPromotionAuditActionLabel` để hiện hành động bằng tiếng Việt. Cổng đối tác không hiện ID người thao tác; cổng quản trị vẫn hiện để kiểm toán.
+- **Popup "Hành trình của tôi":** nút "Làm mới" không còn chạm nút đóng ở màn rộng.
 - **Favicon:** mỗi cổng có `public/favicon.svg`.
 - **API lịch trống:** hai khách cùng mở lịch của một nhà hàng chưa có cấu hình từng làm một yêu cầu trả 500. `get_or_create_settings` nay tạo cấu hình trong savepoint và đọc lại bản đã có nếu bị trùng.
 
