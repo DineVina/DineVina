@@ -544,7 +544,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
 .customer-reservation-list .outline-button, .reservation-row-actions .outline-button { border-radius: 10px; font-size: .8125rem; font-weight: 700; }
 .reservation-row-actions .cancel-booking-button, .customer-reservation-detail .cancel-booking-button { border-color: transparent; background: none; color: var(--v2-ink); }
 .reservation-row-actions .cancel-booking-button:hover { color: var(--v2-red); }
-.workspace-body > section > .detail-section-heading { padding-right: 48px; }
+.workspace-modal .detail-section-heading { padding-right: 48px; }
 .workspace-body .detail-section-heading .outline-button { padding: 8px 14px; border-radius: 10px; font-size: .8125rem; }
 .status-chip, .staff-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: .75rem; font-weight: 700; }
 .status-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -627,6 +627,7 @@ body { background: var(--v2-paper); color: var(--v2-ink); }
   .modal-close, .passport-modal .modal-close, .auth-password-toggle { width: 40px; height: 40px; }
   .header-actions .workspace-button, .header-actions .account-button, .event-section .cream-button, .mark-all-button { min-height: 40px; }
   .panel-heading button { min-width: 40px; min-height: 40px; }
+  .workspace-modal .detail-section-heading { padding-right: 0; }
   .workspace-modal .detail-section-heading > .outline-button { flex-shrink: 0; white-space: nowrap; }
   .search-field input, .search-field select { min-height: 40px; }
 }

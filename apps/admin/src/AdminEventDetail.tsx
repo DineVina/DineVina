@@ -29,7 +29,7 @@ export default function AdminEventDetail({
       <div className="av2-detail-head">
         <div>
           <p className="av2-overline">
-            {event.venue_name} · Khách: {event.customer_name} ({event.customer_id})
+            {event.venue_name} · Khách: {event.customer_name}
           </p>
           <h2>{event.occasion} · {event.inquiry_code}</h2>
         </div>

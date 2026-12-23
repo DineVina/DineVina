@@ -1,4 +1,5 @@
 import {
+  getPromotionAuditActionLabel,
   getPromotionStatusMeta,
   getVenueAuditActionLabel,
   getVenueStatusMeta,
@@ -45,7 +46,7 @@ export function PartnerVenueSideDetail({
           <ul>
             {venue.audits.map((audit) => (
               <li key={audit.id}>
-                {audit.created_at_vn} · Rev #{audit.revision_number} · {getVenueAuditActionLabel(audit.action)} ({audit.to_status}) bởi {audit.actor_id}
+                {audit.created_at_vn} · Phiên bản #{audit.revision_number} · {getVenueAuditActionLabel(audit.action)}
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}
@@ -97,7 +98,7 @@ export function PartnerPromotionSideDetail({
           <ul>
             {promo.audits.map((audit) => (
               <li key={audit.id}>
-                Rev #{audit.revision_number} · {audit.action} ({audit.to_status}) bởi {audit.actor_id}
+                Phiên bản #{audit.revision_number} · {getPromotionAuditActionLabel(audit.action)}
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}

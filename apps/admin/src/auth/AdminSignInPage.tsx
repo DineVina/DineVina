@@ -54,7 +54,7 @@ export default function AdminSignInPage({ onSignedIn }: { onSignedIn: (session: 
         <p className="auth-pill">Admin Console</p>
         <div className="auth-card-head">
           <h2>Đăng nhập quản trị</h2>
-          <p className="auth-muted">Chỉ tài khoản có vai trò administrator mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
+          <p className="auth-muted">Chỉ tài khoản có vai trò quản trị viên mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
         </div>
         {failure === 'rejected' && (
           <AuthBanner tone="error" title="Không thể đăng nhập">

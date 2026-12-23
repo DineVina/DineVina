@@ -6,7 +6,7 @@ const PARTNER_URL = 'http://127.0.0.1:5174/'
 const ADMIN_URL = 'http://127.0.0.1:5175/'
 const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 375, height: 812 }]
 // Mã phân hệ, mã use case, khóa vai trò và câu lỗi mặc định của trình duyệt không được hiện ra giao diện.
-const INTERNAL_TEXT = /\(F\d\)|\b(?:trên F3|(?:chỗ|slot|đơn|menu|thực đơn|tìm kiếm|bộ lọc) F\d|thông minh F9|UC-[A-Z]+\d+|FR-\d+|partner_staff|Failed to fetch)/i
+const INTERNAL_TEXT = /\(F\d\)|\b(?:trên F3|(?:chỗ|slot|đơn|menu|thực đơn|tìm kiếm|bộ lọc) F\d|thông minh F9|UC-[A-Z]+\d+|FR-\d+|partner_staff|created_draft|Failed to fetch)|\((?:draft|pending|submitted|approved)\)/i
 
 function collectPageErrors(page: Page) {
   const errors: string[] = []
@@ -87,6 +87,19 @@ test.describe('Tiêu chuẩn UI/UX trên ba cổng (#53)', () => {
       })
     }
   }
+
+  test('khách: nút "Làm mới" của yêu cầu tiệc không chạm nút đóng popup', async ({ page }) => {
+    await page.setViewportSize(VIEWPORTS[0])
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await signInCustomer(page, 'minhanh@dinevina.vn')
+    await page.getByRole('button', { name: 'Lịch của tôi' }).click()
+    await page.getByRole('tab', { name: 'Sự kiện' }).click()
+    const dialog = page.locator('dialog[open]')
+    const refresh = await dialog.getByRole('button', { name: 'Làm mới' }).boundingBox()
+    const close = await dialog.getByRole('button', { name: /đóng/i }).first().boundingBox()
+    expect(refresh!.x + refresh!.width).toBeLessThanOrEqual(close!.x)
+  })
 
   test('khách: nút trên header và panel thông báo đủ vùng chạm 40px trên điện thoại', async ({ page }) => {
     await page.setViewportSize(VIEWPORTS[1])

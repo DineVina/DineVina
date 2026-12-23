@@ -127,7 +127,7 @@ export default function AdminSidebar({
         <span className="av2-avatar" aria-hidden="true">{initials(displayName)}</span>
         <span className="av2-user-text">
           <b title={`${displayName} (${userId})`}>{displayName}</b>
-          <small>administrator · {userId}</small>
+          <small>Quản trị viên · {userId}</small>
         </span>
         <button type="button" className="av2-signout" onClick={onSignOut} aria-label="Đăng xuất" title="Đăng xuất">
           <AdminIcon name="logout" />
