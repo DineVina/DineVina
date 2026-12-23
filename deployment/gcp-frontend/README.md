@@ -66,7 +66,15 @@ chunk returns HTTP 404 and a fresh navigation gets the current HTML. Check the s
 used by the active and previous bundles with `du -sh /var/www/dinevina-*`.
 
 This protects requests for assets from one earlier release. The brief directory
-swap and failures of GCP, DNS, EC2 or PostgreSQL remain separate recovery cases.
+swap and failures of GCP, DNS, EC2 or PostgreSQL remain separate recovery cases;
+see [ADR 0010](../../docs/adr/0010-availability-scope-and-recovery.md).
+
+`test_nginx_assets.py` runs this template in an Nginx container and checks these
+rules for all three portals. It needs Docker and OpenSSL:
+
+```bash
+python3 -m unittest discover -s deployment/gcp-frontend -p 'test_*.py' -v
+```
 
 ## 4. Backend Cross-Origin & Auth Environment
 
