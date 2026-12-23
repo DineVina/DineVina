@@ -5,13 +5,15 @@ import time
 import urllib.error
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 from app import recommendation_service
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
-from app.models import ReservationModel, VenueModel
+from app.models import ReservationModel, VenueAvailabilitySettingsModel, VenueModel
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 client = TestClient(app)
 VN_TZ = timezone(timedelta(hours=7))
@@ -164,6 +166,65 @@ def test_f9_excludes_unapproved_and_dynamic_pending_venues() -> None:
             row = db.get(VenueModel, temp_id)
             if row is not None:
                 db.delete(row)
+                db.commit()
+
+
+def test_f9_uses_f7_defaults_without_creating_availability_settings(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "false")
+    venue_id = f"v-f9-no-settings-{uuid4().hex[:8]}"
+    with SessionLocal() as db:
+        db.add(
+            VenueModel(
+                id=venue_id,
+                slug=venue_id,
+                name="F9 default-hours test",
+                address="Test address",
+                district="Quận 1",
+                city="TP. Hồ Chí Minh",
+                cuisine="Ẩm thực Việt",
+                price_range="200.000đ - 400.000đ/người",
+                min_budget_vnd=200000,
+                max_budget_vnd=400000,
+                max_capacity=12,
+                rating=4.5,
+                review_count=1,
+                amenities=["Sân thượng F9 test"],
+                opening_hours="18:00 - 20:00",
+                status="approved",
+                is_sample=True,
+            )
+        )
+        db.commit()
+
+    try:
+        response = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "mandatory_amenities": ["Sân thượng F9 test"],
+            },
+        )
+        assert response.status_code == 200, response.text
+        items = response.json()["items"]
+        assert [item["venue"]["id"] for item in items] == [venue_id]
+        availability = items[0]["availability_snapshot"]
+        assert availability["total_capacity"] == 12
+        assert availability["available_times"] == ["18:00", "18:30", "19:00", "19:30"]
+        with SessionLocal() as db:
+            assert db.scalar(
+                select(VenueAvailabilitySettingsModel).where(
+                    VenueAvailabilitySettingsModel.venue_id == venue_id
+                )
+            ) is None
+    finally:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, venue_id)
+            if venue is not None:
+                db.delete(venue)
                 db.commit()
 
 
@@ -466,6 +527,40 @@ def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
     assert resp_ok.json()["fallback_used"] is False
 
 
+def test_f9_provider_wall_wait_is_bounded_when_transport_blocks(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_API_KEY", "fixture-key")
+    monkeypatch.setenv("F9_LLM_TIMEOUT_SECONDS", "0.1")
+    provider_started = Event()
+    release_provider = Event()
+
+    def slow_urlopen(*_args, **_kwargs):
+        provider_started.set()
+        release_provider.wait(timeout=10)
+        raise TimeoutError("Simulated stalled transport")
+
+    monkeypatch.setattr(recommendation_service.urllib.request, "urlopen", slow_urlopen)
+    started = time.perf_counter()
+    try:
+        response = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+            },
+        )
+        assert provider_started.is_set()
+        assert time.perf_counter() - started < 5
+        assert response.status_code == 200
+        assert response.json()["fallback_reason"] == "llm_provider_unavailable"
+        assert response.json()["items"]
+    finally:
+        release_provider.set()
+
+
 def test_f9_grounded_llm_explanation_allows_reserved_date_parts(monkeypatch) -> None:
     ensure_db_seeded()
     monkeypatch.setenv("F9_LLM_ENABLED", "true")
@@ -658,7 +753,7 @@ def test_f9_empty_env_base_url_falls_back_to_default_gemini_url(monkeypatch) -> 
     assert resp.status_code == 200
     assert str(captured["url"]).startswith("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
     assert "key=" not in str(captured["url"])
-    assert captured["timeout"] == 5.0
+    assert captured["timeout"] == 2.0
     assert resp.json()["explanation_mode"] == "llm_grounded"
 
 
