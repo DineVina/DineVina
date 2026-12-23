@@ -54,7 +54,7 @@
 - [x] **TASK-F3-09a: Add Dedicated F3 UC-C04 Playwright E2E Suite (`#82`)**
   * **Files**: `tests-e2e/f3-venue-discovery.spec.ts`
   * **Verification**: Covers all 14 UC-C04 cases (`TC-F3-01`..`TC-F3-14`) against live FastAPI backend and `apps/web`.
-- [ ] **TASK-F3-09b: Verify `PERF-01` Load Target (`#148`)**
-  * **Gap**: `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) remains open and is tracked separately in `#148`.
+- [x] **TASK-F3-09b: Verify `PERF-01` Load Target (`#148`)**
+  * **Verification**: On disposable local PostgreSQL 17 with 1,000 labeled venues at 50 req/s for five minutes, the optimized baseline achieved p95 20.93 ms and 0% errors. See the [reproduction steps and before/after results](../../../docs/test-cases/f3-perf-01.md) for #148.
 - [ ] **TASK-F3-10: Verify Optional Supabase Rollout Sync Tests**
   * **Gap**: `test_supabase_rollout_venues_and_approval_status_guardrail` and `test_supabase_rollout_menu_categories_and_dishes_integrity` remain `SKIPPED` in offline/CI environments without Supabase credentials.

@@ -6,10 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 from app.main import app, ensure_db_seeded
-from app.models import VenueModel
+from app.models import DishModel, VenueModel
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from starlette.types import Message, Receive, Scope, Send
 
 client = TestClient(app)
 _ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
@@ -463,6 +465,58 @@ def test_sorting_modes() -> None:
     assert res_name.status_code == 200
     names = [v["name"].lower() for v in res_name.json()["items"]]
     assert names == sorted(names)
+
+
+@pytest.mark.parametrize("path", ["/api/venues", "/api/venues/filters", "/api/venues/v-hcmc-001"])
+def test_discovery_releases_database_connection_before_response(path: str) -> None:
+    ensure_db_seeded()
+    checked_out: set[int] = set()
+    response_start: list[set[int]] = []
+    checkouts: list[int] = []
+
+    def checkout(connection: object, *_: object) -> None:
+        checked_out.add(id(connection))
+        checkouts.append(id(connection))
+
+    def checkin(connection: object, *_: object) -> None:
+        checked_out.discard(id(connection))
+
+    async def probe(scope: Scope, receive: Receive, send: Send) -> None:
+        async def capture(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                response_start.append(checked_out.copy())
+            await send(message)
+
+        await app(scope, receive, capture)
+
+    event.listen(engine, "checkout", checkout)
+    event.listen(engine, "checkin", checkin)
+    try:
+        response = TestClient(probe).get(path)
+    finally:
+        event.remove(engine, "checkout", checkout)
+        event.remove(engine, "checkin", checkin)
+    assert response.status_code == 200
+    assert checkouts
+    assert response_start == [set()]
+
+
+def test_listing_only_materializes_dishes_for_the_requested_page() -> None:
+    ensure_db_seeded()
+    loaded_dish_venues: set[str] = set()
+
+    def record_dish(dish: DishModel, _context: object) -> None:
+        loaded_dish_venues.add(dish.venue_id)
+
+    event.listen(DishModel, "load", record_dish)
+    try:
+        response = client.get("/api/venues", params={"page_size": 1, "page": 2})
+    finally:
+        event.remove(DishModel, "load", record_dish)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] > 1
+    assert loaded_dish_venues == {body["items"][0]["id"]}
 
 
 def test_pagination_page_size_and_out_of_range_page() -> None:

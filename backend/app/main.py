@@ -1,3 +1,4 @@
+import json
 import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -5,7 +6,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_, select
+from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import (
@@ -295,7 +296,19 @@ def _build_venue_summary(
 def _compute_filter_options(
     db: Session, *, exclude_demo: bool = False
 ) -> FilterOptionsOut:
-    query = db.query(VenueModel).filter(VenueModel.status == "approved")
+    # Group by a text representation so both PostgreSQL JSON and SQLite work.
+    amenities_text = cast(VenueModel.amenities, Text)
+    query = db.query(
+        VenueModel.district,
+        VenueModel.cuisine,
+        amenities_text.label("amenities_json"),
+        func.min(VenueModel.min_budget_vnd).label("min_budget_vnd"),
+        func.max(VenueModel.max_budget_vnd).label("max_budget_vnd"),
+        func.max(VenueModel.max_capacity).label("max_capacity"),
+        func.count().label("venue_count"),
+    ).filter(VenueModel.status == "approved").group_by(
+        VenueModel.district, VenueModel.cuisine, amenities_text,
+    )
     if exclude_demo:
         query = query.filter(VenueModel.sample_label != "F5 branch selection demo")
     approved_venues = query.all()
@@ -313,26 +326,28 @@ def _compute_filter_options(
             total_approved_venues=0,
         )
 
-    summaries = [VenueSummaryOut.model_validate(v) for v in approved_venues]
+    districts = list(dict.fromkeys(row.district for row in approved_venues if row.district))
+    cuisines = list(dict.fromkeys(row.cuisine for row in approved_venues if row.cuisine))
+    amenities_values = dict.fromkeys(row.amenities_json for row in approved_venues)
+    raw_amenities = list(dict.fromkeys(
+        item for value in amenities_values for item in (json.loads(value or "null") or []) if item
+    ))
     district_options = [
         FilterOptionItemOut.model_validate(item)
-        for item in build_district_options([s.district for s in summaries if s.district])
+        for item in build_district_options(districts)
     ]
     cuisine_options = [
         FilterOptionItemOut.model_validate(item)
-        for item in build_cuisine_options([s.cuisine for s in summaries if s.cuisine])
-    ]
-    raw_amenities = [
-        item for s in summaries for item in (s.amenities or []) if item
+        for item in build_cuisine_options(cuisines)
     ]
     amenity_options = [
         FilterOptionItemOut.model_validate(item)
         for item in build_amenity_options(raw_amenities)
     ]
 
-    min_budget_val = min(s.min_budget_vnd for s in summaries)
-    max_budget_val = max(s.max_budget_vnd for s in summaries)
-    max_cap_val = max(s.max_capacity for s in summaries)
+    min_budget_val = min(row.min_budget_vnd for row in approved_venues)
+    max_budget_val = max(row.max_budget_vnd for row in approved_venues)
+    max_cap_val = max(row.max_capacity for row in approved_venues)
 
     return FilterOptionsOut(
         districts=[opt.label_vi for opt in district_options],
@@ -344,7 +359,7 @@ def _compute_filter_options(
         min_budget_vnd=min_budget_val,
         max_budget_vnd=max_budget_val,
         max_capacity=max_cap_val,
-        total_approved_venues=len(summaries),
+        total_approved_venues=sum(row.venue_count for row in approved_venues),
     )
 
 
@@ -589,14 +604,14 @@ def supabase_status() -> dict[str, Any]:
 @app.get("/api/venues/filters", response_model=FilterOptionsOut)
 def get_venue_filter_options(
     exclude_demo: bool = Query(default=False),
-    db: Session = _DB_DEPENDENCY,
 ) -> FilterOptionsOut:
     """
     Returns distinct districts, cuisines, amenities, budget bounds, and maximum capacity
     aggregated strictly from administrator-approved venues (`status == 'approved'`).
     """
     ensure_db_seeded()
-    return _compute_filter_options(db, exclude_demo=exclude_demo)
+    with SessionLocal() as db:
+        return _compute_filter_options(db, exclude_demo=exclude_demo)
 
 
 @app.get("/api/recommendations/options", response_model=RecommendationOptionsOut)
@@ -666,7 +681,6 @@ def list_approved_venues(
     page_size: int = Query(
         default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="Số lượng kết quả mỗi trang"
     ),
-    db: Session = _DB_DEPENDENCY,
 ) -> VenueListResponse:
     """
     F3 Restaurant Discovery Endpoint.
@@ -685,171 +699,186 @@ def list_approved_venues(
             detail="Ngân sách tối thiểu (min_budget) không được lớn hơn ngân sách tối đa (max_budget).",
         )
 
-    query = (
-        db.query(VenueModel)
-        .options(selectinload(VenueModel.dishes))
-        .filter(VenueModel.status == "approved")
-    )
+    # Release the connection in this sync worker before FastAPI serializes the response.
+    with SessionLocal() as db:
+        query = db.query(
+            VenueModel.id,
+            VenueModel.name,
+            VenueModel.district,
+            VenueModel.cuisine,
+            VenueModel.amenities,
+            VenueModel.min_budget_vnd,
+            VenueModel.max_budget_vnd,
+            VenueModel.max_capacity,
+            VenueModel.rating,
+            VenueModel.review_count,
+        ).filter(VenueModel.status == "approved")
 
-    if exclude_demo:
-        query = query.filter(VenueModel.sample_label != "F5 branch selection demo")
-    if exclude_venue_id:
-        query = query.filter(VenueModel.id != exclude_venue_id)
+        if exclude_demo:
+            query = query.filter(VenueModel.sample_label != "F5 branch selection demo")
+        if exclude_venue_id:
+            query = query.filter(VenueModel.id != exclude_venue_id)
 
-    clean_district = (
-        district.strip()
-        if district
-        and district.strip().lower() not in ("", "all", "tat-ca", "tất cả khu vực", "tất cả")
-        else None
-    )
-    clean_cuisine = (
-        cuisine.strip()
-        if cuisine and cuisine.strip().lower() not in ("", "all", "tat-ca", "tất cả")
-        else None
-    )
-    clean_q = q.strip() if q and q.strip() else None
-    clean_amenity = (
-        amenity.strip()
-        if amenity
-        and amenity.strip().lower() not in ("", "all", "tat-ca", "tất cả tiện ích", "tất cả")
-        else None
-    )
-
-    if min_budget is not None:
-        query = query.filter(VenueModel.max_budget_vnd >= min_budget)
-
-    if max_budget is not None:
-        query = query.filter(VenueModel.min_budget_vnd <= max_budget)
-
-    if party_size is not None:
-        query = query.filter(VenueModel.max_capacity >= party_size)
-
-    if clean_q:
-        like_pattern = f"%{clean_q}%"
-        matching_dish_venue_ids = (
-            select(DishModel.venue_id)
-            .where(
-                DishModel.deleted_at.is_(None),
-                or_(
-                    DishModel.name.ilike(like_pattern),
-                    DishModel.description.ilike(like_pattern),
-                    DishModel.category_name.ilike(like_pattern),
-                ),
-            )
-            .distinct()
+        clean_district = (
+            district.strip()
+            if district
+            and district.strip().lower() not in ("", "all", "tat-ca", "tất cả khu vực", "tất cả")
+            else None
         )
-        q_clauses = [
-            VenueModel.name.ilike(like_pattern),
-            VenueModel.tagline.ilike(like_pattern),
-            VenueModel.description.ilike(like_pattern),
-            VenueModel.cuisine.ilike(like_pattern),
-            VenueModel.district.ilike(like_pattern),
-            VenueModel.address.ilike(like_pattern),
-            VenueModel.id.in_(matching_dish_venue_ids),
-        ]
-        q_district_aliases = district_query_aliases(clean_q)
-        if q_district_aliases:
-            q_clauses.extend(
-                VenueModel.district.ilike(alias) for alias in q_district_aliases
-            )
-        query = query.filter(or_(*q_clauses))
-
-    candidates = query.all()
-
-    if clean_district:
-        candidates = [
-            v for v in candidates if district_matches(v.district, clean_district)
-        ]
-
-    if clean_cuisine:
-        candidates = [
-            v for v in candidates if cuisine_matches(v.cuisine, clean_cuisine)
-        ]
-
-    if clean_amenity:
-        candidates = [
-            v
-            for v in candidates
-            if amenity_matches(list(v.amenities or []), clean_amenity)
-        ]
-
-    if private_room:
-        candidates = [
-            v
-            for v in candidates
-            if amenity_matches(list(v.amenities or []), "private_room")
-        ]
-
-    promotions_by_venue: dict[str, list[PublicPromotionOut]] | None = None
-    if offer:
-        promotions_by_venue = get_active_public_promotions_by_venue(
-            db, [venue.id for venue in candidates]
+        clean_cuisine = (
+            cuisine.strip()
+            if cuisine and cuisine.strip().lower() not in ("", "all", "tat-ca", "tất cả")
+            else None
         )
-        candidates = [
-            venue
-            for venue in candidates
-            if any(
-                promo.kind == "promotion"
-                and (
-                    offer == "any"
-                    or (promo.discount_type == "percent" and promo.discount_value >= 15)
+        clean_q = q.strip() if q and q.strip() else None
+        clean_amenity = (
+            amenity.strip()
+            if amenity
+            and amenity.strip().lower() not in ("", "all", "tat-ca", "tất cả tiện ích", "tất cả")
+            else None
+        )
+
+        if min_budget is not None:
+            query = query.filter(VenueModel.max_budget_vnd >= min_budget)
+
+        if max_budget is not None:
+            query = query.filter(VenueModel.min_budget_vnd <= max_budget)
+
+        if party_size is not None:
+            query = query.filter(VenueModel.max_capacity >= party_size)
+
+        if clean_q:
+            like_pattern = f"%{clean_q}%"
+            matching_dish_venue_ids = (
+                select(DishModel.venue_id)
+                .where(
+                    DishModel.deleted_at.is_(None),
+                    or_(
+                        DishModel.name.ilike(like_pattern),
+                        DishModel.description.ilike(like_pattern),
+                        DishModel.category_name.ilike(like_pattern),
+                    ),
                 )
-                for promo in promotions_by_venue.get(venue.id, [])
+                .distinct()
             )
+            q_clauses = [
+                VenueModel.name.ilike(like_pattern),
+                VenueModel.tagline.ilike(like_pattern),
+                VenueModel.description.ilike(like_pattern),
+                VenueModel.cuisine.ilike(like_pattern),
+                VenueModel.district.ilike(like_pattern),
+                VenueModel.address.ilike(like_pattern),
+                VenueModel.id.in_(matching_dish_venue_ids),
+            ]
+            q_district_aliases = district_query_aliases(clean_q)
+            if q_district_aliases:
+                q_clauses.extend(
+                    VenueModel.district.ilike(alias) for alias in q_district_aliases
+                )
+            query = query.filter(or_(*q_clauses))
+
+        candidates = query.all()
+
+        if clean_district:
+            candidates = [
+                v for v in candidates if district_matches(v.district, clean_district)
+            ]
+
+        if clean_cuisine:
+            candidates = [
+                v for v in candidates if cuisine_matches(v.cuisine, clean_cuisine)
+            ]
+
+        if clean_amenity:
+            candidates = [
+                v
+                for v in candidates
+                if amenity_matches(list(v.amenities or []), clean_amenity)
+            ]
+
+        if private_room:
+            candidates = [
+                v
+                for v in candidates
+                if amenity_matches(list(v.amenities or []), "private_room")
+            ]
+
+        promotions_by_venue: dict[str, list[PublicPromotionOut]] | None = None
+        if offer:
+            promotions_by_venue = get_active_public_promotions_by_venue(
+                db, [venue.id for venue in candidates]
+            )
+            candidates = [
+                venue
+                for venue in candidates
+                if any(
+                    promo.kind == "promotion"
+                    and (
+                        offer == "any"
+                        or (promo.discount_type == "percent" and promo.discount_value >= 15)
+                    )
+                    for promo in promotions_by_venue.get(venue.id, [])
+                )
+            ]
+
+        if sort == "price_asc":
+            candidates.sort(key=lambda v: (v.min_budget_vnd, -v.rating, v.name))
+        elif sort == "price_desc":
+            candidates.sort(key=lambda v: (-v.max_budget_vnd, -v.rating, v.name))
+        elif sort == "capacity":
+            candidates.sort(key=lambda v: (-v.max_capacity, -v.rating, v.name))
+        elif sort == "name":
+            candidates.sort(key=lambda v: v.name.lower())
+        else:
+            candidates.sort(key=lambda v: (-v.rating, -v.review_count, v.name))
+
+        total = len(candidates)
+        start_idx = (page - 1) * page_size
+        end_idx = start_idx + page_size
+        page_ids = [venue.id for venue in candidates[start_idx:end_idx]]
+        page_query = db.query(VenueModel).options(selectinload(VenueModel.dishes)).filter(
+            VenueModel.id.in_(page_ids),
+            VenueModel.status == "approved",
+        )
+        if exclude_demo:
+            page_query = page_query.filter(VenueModel.sample_label != "F5 branch selection demo")
+        page_venues = {venue.id: venue for venue in page_query.all()} if page_ids else {}
+        promos_by_venue = (
+            promotions_by_venue
+            if promotions_by_venue is not None
+            else get_active_public_promotions_by_venue(db, list(page_venues))
+        )
+        items = [
+            _build_venue_summary(page_venues[venue_id], promos_by_venue.get(venue_id, []))
+            for venue_id in page_ids
+            if venue_id in page_venues
         ]
 
-    if sort == "price_asc":
-        candidates.sort(key=lambda v: (v.min_budget_vnd, -v.rating, v.name))
-    elif sort == "price_desc":
-        candidates.sort(key=lambda v: (-v.max_budget_vnd, -v.rating, v.name))
-    elif sort == "capacity":
-        candidates.sort(key=lambda v: (-v.max_capacity, -v.rating, v.name))
-    elif sort == "name":
-        candidates.sort(key=lambda v: v.name.lower())
-    else:
-        candidates.sort(key=lambda v: (-v.rating, -v.review_count, v.name))
-
-    total = len(candidates)
-    start_idx = (page - 1) * page_size
-    end_idx = start_idx + page_size
-    paged_venues = candidates[start_idx:end_idx]
-
-    promos_by_venue = (
-        promotions_by_venue
-        if promotions_by_venue is not None
-        else get_active_public_promotions_by_venue(db, [v.id for v in paged_venues])
-    )
-    items = [
-        _build_venue_summary(v, promos_by_venue.get(v.id, []))
-        for v in paged_venues
-    ]
-
-    return VenueListResponse(
-        total=total,
-        page=page,
-        page_size=page_size,
-        items=items,
-        filters_applied=AppliedFiltersOut(
-            q=clean_q,
-            district=clean_district,
-            cuisine=clean_cuisine,
-            min_budget=min_budget,
-            max_budget=max_budget,
-            party_size=party_size,
-            amenity=clean_amenity,
-            offer=offer,
-            private_room=private_room,
-            sort=sort,
-        ),
-        available_filters=_compute_filter_options(db, exclude_demo=exclude_demo),
-    )
+        return VenueListResponse(
+            total=total,
+            page=page,
+            page_size=page_size,
+            items=items,
+            filters_applied=AppliedFiltersOut(
+                q=clean_q,
+                district=clean_district,
+                cuisine=clean_cuisine,
+                min_budget=min_budget,
+                max_budget=max_budget,
+                party_size=party_size,
+                amenity=clean_amenity,
+                offer=offer,
+                private_room=private_room,
+                sort=sort,
+            ),
+            available_filters=_compute_filter_options(db, exclude_demo=exclude_demo),
+        )
 
 
 @app.get("/api/venues/{venue_id}", response_model=VenueDetailOut)
 @app.get("/api/v1/restaurants/{venue_id}", response_model=VenueDetailOut)
 def get_approved_venue_detail(
     venue_id: str,
-    db: Session = _DB_DEPENDENCY,
 ) -> VenueDetailOut:
     """
     Returns full venue metadata and categorized menu dishes for an approved venue
@@ -858,27 +887,28 @@ def get_approved_venue_detail(
     """
     ensure_db_seeded()
 
-    venue = (
-        db.query(VenueModel)
-        .options(selectinload(VenueModel.dishes))
-        .filter(
-            or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
-            VenueModel.status == "approved",
-        )
-        .first()
-    )
-
-    if venue is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Không tìm thấy nhà hàng đã được duyệt hoặc nhà hàng chưa được công bố.",
+    with SessionLocal() as db:
+        venue = (
+            db.query(VenueModel)
+            .options(selectinload(VenueModel.dishes))
+            .filter(
+                or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
+                VenueModel.status == "approved",
+            )
+            .first()
         )
 
-    promos_by_venue = get_active_public_promotions_by_venue(db, [venue.id])
-    summary = _build_venue_summary(venue, promos_by_venue.get(venue.id, []))
-    dishes_out = [
-        DishOut.model_validate(d) for d in venue.dishes if d.deleted_at is None
-    ]
+        if venue is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Không tìm thấy nhà hàng đã được duyệt hoặc nhà hàng chưa được công bố.",
+            )
+
+        promos_by_venue = get_active_public_promotions_by_venue(db, [venue.id])
+        summary = _build_venue_summary(venue, promos_by_venue.get(venue.id, []))
+        dishes_out = [
+            DishOut.model_validate(d) for d in venue.dishes if d.deleted_at is None
+        ]
 
     category_map: dict[str, list[DishOut]] = {}
     for dish in dishes_out:
