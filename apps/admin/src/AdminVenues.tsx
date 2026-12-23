@@ -146,7 +146,7 @@ export default function AdminVenues({ adminId }: { adminId: string }) {
         expected_revision: venue.latest_revision.revision_number,
         note: 'Hồ sơ đầy đủ, đủ điều kiện công khai.',
       }),
-      `Đã duyệt và công khai nhà hàng "${venue.latest_revision.name}" trên F3.`,
+      `Đã duyệt và công khai nhà hàng "${venue.latest_revision.name}" cho khách tìm kiếm.`,
       'Không duyệt được hồ sơ nhà hàng.',
     )
   }

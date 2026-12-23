@@ -225,7 +225,7 @@ export default function PartnerOnboarding({
         <div>
           <h3>Hồ sơ nhà hàng & Đăng ký đối tác</h3>
           <p className="staff-subtitle">
-            Tạo hồ sơ nhà hàng mới, bổ sung đầy đủ thông tin bắt buộc và gửi Admin kiểm duyệt để công khai trên F3.
+            Tạo hồ sơ nhà hàng mới, bổ sung đầy đủ thông tin bắt buộc và gửi quản trị viên kiểm duyệt để công khai với khách.
           </p>
         </div>
         <div className="partner-menu-actions">

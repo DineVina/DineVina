@@ -93,7 +93,7 @@ export default function RecommenderModal({
     }
     if (!consentGranted) {
       setErrorMessage(
-        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm F3.',
+        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm.',
       )
       return
     }
@@ -129,7 +129,7 @@ export default function RecommenderModal({
         setErrorMessage(error.message)
       } else {
         setErrorMessage(
-          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm F3 bằng bộ lọc thủ công.',
+          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm bằng bộ lọc thủ công.',
         )
       }
     } finally {
@@ -149,16 +149,16 @@ export default function RecommenderModal({
 
   return (
     <ReservationDialog
-      label="Gợi ý nhà hàng thông minh F9"
+      label="Gợi ý nhà hàng thông minh"
       className="feature-modal recommender-modal"
       busy={loading}
       onClose={onClose}
     >
       <header className="feature-modal-header">
-        <p className="eyebrow">Dine AI · UC-AI01</p>
+        <p className="eyebrow">Dine AI</p>
         <h2>Gợi ý nhà hàng đúng gu &amp; còn chỗ</h2>
         <p>
-          Xếp hạng dựa trên dữ liệu nhà hàng đã duyệt, thực đơn F4 và chỗ trống F7 tại thời điểm tra cứu.
+          Xếp hạng dựa trên dữ liệu nhà hàng đã duyệt, thực đơn và chỗ trống tại thời điểm tra cứu.
         </p>
       </header>
 
@@ -323,7 +323,7 @@ export default function RecommenderModal({
                 }, { date: reservedDate || undefined, preferredTime: reservedTime || '' })
               }
             >
-              Dùng bộ lọc F3 thông thường
+              Dùng bộ lọc thông thường
             </button>
           </div>
         </form>

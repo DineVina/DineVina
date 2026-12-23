@@ -56,7 +56,7 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
       })
       setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)))
       setReason('')
-      setNotice(decision === 'approve' ? 'Đã duyệt hủy tiệc và nhả chỗ F7.' : 'Đã từ chối yêu cầu hủy tiệc.')
+      setNotice(decision === 'approve' ? 'Đã duyệt hủy tiệc và nhả chỗ đã giữ.' : 'Đã từ chối yêu cầu hủy tiệc.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xử lý quyết định hủy.')
       await load()

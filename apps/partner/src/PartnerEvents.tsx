@@ -63,8 +63,8 @@ export default function PartnerEvents({
     <div className="f7-body">
       <div className="detail-section-heading">
         <div>
-          <h2>Yêu cầu đặt tiệc (F6)</h2>
-          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung {SLOT_GRANULARITY_MINUTES} phút và xác nhận giữ chỗ F7.</p>
+          <h2>Yêu cầu đặt tiệc</h2>
+          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung {SLOT_GRANULARITY_MINUTES} phút và xác nhận giữ chỗ.</p>
         </div>
         <button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>
           Làm mới

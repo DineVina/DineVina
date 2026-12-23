@@ -6,6 +6,7 @@ import {
   eventStatusLabel,
   eventStatusTone,
   formatBookingDate,
+  getActorRoleLabel,
   partnerEventAction,
 } from '@dinevina/shared'
 import type { EventInquiry } from '@dinevina/shared'
@@ -113,7 +114,7 @@ export default function PartnerEventDetail({
       {inquiry.status === 'Proposal accepted' && latest && (
         <div className="event-form-box">
           <p>
-            Khách đã chấp nhận báo giá <b>v{latest.version}</b>. Bấm xác nhận để kiểm tra sức chứa F7 và khóa{' '}
+            Khách đã chấp nhận báo giá <b>v{latest.version}</b>. Bấm xác nhận để kiểm tra sức chứa và khóa{' '}
             <b>{latest.seats_to_reserve} ghế</b> cho khung <b>{latest.start_time}–{latest.end_time}</b> ngày{' '}
             <b>{formatBookingDate(latest.event_date)}</b>.
           </p>
@@ -122,7 +123,7 @@ export default function PartnerEventDetail({
               type="button"
               className="primary-button small"
               disabled={busy}
-              onClick={() => void call('confirm', { proposal_id: latest.id }, 'Đã xác nhận tiệc và giữ chỗ F7.')}
+              onClick={() => void call('confirm', { proposal_id: latest.id }, 'Đã xác nhận tiệc và giữ chỗ.')}
             >
               Xác nhận tiệc & giữ chỗ
             </button>
@@ -258,7 +259,7 @@ export default function PartnerEventDetail({
           <h4>Hủy tiệc sau xác nhận</h4>
           {inquiry.cancellation_pending && (
             <div className="event-warning-banner">
-              Yêu cầu hủy bởi <b>{inquiry.cancellation_requested_role}</b>: {inquiry.cancellation_reason}
+              Yêu cầu hủy bởi <b>{getActorRoleLabel(inquiry.cancellation_requested_role ?? '')}</b>: {inquiry.cancellation_reason}
             </div>
           )}
           <label>
@@ -272,7 +273,7 @@ export default function PartnerEventDetail({
                   type="button"
                   className="primary-button small"
                   disabled={busy || !note.trim()}
-                  onClick={() => void call('cancellation-requests/decide', { decision: 'approve', reason: note.trim() }, 'Đã duyệt hủy tiệc và nhả chỗ F7.')}
+                  onClick={() => void call('cancellation-requests/decide', { decision: 'approve', reason: note.trim() }, 'Đã duyệt hủy tiệc và nhả chỗ đã giữ.')}
                 >
                   Duyệt hủy & nhả chỗ
                 </button>

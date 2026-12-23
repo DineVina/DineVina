@@ -43,7 +43,7 @@ export function PartnerEventSummary({ inquiry, latest }: {
 
         {inquiry.allocations.length > 0 && (
           <div>
-            <h4>Slot giữ chỗ F7</h4>
+            <h4>Khung giờ giữ chỗ</h4>
             <div className="event-allocation-pills">
               {inquiry.allocations.map((a) => (
                 <span key={a.id} className={`event-allocation-pill ${a.status === 'Released' ? 'released' : ''}`}>

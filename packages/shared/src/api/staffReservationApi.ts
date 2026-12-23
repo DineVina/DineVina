@@ -380,63 +380,63 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
   const code = error.detail.code
   switch (code) {
     case 'AUTH_REQUIRED':
-      return 'Thiếu thông tin xác thực (401 AUTH_REQUIRED).'
+      return 'Thiếu thông tin xác thực.'
     case 'INVALID_ROLE':
     case 'FORBIDDEN_ROLE':
-      return 'Tài khoản không có quyền thực hiện thao tác này (403 FORBIDDEN_ROLE).'
+      return 'Tài khoản không có quyền thực hiện thao tác này.'
     case 'FORBIDDEN_VENUE':
     case 'VENUE_ACCESS_DENIED':
-      return 'Nhân viên đối tác không có quyền quản lý nhà hàng này (403).'
+      return 'Nhân viên đối tác không có quyền quản lý nhà hàng này.'
     case 'FORBIDDEN_PORTAL_ORIGIN':
-      return 'Origin hiện tại không được phép gọi API của vai trò này (403 FORBIDDEN_PORTAL_ORIGIN).'
+      return 'Trang này không dùng được cho vai trò của tài khoản. Hãy mở đúng cổng rồi đăng nhập lại.'
     case 'RESERVATION_NOT_FOUND':
-      return 'Không tìm thấy đơn đặt bàn (404 RESERVATION_NOT_FOUND).'
+      return 'Không tìm thấy đơn đặt bàn.'
     case 'RESERVATION_EXPIRED':
-      return `Đơn đặt bàn đã quá hạn phản hồi ${RESERVATION_RESPONSE_MINUTES} phút và chuyển sang Expired (409).`
+      return `Đơn đặt bàn đã quá hạn phản hồi ${RESERVATION_RESPONSE_MINUTES} phút và chuyển sang Hết hạn.`
     case 'INSUFFICIENT_CAPACITY':
-      return 'Sức chứa khung giờ không đủ để xác nhận đơn này (409 INSUFFICIENT_CAPACITY).'
+      return 'Sức chứa khung giờ không đủ để xác nhận đơn này.'
     case 'SLOT_BLOCKED':
-      return 'Khung giờ đang bị khóa nhận bàn nên chưa thể xác nhận đơn (409 SLOT_BLOCKED).'
+      return 'Khung giờ đang bị khóa nhận bàn nên chưa thể xác nhận đơn.'
     case 'VENUE_CLOSED':
-      return 'Nhà hàng đang đóng cửa vào ngày đặt bàn (409 VENUE_CLOSED).'
+      return 'Nhà hàng đang đóng cửa vào ngày đặt bàn.'
     case 'VENUE_NOT_EDITABLE':
-      return 'Chỉ nhà hàng đã được duyệt mới có thể chỉnh sửa cấu hình lịch mở cửa (409 VENUE_NOT_EDITABLE).'
+      return 'Chỉ nhà hàng đã được duyệt mới có thể chỉnh sửa cấu hình lịch mở cửa.'
     case 'REVISION_CONFLICT':
-      return 'Cấu hình đã được cập nhật ở nơi khác. Hãy tải lại cấu hình mới nhất trước khi lưu (409 REVISION_CONFLICT).'
+      return 'Cấu hình đã được cập nhật ở nơi khác. Hãy tải lại cấu hình mới nhất trước khi lưu.'
     case 'CAPACITY_REDUCTION_CONFLICT':
-      return 'Không thể giảm sức chứa xuống thấp hơn số ghế đang được giữ ở khung giờ sắp tới (409).'
+      return 'Không thể giảm sức chứa xuống thấp hơn số ghế đang được giữ ở khung giờ sắp tới.'
     case 'CONFIRMED_RESERVATION_CONFLICT':
-      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận (409).'
+      return 'Không thể khóa khung giờ đang có đơn đặt bàn đã xác nhận.'
     case 'BLOCKED_SLOT_OVERLAP':
-      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động khác (409).'
+      return 'Khung giờ khóa bị trùng với một khung giờ khóa đang hoạt động khác.'
     case 'INVALID_STATE_TRANSITION':
-      return `Chuyển trạng thái không hợp lệ: ${error.detail.message || 'Đơn đã đổi trạng thái'} (409).`
+      return `Chuyển trạng thái không hợp lệ: ${error.detail.message || 'Đơn đã đổi trạng thái'}.`
     case 'OUTSIDE_CHECKIN_WINDOW':
-      return `Chỉ được Check-in trong khoảng ±${RESERVATION_CHECKIN_WINDOW_MINUTES} phút quanh giờ đặt bàn (409 OUTSIDE_CHECKIN_WINDOW).`
+      return `Chỉ được Check-in trong khoảng ±${RESERVATION_CHECKIN_WINDOW_MINUTES} phút quanh giờ đặt bàn.`
     case 'GRACE_PERIOD_ACTIVE':
-      return `Chưa hết thời gian chờ ${RESERVATION_ARRIVAL_GRACE_MINUTES} phút sau giờ hẹn nên chưa thể đánh dấu No-show (409 GRACE_PERIOD_ACTIVE).`
+      return `Chưa hết thời gian chờ ${RESERVATION_ARRIVAL_GRACE_MINUTES} phút sau giờ hẹn nên chưa thể đánh dấu No-show.`
     case 'CAPACITY_EXCEEDS_MAXIMUM':
-      return 'Sức chứa khung giờ không được vượt quá sức chứa tối đa của nhà hàng (422).'
+      return 'Sức chứa khung giờ không được vượt quá sức chứa tối đa của nhà hàng.'
     case 'INVALID_TIME_RANGE':
-      return 'Giờ kết thúc phải sau giờ bắt đầu (422).'
+      return 'Giờ kết thúc phải sau giờ bắt đầu.'
     case 'INVALID_SLOT_BOUNDARY':
-      return `Khung giờ khóa phải chẵn theo bước ${SLOT_GRANULARITY_MINUTES} phút (422).`
+      return `Khung giờ khóa phải chẵn theo bước ${SLOT_GRANULARITY_MINUTES} phút.`
     case 'INVALID_DATE_RANGE':
-      return 'Thời điểm kết thúc phải sau thời điểm bắt đầu (422).'
+      return 'Thời điểm kết thúc phải sau thời điểm bắt đầu.'
     case 'PAST_DATE':
-      return 'Không thể chọn ngày trong quá khứ (422).'
+      return 'Không thể chọn ngày trong quá khứ.'
     case 'VENUE_NOT_FOUND':
-      return 'Không tìm thấy nhà hàng (404 VENUE_NOT_FOUND).'
+      return 'Không tìm thấy nhà hàng.'
     case 'PROMOTION_NOT_FOUND':
-      return 'Không tìm thấy khuyến mãi (404 PROMOTION_NOT_FOUND).'
+      return 'Không tìm thấy khuyến mãi.'
     case 'DISH_NOT_FOUND':
-      return 'Không tìm thấy món ăn hoặc món đã bị xóa (404).'
+      return 'Không tìm thấy món ăn hoặc món đã bị xóa.'
     default:
       if (error.status === 404) {
-        return 'Endpoint F5 chưa khả dụng trên backend hiện tại (404).'
+        return 'Không tìm thấy dữ liệu yêu cầu. Hãy làm mới trang rồi thử lại.'
       }
       if (error.status === 422) {
-        return error.detail.message || 'Vui lòng nhập đầy đủ dữ liệu hợp lệ (422).'
+        return error.detail.message || 'Vui lòng nhập đầy đủ dữ liệu hợp lệ.'
       }
       return error.detail.message || fallback
   }
