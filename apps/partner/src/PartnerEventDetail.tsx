@@ -8,6 +8,7 @@ import {
   formatBookingDate,
   getActorRoleLabel,
   partnerEventAction,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type { EventInquiry } from '@dinevina/shared'
 import { PartnerEventHistory, PartnerEventSummary } from './PartnerEventSummary'
@@ -82,7 +83,7 @@ export default function PartnerEventDetail({
       setNote('')
       onUpdated(updated, notice)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Thao tác không thành công.')
+      setError(requestErrorMessage(err, 'Thao tác không thành công.'))
       if (err instanceof EventApiError && err.code === 'CAPACITY_CONFLICT' && action === 'proposals') {
         refresh()
       } else {

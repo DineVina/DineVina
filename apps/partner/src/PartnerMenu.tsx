@@ -6,6 +6,7 @@ import {
   deletePartnerDish,
   fetchPartnerMenu,
   updatePartnerDish,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type {
   PartnerActor,
@@ -86,7 +87,7 @@ export default function PartnerMenu({
       })
       .catch((err) => {
         if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : 'Không tải được thực đơn')
+        setError(requestErrorMessage(err, 'Không tải được thực đơn'))
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -172,9 +173,7 @@ export default function PartnerMenu({
       const msg =
         err instanceof PartnerMenuApiError && err.code === 'REVISION_CONFLICT'
           ? `${err.message} Hãy tải lại menu trước khi lưu lại.`
-          : err instanceof Error
-            ? err.message
-            : 'Không thể lưu món ăn. Vui lòng thử lại.'
+          : requestErrorMessage(err, 'Không thể lưu món ăn.')
       setError(msg)
     } finally {
       setSaving(false)
@@ -204,7 +203,7 @@ export default function PartnerMenu({
       )
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không cập nhật được trạng thái món')
+      setError(requestErrorMessage(err, 'Không cập nhật được trạng thái món'))
     } finally {
       setSaving(false)
     }
@@ -224,7 +223,7 @@ export default function PartnerMenu({
       setNotice(`Đã xóa món "${dish.name}" khỏi thực đơn.`)
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không xóa được món ăn')
+      setError(requestErrorMessage(err, 'Không xóa được món ăn'))
     } finally {
       setSaving(false)
     }

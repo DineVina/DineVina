@@ -60,6 +60,7 @@ export function useVenueSearch({
       .catch(() => {
         if (controller.signal.aborted) return
         setVenues([])
+        setTotal(0)
         setConnected(false)
       })
       .finally(() => {

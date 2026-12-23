@@ -10,6 +10,7 @@ import {
   loadAvailability,
   mapSummaryToVenue,
   todayInVietnam,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type { ApiVenueSummary, EventInquiry, Venue } from '@dinevina/shared'
 
@@ -125,7 +126,7 @@ export default function EventBookingModal({
       setCreated(inquiry)
       onCreated(inquiry)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể gửi yêu cầu đặt tiệc.')
+      setError(requestErrorMessage(err, 'Không thể gửi yêu cầu đặt tiệc.'))
     } finally {
       setSubmitting(false)
     }

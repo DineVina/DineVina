@@ -89,6 +89,11 @@
 }
 
 .event-error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   border-left: 4px solid #b91c1c;
   background: #fef2f2;
   color: #7f1d1d;

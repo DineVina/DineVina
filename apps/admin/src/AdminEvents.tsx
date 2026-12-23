@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   adminDecideEventCancellation,
   listAdminEvents,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type { EventInquiry, StaffVenueOption } from '@dinevina/shared'
 import { eventStatusLabel, eventStatusTone, formatBookingDate } from '@dinevina/shared'
@@ -31,7 +32,7 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
       setItems(data)
       setSelectedId((prev) => (data.some((d) => d.id === prev) ? prev : data[0]?.id ?? ''))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được dữ liệu yêu cầu tiệc.')
+      setError(requestErrorMessage(err, 'Không tải được dữ liệu yêu cầu tiệc.'))
     } finally {
       setLoading(false)
     }
@@ -58,7 +59,7 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
       setReason('')
       setNotice(decision === 'approve' ? 'Đã duyệt hủy tiệc và nhả chỗ đã giữ.' : 'Đã từ chối yêu cầu hủy tiệc.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xử lý quyết định hủy.')
+      setError(requestErrorMessage(err, 'Không thể xử lý quyết định hủy.'))
       await load()
     } finally {
       setBusy(false)
@@ -144,7 +145,12 @@ export default function AdminEvents({ venues }: { venues: StaffVenueOption[] }) 
       </section>
 
       <div className="av2-detail-col">
-        {error && <div className="staff-alert error" role="alert"><span>! {error}</span></div>}
+        {error && (
+          <div className="staff-alert error" role="alert">
+            <span>! {error}</span>
+            {!items.length && <button type="button" className="outline-button" onClick={() => void load()}>Thử lại</button>}
+          </div>
+        )}
         {notice && <div className="workspace-message" role="status">{notice}</div>}
         {selected ? (
           <AdminEventDetail
