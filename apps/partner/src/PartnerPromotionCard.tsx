@@ -1,4 +1,4 @@
-import { getPromotionStatusMeta } from '@dinevina/shared'
+import { getPromotionAuditActionLabel, getPromotionStatusMeta } from '@dinevina/shared'
 import type { StaffPromotion } from '@dinevina/shared'
 
 export default function PartnerPromotionCard({
@@ -88,7 +88,7 @@ export default function PartnerPromotionCard({
 
       {promo.has_published_version && promo.published_revision && promo.published_revision.id !== rev.id && (
         <div className="promo-live-note">
-          <b>Phiên bản đang hiển thị cho khách (Rev #{promo.published_revision.revision_number}):</b> {promo.published_revision.title}
+          <b>Bản đang hiển thị cho khách (Phiên bản #{promo.published_revision.revision_number}):</b> {promo.published_revision.title}
         </div>
       )}
 
@@ -98,7 +98,7 @@ export default function PartnerPromotionCard({
           <ul className="promo-audit-list">
             {promo.audits.map((audit) => (
               <li key={audit.id}>
-                Rev #{audit.revision_number} · <b>{audit.action}</b> ({audit.to_status}) bởi {audit.actor_id}
+                Phiên bản #{audit.revision_number} · <b>{getPromotionAuditActionLabel(audit.action)}</b>
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}

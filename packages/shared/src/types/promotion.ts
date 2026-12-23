@@ -152,3 +152,24 @@ export function getPromotionStatusMeta(status: string): { label: string; tone: s
       return { label: status, tone: 'neutral' }
   }
 }
+
+export function getPromotionAuditActionLabel(action: string): string {
+  switch (action) {
+    case 'created_draft':
+      return 'Tạo bản nháp'
+    case 'edited_draft':
+      return 'Cập nhật bản nháp'
+    case 'submitted':
+      return 'Gửi duyệt'
+    case 'approved':
+      return 'Quản trị viên duyệt'
+    case 'rejected':
+      return 'Quản trị viên từ chối'
+    case 'suspended':
+      return 'Quản trị viên tạm ngưng'
+    case 'withdrawn':
+      return 'Rút ưu đãi'
+    default:
+      return action
+  }
+}

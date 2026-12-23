@@ -1,4 +1,4 @@
-import { getPromotionStatusMeta, getVenueStatusMeta } from '@dinevina/shared'
+import { getPromotionAuditActionLabel, getPromotionStatusMeta, getVenueStatusMeta } from '@dinevina/shared'
 import type { StaffPromotion } from '@dinevina/shared'
 import AdminReasonForm from './AdminReasonForm'
 
@@ -85,7 +85,7 @@ export default function AdminPromotionDetail({
           <ol className="av2-timeline">
             {promo.audits.map((audit) => (
               <li key={audit.id} className={`tone-${audit.to_status}`}>
-                <b>{getPromotionStatusMeta(audit.to_status).label} ({audit.action})</b>
+                <b>{getPromotionAuditActionLabel(audit.action)} · {getPromotionStatusMeta(audit.to_status).label}</b>
                 <span>Phiên bản #{audit.revision_number} · {audit.actor_id}</span>
                 {audit.reason && <p>{audit.reason}</p>}
               </li>

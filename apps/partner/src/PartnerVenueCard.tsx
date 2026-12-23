@@ -103,7 +103,7 @@ export default function PartnerVenueCard({
 
       {venue.has_published_version && venue.published_revision && venue.published_revision.id !== rev.id && (
         <div className="promo-live-note">
-          <b>Bản đang công khai cho khách (Rev #{venue.published_revision.revision_number}):</b> {venue.published_revision.name}
+          <b>Bản đang công khai cho khách (Phiên bản #{venue.published_revision.revision_number}):</b> {venue.published_revision.name}
         </div>
       )}
 
@@ -113,7 +113,7 @@ export default function PartnerVenueCard({
           <ul className="promo-audit-list">
             {venue.audits.map((audit) => (
               <li key={audit.id}>
-                <b>{audit.created_at_vn}</b> · Rev #{audit.revision_number} · <b>{getVenueAuditActionLabel(audit.action)}</b> ({audit.to_status}) bởi <code>{audit.actor_id}</code>
+                <b>{audit.created_at_vn}</b> · Phiên bản #{audit.revision_number} · <b>{getVenueAuditActionLabel(audit.action)}</b>
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}
