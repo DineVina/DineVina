@@ -141,7 +141,7 @@ export default function AdminVenueDetail({
       )}
 
       <footer className="av2-detail-foot">
-        <p>Chỉ nhà hàng Đã duyệt mới hiển thị công khai (FR-2.4).</p>
+        <p>Chỉ nhà hàng Đã duyệt mới hiển thị công khai.</p>
         {canSuspend && (
           <button type="button" className="av2-btn av2-btn-dark" disabled={saving} onClick={() => onStartAction('suspend')}>
             Tạm ngưng

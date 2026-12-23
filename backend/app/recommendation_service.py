@@ -1072,7 +1072,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
         raise _api_error(
             422,
             "CONSENT_REQUIRED",
-            "Vui lòng xác nhận đồng ý xử lý nhu cầu trong phiên để nhận gợi ý AI, hoặc chuyển sang bộ lọc tìm kiếm F3.",
+            "Vui lòng xác nhận đồng ý xử lý nhu cầu trong phiên để nhận gợi ý AI, hoặc chuyển sang bộ lọc tìm kiếm.",
         )
 
     intent = _parse_intent(payload)
@@ -1248,7 +1248,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
                     total_capacity=c.recommended_slot.total_capacity,
                     available_times=c.available_times[:6],
                     discount_percent=c.slot_discount,
-                    snapshot_note="Số chỗ là ảnh chụp tại thời điểm gợi ý; F5 sẽ kiểm tra lại khi bạn gửi đặt bàn.",
+                    snapshot_note="Số chỗ là ảnh chụp tại thời điểm gợi ý; hệ thống sẽ kiểm tra lại khi bạn gửi đặt bàn.",
                 ),
             )
         )
@@ -1260,7 +1260,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
         notice = (
             f"Chưa có nhà hàng đã duyệt nào còn chỗ cho {intent.party_size} khách vào "
             f"{intent.reserved_date}{f' lúc {intent.reserved_time}' if intent.reserved_time else ''}. "
-            "Bạn có thể đổi giờ gợi ý hoặc chuyển sang tìm kiếm F3."
+            "Bạn có thể đổi giờ gợi ý hoặc chuyển sang tìm kiếm bằng bộ lọc."
         )
     elif relaxed_constraints:
         notice = (

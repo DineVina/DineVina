@@ -140,7 +140,7 @@ test.describe('F6 Event Inquiries, Proposals, Allocations & Cancellation', () =>
     await adminPage.getByLabel('Lý do quyết định của quản trị viên').fill('Admin duyet huy E2E')
     await adminPage.getByRole('button', { name: 'Duyệt hủy & nhả chỗ' }).click()
     await expect(adminPage.locator('.event-detail-card .staff-badge', { hasText: 'Đã hủy' })).toBeVisible()
-    await expect(adminPage.getByText('Đã duyệt hủy tiệc và nhả chỗ F7.')).toBeVisible()
+    await expect(adminPage.getByText('Đã duyệt hủy tiệc và nhả chỗ đã giữ.')).toBeVisible()
     await expect(adminPage.locator('.event-timeline')).toContainText('(Quản trị viên)')
 
     await custCtx.close()

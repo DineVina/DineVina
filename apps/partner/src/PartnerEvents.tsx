@@ -5,6 +5,7 @@ import {
   eventStatusTone,
   formatBookingDate,
   listPartnerEvents,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type { EventInquiry, PartnerActor, StaffVenueOption } from '@dinevina/shared'
 import PartnerEventDetail from './PartnerEventDetail'
@@ -40,7 +41,7 @@ export default function PartnerEvents({
       setItems(data)
       setSelectedId((prev) => (data.some((d) => d.id === prev) ? prev : data[0]?.id ?? ''))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được hàng đợi yêu cầu tiệc.')
+      setError(requestErrorMessage(err, 'Không tải được hàng đợi yêu cầu tiệc.'))
     } finally {
       setLoading(false)
     }
@@ -63,8 +64,8 @@ export default function PartnerEvents({
     <div className="f7-body">
       <div className="detail-section-heading">
         <div>
-          <h2>Yêu cầu đặt tiệc (F6)</h2>
-          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung {SLOT_GRANULARITY_MINUTES} phút và xác nhận giữ chỗ F7.</p>
+          <h2>Yêu cầu đặt tiệc</h2>
+          <p>Xử lý yêu cầu, gửi báo giá nhiều phiên bản theo khung {SLOT_GRANULARITY_MINUTES} phút và xác nhận giữ chỗ.</p>
         </div>
         <button type="button" className="outline-button" onClick={() => void load()} disabled={loading}>
           Làm mới
@@ -99,7 +100,12 @@ export default function PartnerEvents({
         </div>
       </div>
 
-      {error && <div className="event-error-banner" role="alert">{error}</div>}
+      {error && (
+        <div className="event-error-banner" role="alert">
+          <span>{error}</span>
+          {!items.length && <button type="button" className="outline-button" onClick={() => void load()}>Thử lại</button>}
+        </div>
+      )}
       {loading ? (
         <p className="staff-empty" role="status">Đang tải danh sách yêu cầu tiệc...</p>
       ) : error && !items.length ? null : filtered.length === 0 ? (

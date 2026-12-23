@@ -51,7 +51,7 @@ export default function RecommenderResults({
           <p>{response.notice}</p>
           {response.relaxed_constraints.length > 0 && (
             <p className="recommender-relaxed-list">
-              Tiêu chí đã nới: <b>{response.relaxed_constraints.join(', ')}</b> (giữ nguyên điều kiện đã duyệt &amp; chỗ trống F7).
+              Tiêu chí đã nới: <b>{response.relaxed_constraints.join(', ')}</b> (giữ nguyên điều kiện đã duyệt &amp; chỗ trống).
             </p>
           )}
         </div>
@@ -146,7 +146,7 @@ export default function RecommenderResults({
               })
             }
           >
-            Chuyển sang tìm kiếm F3 với bộ lọc gần nhất
+            Chuyển sang tìm kiếm với bộ lọc gần nhất
           </button>
         </div>
       )}

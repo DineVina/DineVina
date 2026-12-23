@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions } from '@dinevina/shared'
+import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions, requestErrorMessage } from '@dinevina/shared'
 import type { PublicPromotion } from '@dinevina/shared'
 import { venueCover } from './venueCover'
 
@@ -11,6 +11,7 @@ export default function LivePromotionsSection({
   const [items, setItems] = useState<PublicPromotion[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -23,14 +24,14 @@ export default function LivePromotionsSection({
       .catch((err) => {
         if (!controller.signal.aborted) {
           setItems([])
-          setError(err instanceof Error ? err.message : 'Không tải được ưu đãi đang áp dụng.')
+          setError(requestErrorMessage(err, 'Không tải được ưu đãi đang áp dụng.'))
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [reloadTick])
 
   return (
     <section className="live-promos-section content-width" aria-labelledby="live-promos-heading">
@@ -46,7 +47,10 @@ export default function LivePromotionsSection({
       {loading ? (
         <div className="empty-inline" role="status">Đang tải danh sách ưu đãi…</div>
       ) : error ? (
-        <div className="empty-inline" role="alert">{error}</div>
+        <div className="empty-inline" role="alert">
+          <p>{error}</p>
+          <button type="button" className="outline-button" onClick={() => setReloadTick((value) => value + 1)}>Thử lại</button>
+        </div>
       ) : items.length === 0 ? (
         <div className="empty-inline" role="status">Hiện chưa có chương trình ưu đãi nào đang trong thời gian hiệu lực.</div>
       ) : (

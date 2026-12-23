@@ -9,7 +9,7 @@ test('shows a cited guide', async ({ page }) => {
   })
   await page.goto(process.env.E2E_WEB_URL ?? 'http://127.0.0.1:5173', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh F9' })
+  const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
   await dialog.getByText('Hỏi cách sử dụng DineVina').click()
   await dialog.getByLabel('Câu hỏi của bạn').fill('Làm sao để đặt bàn?')
   await dialog.getByRole('button', { name: 'Tìm hướng dẫn' }).click()

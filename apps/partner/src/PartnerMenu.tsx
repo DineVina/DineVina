@@ -6,6 +6,7 @@ import {
   deletePartnerDish,
   fetchPartnerMenu,
   updatePartnerDish,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type {
   PartnerActor,
@@ -14,7 +15,7 @@ import type {
   StaffVenueOption,
 } from '@dinevina/shared'
 import PartnerMenuForm, { EMPTY_DISH_FORM } from './PartnerMenuForm'
-import PartnerDishRow from './PartnerDishRow'
+import PartnerMenuList from './PartnerMenuList'
 import type { DishFormState } from './PartnerMenuForm'
 
 const FALLBACK_CATEGORIES = [
@@ -86,7 +87,7 @@ export default function PartnerMenu({
       })
       .catch((err) => {
         if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : 'Không tải được thực đơn')
+        setError(requestErrorMessage(err, 'Không tải được thực đơn'))
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -172,9 +173,7 @@ export default function PartnerMenu({
       const msg =
         err instanceof PartnerMenuApiError && err.code === 'REVISION_CONFLICT'
           ? `${err.message} Hãy tải lại menu trước khi lưu lại.`
-          : err instanceof Error
-            ? err.message
-            : 'Không thể lưu món ăn. Vui lòng thử lại.'
+          : requestErrorMessage(err, 'Không thể lưu món ăn.')
       setError(msg)
     } finally {
       setSaving(false)
@@ -204,7 +203,7 @@ export default function PartnerMenu({
       )
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không cập nhật được trạng thái món')
+      setError(requestErrorMessage(err, 'Không cập nhật được trạng thái món'))
     } finally {
       setSaving(false)
     }
@@ -224,7 +223,7 @@ export default function PartnerMenu({
       setNotice(`Đã xóa món "${dish.name}" khỏi thực đơn.`)
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không xóa được món ăn')
+      setError(requestErrorMessage(err, 'Không xóa được món ăn'))
     } finally {
       setSaving(false)
     }
@@ -320,30 +319,16 @@ export default function PartnerMenu({
       ) : error && !menu ? null : !menu || menu.menu_categories.length === 0 ? (
         <div className="empty-inline" role="status">Nhà hàng chưa có món ăn nào. Nhấn “+ Thêm món mới” để bắt đầu.</div>
       ) : (
-        <div className="menu-category-list">
-          {menu.menu_categories.map((cat) => (
-            <section className="menu-category-group" key={cat.category_name}>
-              <h4 className="menu-category-title">
-                <span>{cat.category_name}</span> <small>{cat.dishes.length} món</small>
-              </h4>
-              <div className="record-list compact">
-                {cat.dishes.map((dish) => (
-                  <PartnerDishRow
-                    key={dish.id}
-                    dish={dish}
-                    saving={saving}
-                    confirmingDelete={confirmDeleteId === dish.id}
-                    onToggleAvailability={(target) => void handleToggleAvailability(target)}
-                    onEdit={openEditForm}
-                    onRequestDelete={(target) => setConfirmDeleteId(target.id)}
-                    onConfirmDelete={(target) => void handleConfirmDelete(target)}
-                    onCancelDelete={() => setConfirmDeleteId(null)}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <PartnerMenuList
+          categories={menu.menu_categories}
+          saving={saving}
+          confirmDeleteId={confirmDeleteId}
+          onToggleAvailability={(dish) => void handleToggleAvailability(dish)}
+          onEdit={openEditForm}
+          onRequestDelete={(dish) => setConfirmDeleteId(dish.id)}
+          onConfirmDelete={(dish) => void handleConfirmDelete(dish)}
+          onCancelDelete={() => setConfirmDeleteId(null)}
+        />
       )}
     </div>
   )

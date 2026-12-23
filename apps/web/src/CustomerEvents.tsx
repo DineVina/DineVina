@@ -8,6 +8,7 @@ import {
   formatVnd,
   getActorRoleLabel,
   listCustomerEvents,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import AcceptProposalConfirm from './AcceptProposalConfirm'
 import type { EventInquiry } from '@dinevina/shared'
@@ -32,7 +33,7 @@ export default function CustomerEvents() {
       setItems(data)
       setSelectedId((prev) => (data.some((d) => d.id === prev) ? prev : data[0]?.id ?? ''))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được danh sách yêu cầu tiệc.')
+      setError(requestErrorMessage(err, 'Không tải được danh sách yêu cầu tiệc.'))
     } finally {
       setLoading(false)
     }
@@ -64,7 +65,7 @@ export default function CustomerEvents() {
       setNote('')
       setNotice(successMsg)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Thao tác không thành công.')
+      setError(requestErrorMessage(err, 'Thao tác không thành công.'))
       await load()
     } finally {
       setBusy(false)
@@ -82,11 +83,16 @@ export default function CustomerEvents() {
           Làm mới
         </button>
       </div>
-      {error && <div className="event-error-banner" role="alert">{error}</div>}
+      {error && (
+        <div className="event-error-banner" role="alert">
+          <span>{error}</span>
+          {!items.length && <button type="button" className="outline-button" onClick={() => void load()}>Thử lại</button>}
+        </div>
+      )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
       {loading ? (
         <p className="staff-empty" role="status">Đang tải yêu cầu đặt tiệc...</p>
-      ) : items.length === 0 ? (
+      ) : error && !items.length ? null : items.length === 0 ? (
         <div className="empty-inline">Bạn chưa gửi yêu cầu đặt tiệc nào.</div>
       ) : (
         <div className="event-panel-grid">

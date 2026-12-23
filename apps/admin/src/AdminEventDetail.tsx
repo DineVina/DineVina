@@ -62,12 +62,12 @@ export default function AdminEventDetail({
       )}
 
       {event.allocations.length > 0 && (
-        <section className="av2-soft-box" aria-label="Slot giữ chỗ F7">
-          <p className="av2-overline muted">Slot giữ chỗ F7</p>
+        <section className="av2-soft-box" aria-label="Khung giờ giữ chỗ">
+          <p className="av2-overline muted">Khung giờ giữ chỗ</p>
           <div className="av2-pills">
             {event.allocations.map((a) => (
               <span key={a.id} className={`av2-pill${a.status === 'Released' ? ' released' : ''}`}>
-                {a.slot_date} {a.slot_time} · {a.seats_reserved} ghế ({a.status})
+                {formatBookingDate(a.slot_date)} {a.slot_time} · {a.seats_reserved} ghế ({a.status === 'Active' ? 'Đang giữ' : 'Đã nhả'})
               </span>
             ))}
           </div>
@@ -77,7 +77,7 @@ export default function AdminEventDetail({
       {event.cancellation_pending && (
         <section className="av2-reason av2-cancel-box" aria-label="Duyệt yêu cầu hủy tiệc">
           <p className="av2-note warning">
-            Yêu cầu hủy từ <b>{event.cancellation_requested_role}</b>: {event.cancellation_reason}
+            Yêu cầu hủy từ <b>{getActorRoleLabel(event.cancellation_requested_role ?? '')}</b>: {event.cancellation_reason}
           </p>
           <label htmlFor={reasonId}>Lý do quyết định của quản trị viên</label>
           <textarea

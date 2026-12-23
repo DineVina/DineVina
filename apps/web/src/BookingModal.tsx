@@ -8,6 +8,7 @@ import {
 } from '@dinevina/shared'
 import type { AvailabilitySlot, BookingLocation, Reservation, ReservationRequest } from '@dinevina/shared'
 import BookingCriteriaFields from './BookingCriteriaFields'
+import BookingSlotPicker, { isBookable } from './BookingSlotPicker'
 import { venueCover } from './venueCover'
 
 export type BookingCriteria = { date: string; partySize: number; preferredTime: string }
@@ -18,15 +19,6 @@ type Availability =
   | { status: 'error'; message: string }
 
 const steps = ['Thông tin buổi ăn', 'Chọn khung giờ', 'Thông tin đặt bàn']
-
-function isBookable(slot: AvailabilitySlot) {
-  return slot.status.toLowerCase() === 'available' && !slot.is_blocked
-}
-
-function minutesAt(time: string) {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
 
 function BookingSummary({ criteria, time }: { criteria: BookingCriteria; time?: string }) {
   return (
@@ -80,14 +72,6 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const slots = availability.status === 'ready' ? availability.slots : []
   const bookable = slots.filter(isBookable)
   const unavailablePreference = Boolean(query?.preferredTime && !bookable.some((slot) => slot.time === query.preferredTime))
-  const orderedSlots = query?.preferredTime
-    ? [...slots].sort((left, right) => {
-        const preferred = minutesAt(query.preferredTime)
-        return Number(isBookable(right)) - Number(isBookable(left))
-          || Math.abs(minutesAt(left.time) - preferred) - Math.abs(minutesAt(right.time) - preferred)
-      })
-    : slots
-  const displayedSlots = orderedSlots.filter((slot) => !suggestions.includes(slot.time))
 
   useEffect(() => {
     if (visible && step > 1) stepHeading.current?.focus()
@@ -283,41 +267,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                   {availability.status === 'error' && <p className="reservation-error" role="alert">{availability.message}</p>}
                   {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
                   {availability.status === 'ready' && (
-                    <>
-                      {suggestions.length > 0 && (
-                        <div className="reservation-options" role="group" aria-label="Giờ thay thế">
-                          <span>Khung giờ gần nhất còn chỗ:</span>
-                          {suggestions.map((slot) => <button type="button" className="outline-button" key={slot} onClick={() => chooseTime(slot)}>{slot}</button>)}
-                        </div>
-                      )}
-                      {unavailablePreference && bookable.length > 0 && (
-                        <p role="status">Khung {query.preferredTime} không khả dụng. Các giờ còn chỗ gần nhất được đưa lên đầu.</p>
-                      )}
-                      {displayedSlots.length > 0 && (
-                        <div className="reservation-slots" role="group" aria-label="Chọn giờ đến">
-                          {displayedSlots.map((slot) => (
-                            <button type="button" key={slot.time} disabled={!isBookable(slot)}
-                              data-preferred={slot.time === query.preferredTime && isBookable(slot) ? 'true' : undefined}
-                              onClick={() => chooseTime(slot.time)}>
-                              <b>{slot.time}</b>
-                              {!isBookable(slot) && (
-                                <span>
-                                  {slot.status === 'Blocked' || slot.is_blocked
-                                    ? 'Không khả dụng · Tạm khóa'
-                                    : slot.status === 'Past'
-                                      ? 'Không khả dụng · Đã qua'
-                                      : slot.status === 'Sold out'
-                                        ? 'Không khả dụng · Hết chỗ'
-                                        : 'Không khả dụng'}
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {bookable.length === 0 && suggestions.length === 0 && <p role="status">Quán chưa có khung giờ phù hợp cho {query.partySize} khách vào ngày này.</p>}
-                      {bookable.length > 0 && <p className="booking-availability-note">{isDemo ? 'Các khung giờ là dữ liệu mô phỏng.' : 'Giờ Việt Nam. Quán sẽ kiểm tra lại chỗ trống khi bạn gửi yêu cầu.'}</p>}
-                    </>
+                    <BookingSlotPicker criteria={query} slots={slots} suggestions={suggestions} isDemo={isDemo} onChoose={chooseTime} />
                   )}
                   <div className="reservation-options booking-step-actions">
                     <button type="button" className="outline-button" onClick={editCriteria}>Đổi ngày, giờ hoặc số khách</button>

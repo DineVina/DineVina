@@ -38,11 +38,11 @@ export default function PartnerVenueCard({
               </button>
             </h4>
             <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
-            {venue.is_public && <span className="status-chip confirmed">Đang công khai trên F3</span>}
+            {venue.is_public && <span className="status-chip confirmed">Đang công khai với khách</span>}
             {venue.is_sample && <span className="status-chip neutral">Dữ liệu mẫu</span>}
           </div>
           <p className="staff-meta-line">
-            Mã: <code>{venue.id}</code> · Phiên bản #{rev.revision_number} · Chủ sở hữu: <b>{venue.owner_user_id}</b>
+            Phiên bản #{rev.revision_number}
           </p>
         </div>
 

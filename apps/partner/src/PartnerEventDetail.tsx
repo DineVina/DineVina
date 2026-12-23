@@ -3,15 +3,15 @@ import {
   EventApiError,
   EVENT_END_TIME_SLOTS,
   EVENT_TIME_SLOTS,
-  eventActionLabel,
-  getActorRoleLabel,
   eventStatusLabel,
   eventStatusTone,
   formatBookingDate,
-  formatVnd,
+  getActorRoleLabel,
   partnerEventAction,
+  requestErrorMessage,
 } from '@dinevina/shared'
 import type { EventInquiry } from '@dinevina/shared'
+import { PartnerEventHistory, PartnerEventSummary } from './PartnerEventSummary'
 import { useProposalCapacity } from './useProposalCapacity'
 
 function defaultExpiryLocal(): string {
@@ -83,7 +83,7 @@ export default function PartnerEventDetail({
       setNote('')
       onUpdated(updated, notice)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Thao tác không thành công.')
+      setError(requestErrorMessage(err, 'Thao tác không thành công.'))
       if (err instanceof EventApiError && err.code === 'CAPACITY_CONFLICT' && action === 'proposals') {
         refresh()
       } else {
@@ -110,57 +110,12 @@ export default function PartnerEventDetail({
 
       {error && <div className="event-error-banner" role="alert">{error}</div>}
 
-      <div className="event-meta-grid">
-        <div><span>Ngày mong muốn</span><strong>{formatBookingDate(inquiry.preferred_date)} {inquiry.preferred_time}</strong></div>
-        <div><span>Số khách</span><strong>{inquiry.party_size} / {inquiry.venue_max_capacity} ghế</strong></div>
-        <div><span>Ngân sách</span><strong>{formatVnd(inquiry.budget_min_vnd)} – {formatVnd(inquiry.budget_max_vnd)}</strong></div>
-        <div><span>SĐT khách</span><strong>{inquiry.customer_phone}</strong></div>
-      </div>
-
-      {inquiry.special_needs && <p><b>Yêu cầu đặc biệt:</b> {inquiry.special_needs}</p>}
-      {inquiry.closed_reason && <div className="event-warning-banner"><b>Lý do đóng:</b> {inquiry.closed_reason}</div>}
-
-      {latest && (
-        <section className={`event-proposal-box ${latest.is_expired ? 'expired' : ''}`}>
-          <div className="record-title">
-            <h4>Báo giá hiện hành v{latest.version}</h4>
-            <strong>{formatVnd(latest.price_vnd)}</strong>
-          </div>
-          <p><b>Khu vực:</b> {latest.area} · <b>Thực đơn:</b> {latest.menu_summary}</p>
-          <p>
-            <b>Khung giữ chỗ:</b> {formatBookingDate(latest.event_date)} · {latest.start_time}–{latest.end_time} ·{' '}
-            <b>{latest.seats_to_reserve} ghế</b>
-          </p>
-          {latest.seats_to_reserve !== inquiry.party_size && (
-            <div className="event-warning-banner">
-              Số ghế giữ chỗ ({latest.seats_to_reserve}) khác số khách dự kiến ({inquiry.party_size}).
-            </div>
-          )}
-          <p><b>Điều khoản:</b> {latest.terms}</p>
-          <small>
-            Hết hạn: {new Date(latest.expires_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-            {latest.is_expired ? ' (Đã hết hạn)' : ''}
-          </small>
-        </section>
-      )}
-
-      {inquiry.allocations.length > 0 && (
-        <div>
-          <h4>Slot giữ chỗ F7</h4>
-          <div className="event-allocation-pills">
-            {inquiry.allocations.map((a) => (
-              <span key={a.id} className={`event-allocation-pill ${a.status === 'Released' ? 'released' : ''}`}>
-                {a.slot_time} · {a.seats_reserved} ghế ({a.status === 'Active' ? 'Đang giữ' : 'Đã nhả'})
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      <PartnerEventSummary inquiry={inquiry} latest={latest} />
 
       {inquiry.status === 'Proposal accepted' && latest && (
         <div className="event-form-box">
           <p>
-            Khách đã chấp nhận báo giá <b>v{latest.version}</b>. Bấm xác nhận để kiểm tra sức chứa F7 và khóa{' '}
+            Khách đã chấp nhận báo giá <b>v{latest.version}</b>. Bấm xác nhận để kiểm tra sức chứa và khóa{' '}
             <b>{latest.seats_to_reserve} ghế</b> cho khung <b>{latest.start_time}–{latest.end_time}</b> ngày{' '}
             <b>{formatBookingDate(latest.event_date)}</b>.
           </p>
@@ -169,7 +124,7 @@ export default function PartnerEventDetail({
               type="button"
               className="primary-button small"
               disabled={busy}
-              onClick={() => void call('confirm', { proposal_id: latest.id }, 'Đã xác nhận tiệc và giữ chỗ F7.')}
+              onClick={() => void call('confirm', { proposal_id: latest.id }, 'Đã xác nhận tiệc và giữ chỗ.')}
             >
               Xác nhận tiệc & giữ chỗ
             </button>
@@ -305,7 +260,7 @@ export default function PartnerEventDetail({
           <h4>Hủy tiệc sau xác nhận</h4>
           {inquiry.cancellation_pending && (
             <div className="event-warning-banner">
-              Yêu cầu hủy bởi <b>{inquiry.cancellation_requested_role}</b>: {inquiry.cancellation_reason}
+              Yêu cầu hủy bởi <b>{getActorRoleLabel(inquiry.cancellation_requested_role ?? '')}</b>: {inquiry.cancellation_reason}
             </div>
           )}
           <label>
@@ -319,7 +274,7 @@ export default function PartnerEventDetail({
                   type="button"
                   className="primary-button small"
                   disabled={busy || !note.trim()}
-                  onClick={() => void call('cancellation-requests/decide', { decision: 'approve', reason: note.trim() }, 'Đã duyệt hủy tiệc và nhả chỗ F7.')}
+                  onClick={() => void call('cancellation-requests/decide', { decision: 'approve', reason: note.trim() }, 'Đã duyệt hủy tiệc và nhả chỗ đã giữ.')}
                 >
                   Duyệt hủy & nhả chỗ
                 </button>
@@ -346,18 +301,7 @@ export default function PartnerEventDetail({
         </div>
       )}
 
-      <div>
-        <h4>Lịch sử trao đổi & kiểm toán</h4>
-        <ul className="event-timeline">
-          {inquiry.activities.map((a) => (
-            <li key={a.id}>
-              <strong>{eventActionLabel(a.action)}</strong> ({getActorRoleLabel(a.actor_role)})
-              {a.message && <div>{a.message}</div>}
-              <small>{new Date(a.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <PartnerEventHistory activities={inquiry.activities} />
     </article>
   )
 }

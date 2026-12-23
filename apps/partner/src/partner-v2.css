@@ -440,5 +440,6 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
   .pv2-shell.portal-shell .pv2-main button:not(.pv2-drawer-scrim), .pv2-sidebar button, .auth-card p button, .auth-card .auth-link, .auth-card .auth-row button, .pv2-chip { min-height: 40px; min-width: 40px; }
   .pv2-shell.portal-shell .pv2-main .pv2-drawer-foot button { min-height: 44px; }
   .pv2-drawer-close, .auth-password-toggle { width: 40px; height: 40px; }
+  .pv2-main .detail-section-heading > .outline-button, .pv2-main .staff-badge, .pv2-side .status-chip { flex-shrink: 0; white-space: nowrap; }
   .pv2-logo, .auth-brand .brand, .auth-card .auth-row label, .f7-hour-row label { display: inline-flex; align-items: center; min-height: 40px; }
 }

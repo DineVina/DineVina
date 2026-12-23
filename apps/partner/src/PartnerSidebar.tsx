@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
-import { useModalFocus } from '@dinevina/shared'
+import { getActorRoleLabel, useModalFocus } from '@dinevina/shared'
 import type { StaffVenueOption } from '@dinevina/shared'
 
 export type PartnerTab = 'queue' | 'onboarding' | 'menu' | 'f7' | 'events' | 'promotions'
@@ -72,7 +72,7 @@ export default function PartnerSidebar({
   const venueTitle = firstVenue?.name ?? 'Chưa có nhà hàng'
   const venueMeta = venues.length > 1
     ? `${venues.length} nhà hàng được phân quyền`
-    : firstVenue?.id ?? 'Gửi hồ sơ để bắt đầu'
+    : firstVenue ? '1 nhà hàng được phân quyền' : 'Gửi hồ sơ để bắt đầu'
 
   return (
     <aside
@@ -133,7 +133,7 @@ export default function PartnerSidebar({
         <span className="pv2-avatar" aria-hidden="true">{initials(displayName)}</span>
         <span className="pv2-user-text">
           <b>{displayName}</b>
-          <small>partner_staff</small>
+          <small>{getActorRoleLabel('partner_staff')}</small>
         </span>
         <button type="button" className="pv2-signout" onClick={onSignOut} aria-label="Đăng xuất" title="Đăng xuất">
           <PartnerIcon name="logout" />

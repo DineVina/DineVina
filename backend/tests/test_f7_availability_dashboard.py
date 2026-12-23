@@ -10,8 +10,10 @@ from app.main import app, ensure_db_seeded
 from app.models import (
     ReservationModel,
     ReservationStatusHistoryModel,
+    VenueAvailabilitySettingsModel,
     VenueBlockedSlotModel,
     VenueModel,
+    VenueOperatingHoursModel,
 )
 from auth_helpers import bearer_headers
 from fastapi.testclient import TestClient
@@ -932,3 +934,41 @@ def test_postgresql_concurrent_revision_and_capacity_safety() -> None:
     assert booking_statuses.count(201) == 2
     assert booking_statuses.count(409) == 3
     _reset_settings()
+
+
+def test_first_availability_lookup_survives_concurrent_settings_creation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    venue_id = "v-hcmc-005"
+    with SessionLocal() as db:
+        for model in (VenueOperatingHoursModel, VenueAvailabilitySettingsModel):
+            db.query(model).filter(model.venue_id == venue_id).delete(synchronize_session=False)
+        db.commit()
+
+    create_defaults = availability_service._add_default_settings
+    lost_race = False
+
+    def another_visitor_wins(db, venue):
+        nonlocal lost_race
+        if not lost_race:
+            lost_race = True
+            with SessionLocal() as other:
+                create_defaults(other, other.get(VenueModel, venue.id))
+                other.commit()
+        return create_defaults(db, venue)
+
+    monkeypatch.setattr(availability_service, "_add_default_settings", another_visitor_wins)
+    target_date = (datetime.now(VN_TZ).date() + timedelta(days=3)).isoformat()
+    response = client.get(
+        f"/api/venues/{venue_id}/availability", params={"date": target_date, "party_size": 2}
+    )
+
+    assert lost_race
+    assert response.status_code == 200, response.text
+    with SessionLocal() as db:
+        assert (
+            db.query(VenueOperatingHoursModel)
+            .filter(VenueOperatingHoursModel.venue_id == venue_id)
+            .count()
+            == 7
+        )

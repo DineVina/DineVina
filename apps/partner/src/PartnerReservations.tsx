@@ -296,7 +296,7 @@ export default function PartnerReservations({
       )}
 
       {loading ? (
-        <p className="staff-empty" role="status">Đang tải danh sách đặt bàn từ API đối tác…</p>
+        <p className="staff-empty" role="status">Đang tải danh sách đặt bàn…</p>
       ) : errorMessage && !items.length ? null : items.length === 0 ? (
         <div className="staff-empty">Không có yêu cầu đặt bàn nào khớp với bộ lọc hiện tại.</div>
       ) : (

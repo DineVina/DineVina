@@ -253,7 +253,7 @@ export default function PartnerVenueForm({
               src={safePreviewUrl}
               alt={form.name ? `Ảnh bìa ${form.name}` : 'Xem trước ảnh bìa nhà hàng'}
             />
-            <span className="staff-subtitle">Xem trước ảnh bìa sẽ hiển thị trên F3.</span>
+            <span className="staff-subtitle">Xem trước ảnh bìa sẽ hiển thị với khách.</span>
           </div>
         )}
 

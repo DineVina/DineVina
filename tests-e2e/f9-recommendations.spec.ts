@@ -21,7 +21,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
 
     // Open F9 AI Recommender from FAB
     await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh F9' })
+    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
     await expect(dialog.getByRole('heading', { name: /Gợi ý nhà hàng đúng gu/ })).toBeVisible()
 
     // 1. Declining consent blocks recommendation request with clear inline alert
@@ -59,7 +59,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
 
     // 4. Zero-match fallback (50 guests exceeds F7 per-slot cap) -> F3 manual filter handoff
     await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
-    const dialogRetry = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh F9' })
+    const dialogRetry = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
     await dialogRetry.getByLabel(/Mô tả nhu cầu bằng một câu/).fill('')
     await dialogRetry.getByLabel('Ngày dự kiến').fill(targetDate)
     await dialogRetry.getByLabel('Giờ mong muốn').fill('19:00')
@@ -68,10 +68,10 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
     await dialogRetry.getByRole('button', { name: 'Nhận gợi ý ngay' }).click()
 
     await expect(
-      dialogRetry.getByRole('button', { name: 'Chuyển sang tìm kiếm F3 với bộ lọc gần nhất' }),
+      dialogRetry.getByRole('button', { name: 'Chuyển sang tìm kiếm với bộ lọc gần nhất' }),
     ).toBeVisible()
     await dialogRetry
-      .getByRole('button', { name: 'Chuyển sang tìm kiếm F3 với bộ lọc gần nhất' })
+      .getByRole('button', { name: 'Chuyển sang tìm kiếm với bộ lọc gần nhất' })
       .click()
 
     const expectedDateLabel = targetDate.split('-').reverse().join('/')

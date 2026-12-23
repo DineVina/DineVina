@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .auth import ActorContext
@@ -187,8 +188,23 @@ def get_or_create_settings(
     if settings is not None:
         return settings
 
-    now_vn = _ensure_aware(_now())
-    now_utc = _to_utc(now_vn)
+    try:
+        # Savepoint: two first-time visitors may create the defaults at the same moment.
+        with db.begin_nested():
+            settings = _add_default_settings(db, venue)
+    except IntegrityError:
+        settings = db.scalars(stmt).first()
+        if settings is None:
+            raise
+        return settings
+    if commit_if_created:
+        db.commit()
+        db.refresh(settings)
+    return settings
+
+
+def _add_default_settings(db: Session, venue: VenueModel) -> VenueAvailabilitySettingsModel:
+    now_utc = _to_utc(_ensure_aware(_now()))
     settings = VenueAvailabilitySettingsModel(
         venue_id=venue.id,
         default_slot_capacity=default_slot_capacity(venue),
@@ -213,11 +229,7 @@ def get_or_create_settings(
                 updated_at=now_utc,
             )
         )
-    if commit_if_created:
-        db.commit()
-        db.refresh(settings)
-    else:
-        db.flush()
+    db.flush()
     return settings
 
 
