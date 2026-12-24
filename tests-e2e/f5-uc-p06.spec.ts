@@ -91,9 +91,34 @@ test.describe('UC-P06 Partner reservation decisions', () => {
     expect(conflict.status()).toBe(409)
     await expect(workspace.getByRole('status')).toContainText('Đã xác nhận')
     await expect(workspace.getByRole('button', { name: 'Xác nhận rút yêu cầu' })).toHaveCount(0)
+    await expect(workspace.getByRole('alert')).toContainText('Trạng thái đã thay đổi')
+    await expect(workspace.getByLabel('Lý do hủy (bắt buộc)')).toHaveCount(0)
+    await expect(workspace.getByRole('button', { name: 'Xác nhận hủy' })).toHaveCount(0)
+    await workspace.getByRole('button', { name: 'Hủy đặt bàn', exact: true }).click()
+    await expect(workspace.getByLabel('Lý do hủy (bắt buộc)')).toHaveValue('')
     const history = workspace.getByRole('region', { name: 'Lịch sử trạng thái' })
     await expect(history).toContainText('Đã xác nhận')
     await expect(history).not.toContainText('Khách đã hủy')
+  })
+
+  test('refreshing an open withdrawal form after the partner confirms closes the form', async ({ page, request }) => {
+    const booking = await createPendingBooking(request, 'withdraw-refresh', 17)
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await signInCustomer(page, booking.email)
+    await page.getByRole('button', { name: 'Lịch của tôi' }).click()
+    const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
+    await workspace.getByRole('button', { name: `Rút yêu cầu ${booking.code}` }).click()
+    await workspace.getByLabel('Lý do hủy (bắt buộc)').fill('Thay đổi kế hoạch')
+
+    const partner = await apiLogin(request, SEED_PARTNER2_EMAIL, undefined, 'partner')
+    const decision = await request.post(`${API_URL}/api/partner/reservations/${booking.id}/confirm`, {
+      headers: { Authorization: `Bearer ${partner.access_token}` },
+    })
+    expect(decision.status()).toBe(200)
+    await workspace.getByRole('button', { name: 'Cập nhật' }).click()
+    await expect(workspace.getByRole('status')).toContainText('Đã xác nhận')
+    await expect(workspace.getByLabel('Lý do hủy (bắt buộc)')).toHaveCount(0)
   })
 
   test('TC-P06-04 hides a pending booking from a different venue partner', async ({ page, request }) => {

@@ -157,6 +157,17 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
   const writing = useRef(false)
   const cutoff = reservation ? cancellationCutoff(reservation) : null
 
+  // A withdrawal form must not turn into a cancellation form when the restaurant confirms meanwhile.
+  const [formStatus, setFormStatus] = useState(reservation?.status)
+  if (reservation && reservation.status !== formStatus) {
+    setFormStatus(reservation.status)
+    if (formStatus) {
+      setCancelOpen(false)
+      setReason('')
+      setInvalidReason(false)
+    }
+  }
+
   function reload() {
     setLoadError('')
     setActionError('')
@@ -221,12 +232,8 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
           const latest = await getReservation(customerId, id)
           setNow(Date.now())
           setReservation(latest)
-          if (!['Confirmed', 'Pending confirmation'].includes(latest.status)) {
-            setCancelOpen(false)
-            setReason('')
-          }
           if (outcomeUncertain && latest.status === 'Cancelled by customer') setActionError('')
-          if (outcomeUncertain && ['Confirmed', 'Pending confirmation'].includes(latest.status)) {
+          if (outcomeUncertain && latest.status === reservation.status) {
             setActionError('Yêu cầu vẫn đang hoạt động. Bạn có thể thử lại.')
           }
         } catch (refreshError) {
