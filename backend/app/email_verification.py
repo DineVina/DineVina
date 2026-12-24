@@ -1,6 +1,7 @@
 """Email ownership verification for newly registered accounts."""
 
 import hashlib
+import logging
 import os
 import secrets
 import smtplib
@@ -23,6 +24,21 @@ from .models import EmailVerificationTokenModel, UserModel
 
 EXPIRY = timedelta(hours=24)
 RESEND_COOLDOWN = timedelta(minutes=1)
+
+logger = logging.getLogger(__name__)
+
+
+def describe_email_delivery_error(exc: Exception) -> str:
+    """Return safe diagnostic metadata without recipient, token, or secret data."""
+    parts = [type(exc).__name__]
+    if isinstance(exc, smtplib.SMTPResponseException):
+        parts.append(f"smtp_code={exc.smtp_code}")
+    elif isinstance(exc, KeyError):
+        missing = exc.args[0] if exc.args else "unknown"
+        parts.append(f"missing_env={missing}")
+    elif isinstance(exc, OSError) and exc.errno is not None:
+        parts.append(f"errno={exc.errno}")
+    return ", ".join(parts)
 
 
 def _send_verification_email(user: UserModel, token: str) -> None:
@@ -104,6 +120,10 @@ def issue_verification(db: Session, user: UserModel) -> None:
     try:
         _send_verification_email(user, token)
     except (OSError, smtplib.SMTPException, KeyError, RuntimeError, ValueError) as exc:
+        logger.warning(
+            "Verification email delivery failed (%s).",
+            describe_email_delivery_error(exc),
+        )
         raise HTTPException(
             status_code=503,
             detail={
@@ -188,5 +208,6 @@ def resend_verification(db: Session, email: str) -> None:
     try:
         issue_verification(db, user)
         db.commit()
-    except HTTPException:
+    except HTTPException as exc:
         db.rollback()
+        logger.warning("Resend verification aborted (status=%s).", exc.status_code)

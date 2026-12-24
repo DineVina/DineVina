@@ -229,3 +229,62 @@ def test_verification_email_uses_smtp_and_fragment(monkeypatch):
         "https://dinevina.duckdns.org/xac-minh-email#token=one-time-token"
         in messages[0].get_content()
     )
+
+
+def test_smtp_failure_logs_safe_error_code_without_leaking_recipient(
+    monkeypatch, caplog
+):
+    import logging
+    import smtplib
+
+    ensure_db_seeded()
+    data = payload()
+    leak_marker = "leak-check@example.test"
+
+    def fail(_user, _token):
+        raise smtplib.SMTPAuthenticationError(
+            535, f"5.7.8 auth failed for {leak_marker}".encode()
+        )
+
+    monkeypatch.setattr("app.email_verification._send_verification_email", fail)
+    with caplog.at_level(logging.WARNING):
+        res = client.post("/api/auth/register", json=data)
+    assert res.status_code == 503
+    assert res.json()["detail"]["code"] == "VERIFICATION_DELIVERY_FAILED"
+    with SessionLocal() as db:
+        assert db.query(UserModel).filter_by(email=data["email"]).first() is None
+    assert "SMTPAuthenticationError" in caplog.text
+    assert "smtp_code=535" in caplog.text
+    assert data["email"] not in caplog.text
+    assert leak_marker not in caplog.text
+
+
+def test_resend_failure_logs_warning_and_rolls_back(monkeypatch, caplog):
+    import logging
+
+    ensure_db_seeded()
+    tokens = []
+    monkeypatch.setattr(
+        "app.email_verification._send_verification_email",
+        lambda _user, token: tokens.append(token),
+    )
+    data = payload()
+    assert client.post("/api/auth/register", json=data).status_code == 201
+    with SessionLocal() as db:
+        user = db.query(UserModel).filter_by(email=data["email"]).one()
+        token = db.query(EmailVerificationTokenModel).filter_by(user_id=user.id).one()
+        token.created_at = datetime.now(UTC) - timedelta(minutes=2)
+        db.commit()
+
+    def fail(_user, _token):
+        raise OSError(111, "Connection refused")
+
+    monkeypatch.setattr("app.email_verification._send_verification_email", fail)
+    with caplog.at_level(logging.WARNING):
+        res = client.post("/api/auth/resend-verification", json={"email": data["email"]})
+    assert res.status_code == 200
+    assert "OSError" in caplog.text
+    assert "errno=111" in caplog.text
+    assert "status=503" in caplog.text
+    assert data["email"] not in caplog.text
+

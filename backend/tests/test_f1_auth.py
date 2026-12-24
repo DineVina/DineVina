@@ -619,3 +619,77 @@ def test_password_reset_queries_apply_for_update_in_canonical_order_on_postgresq
         "FROM password_reset_tokens" in reset_sql[2]
         and "FOR UPDATE" in reset_sql[2]
     )
+
+
+def test_password_reset_email_missing_smtp_from_logs_safe_warning(
+    monkeypatch, caplog
+) -> None:
+    import logging
+
+    from app.auth_service import _send_password_reset_email
+
+    monkeypatch.setenv("PASSWORD_RESET_EMAIL_ENABLED", "true")
+    monkeypatch.delenv("SMTP_FROM", raising=False)
+    recipient = "missing-from@example.test"
+    token_marker = "secret-reset-token-marker-1"
+    with caplog.at_level(logging.WARNING):
+        _send_password_reset_email(
+            recipient,
+            "Reset User",
+            f"https://example.test/dat-lai-mat-khau?token={token_marker}",
+        )
+    assert "KeyError" in caplog.text
+    assert "missing_env=SMTP_FROM" in caplog.text
+    assert recipient not in caplog.text
+    assert token_marker not in caplog.text
+
+
+def test_password_reset_email_smtp_error_logs_safe_code_without_leaking_recipient(
+    monkeypatch, caplog
+) -> None:
+    import logging
+    import smtplib
+
+    from app.auth_service import _send_password_reset_email
+
+    monkeypatch.setenv("PASSWORD_RESET_EMAIL_ENABLED", "true")
+    monkeypatch.setenv("SMTP_FROM", "DineVina <sender@example.test>")
+    monkeypatch.setenv("SMTP_USERNAME", "sender@example.test")
+    monkeypatch.setenv("SMTP_PASSWORD", "test-only")
+    recipient = "reset-leak@example.test"
+    token_marker = "secret-reset-token-marker-2"
+
+    class FailingSMTP:
+        def __init__(self, _host, _port, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args: object):
+            pass
+
+        def ehlo(self):
+            pass
+
+        def starttls(self, *, context):
+            pass
+
+        def login(self, _username, _password):
+            pass
+
+        def send_message(self, _message):
+            raise smtplib.SMTPDataError(550, f"rejected {recipient}".encode())
+
+    monkeypatch.setattr("app.auth_service.smtplib.SMTP", FailingSMTP)
+    with caplog.at_level(logging.WARNING):
+        _send_password_reset_email(
+            recipient,
+            "Reset User",
+            f"https://example.test/dat-lai-mat-khau?token={token_marker}",
+        )
+    assert "SMTPDataError" in caplog.text
+    assert "smtp_code=550" in caplog.text
+    assert recipient not in caplog.text
+    assert token_marker not in caplog.text
+

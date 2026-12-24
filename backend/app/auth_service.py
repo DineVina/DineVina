@@ -26,6 +26,7 @@ from .constants import (
     SMTP_PORT,
     SMTP_TIMEOUT_SECONDS,
 )
+from .email_verification import describe_email_delivery_error
 from .models import (
     PasswordResetTokenModel,
     UserModel,
@@ -543,27 +544,30 @@ def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -
     if os.getenv("PASSWORD_RESET_EMAIL_ENABLED", "").strip().lower() != "true":
         logger.info("Password reset email delivery is disabled.")
         return
-    sender = os.environ["SMTP_FROM"]
-    msg = EmailMessage()
-    msg["Subject"] = "DineVina: Đặt lại mật khẩu tài khoản"
-    msg["From"] = sender
-    msg["To"] = recipient
-    msg.set_content(
-        f"Xin chào {full_name},\n\n"
-        f"Bạn đã yêu cầu đặt lại mật khẩu tài khoản DineVina.\n"
-        f"Nhấn vào liên kết sau (hết hạn sau {RESET_TOKEN_TTL_MINUTES} phút):\n"
-        f"{reset_url}\n\n"
-        f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n\nDineVina"
-    )
     try:
+        sender = os.environ["SMTP_FROM"]
+        msg = EmailMessage()
+        msg["Subject"] = "DineVina: Đặt lại mật khẩu tài khoản"
+        msg["From"] = sender
+        msg["To"] = recipient
+        msg.set_content(
+            f"Xin chào {full_name},\n\n"
+            f"Bạn đã yêu cầu đặt lại mật khẩu tài khoản DineVina.\n"
+            f"Nhấn vào liên kết sau (hết hạn sau {RESET_TOKEN_TTL_MINUTES} phút):\n"
+            f"{reset_url}\n\n"
+            f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n\nDineVina"
+        )
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
             smtp.ehlo()
             smtp.starttls(context=ssl.create_default_context())
             smtp.ehlo()
             smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
             smtp.send_message(msg)
-    except (OSError, smtplib.SMTPException, KeyError):
-        logger.warning("Password reset email delivery failed.")
+    except (OSError, smtplib.SMTPException, KeyError, ValueError) as exc:
+        logger.warning(
+            "Password reset email delivery failed (%s).",
+            describe_email_delivery_error(exc),
+        )
 
 
 def _is_postgresql(db: Session) -> bool:
