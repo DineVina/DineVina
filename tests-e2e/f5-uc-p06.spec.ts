@@ -40,6 +40,29 @@ async function createPendingBooking(request: APIRequestContext, scenario: string
 }
 
 test.describe('UC-P06 Partner reservation decisions', () => {
+  test('customer withdraws a pending request and the partner sees the withdrawal', async ({ page, request }) => {
+    const booking = await createPendingBooking(request, 'withdraw', 15)
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+    await signInCustomer(page, booking.email)
+    await page.getByRole('button', { name: 'Lịch của tôi' }).click()
+    const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
+    await workspace.getByRole('button', { name: `Rút yêu cầu ${booking.code}` }).click()
+    await workspace.getByLabel('Lý do hủy (bắt buộc)').fill('Thay đổi kế hoạch')
+    await workspace.getByRole('button', { name: 'Xác nhận rút yêu cầu' }).click()
+    await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Thay đổi kế hoạch')
+
+    await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+    await signInPartner(page, SEED_PARTNER2_EMAIL)
+    const card = page.locator('article.staff-reservation-card', { hasText: booking.code })
+    await expect(card).toContainText('Khách đã rút yêu cầu')
+    await expect(card.getByRole('button', { name: 'Xác nhận', exact: true })).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Từ chối', exact: true })).toHaveCount(0)
+    await card.getByRole('button', { name: 'Xem', exact: true }).click()
+    await expect(card.getByRole('status')).toContainText('Khách đã rút yêu cầu')
+    await expect(card.locator('.staff-history-box')).toContainText('Thay đổi kế hoạch')
+  })
+
   test('TC-P06-04 hides a pending booking from a different venue partner', async ({ page, request }) => {
     const booking = await createPendingBooking(request, 'other-venue', 12)
     await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
