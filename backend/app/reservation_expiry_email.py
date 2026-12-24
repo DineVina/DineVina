@@ -2,15 +2,14 @@
 
 import logging
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.message import EmailMessage
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .constants import EXPIRY_EMAIL_MAX_AGE_HOURS, RESERVATION_RESPONSE_MINUTES
 from .database import SessionLocal
-from .email_verification import verified_account_email, verified_customer_email
+from .email_verification import verified_account_email
 from .models import (
     ReservationExpiryEmailModel,
     ReservationModel,
@@ -52,6 +51,13 @@ def _partner_recipients(
     return {key: email for key, email in recipients.items() if email}
 
 
+def _customer_recipient(db: Session, user_id: str) -> str | None:
+    user = db.get(UserModel, user_id)
+    if user is None or user.role != "customer":
+        return None
+    return verified_account_email(db, user)
+
+
 def queue_expiry_emails(db: Session, reservation: ReservationModel, now: datetime) -> None:
     """Add one row per recipient; the caller commits them with the status change."""
 
@@ -62,7 +68,7 @@ def queue_expiry_emails(db: Session, reservation: ReservationModel, now: datetim
         ))
 
     customer_id = str(reservation.customer_id)
-    customer_email = verified_customer_email(db, customer_id, reservation.customer_email)
+    customer_email = _customer_recipient(db, customer_id)
     if customer_email:
         add(customer_id, AUDIENCE_CUSTOMER, customer_email)
     for user_id, recipient in _partner_recipients(db, str(reservation.venue_id)).items():
@@ -73,9 +79,7 @@ def _current_recipient(
     db: Session, item: ReservationExpiryEmailModel, reservation: ReservationModel
 ) -> str | None:
     if item.audience == AUDIENCE_CUSTOMER:
-        return verified_customer_email(
-            db, str(reservation.customer_id), reservation.customer_email
-        )
+        return _customer_recipient(db, str(reservation.customer_id))
     user_id = str(item.user_id)
     return _partner_recipients(db, str(reservation.venue_id), user_id).get(user_id)
 
@@ -93,7 +97,7 @@ def build_expiry_message(
         body = (
             f"Xin chào {reservation.customer_name},\n\n"
             f"Yêu cầu đặt bàn {booking} tại {venue_name} đã hết hạn vì nhà hàng "
-            f"không phản hồi trong {RESERVATION_RESPONSE_MINUTES} phút. "
+            "không phản hồi trước hạn. "
             "Bàn của bạn chưa được đặt.\n\n"
             f"Mở DineVina để chọn giờ khác hoặc nhà hàng khác: {base_url}/\n\nDineVina"
         )
@@ -101,7 +105,7 @@ def build_expiry_message(
         body = (
             f"Xin chào {venue_name},\n\n"
             f"Yêu cầu đặt bàn {booking} đã hết hạn vì nhà hàng không phản hồi trong "
-            f"{RESERVATION_RESPONSE_MINUTES} phút. Số chỗ đang giữ đã được trả lại và "
+            "hạn phản hồi. Số chỗ đang giữ đã được trả lại và "
             "bạn không thể xác nhận yêu cầu này nữa.\n\n"
             "Mở cổng đối tác DineVina để xem các yêu cầu đang chờ.\n\nDineVina"
         )
@@ -112,13 +116,6 @@ def build_expiry_message(
     msg["Message-ID"] = f"<expiry-{reservation.id}-{item.user_id}@dinevina.local>"
     msg.set_content(body)
     return msg
-
-
-def _is_outdated(reservation: ReservationModel, now: datetime) -> bool:
-    deadline = reservation.response_deadline
-    if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=UTC)
-    return now - deadline > timedelta(hours=EXPIRY_EMAIL_MAX_AGE_HOURS)
 
 
 def process_one_expiry_email() -> bool:
@@ -146,8 +143,6 @@ def process_one_expiry_email() -> bool:
         reservation = db.get(ReservationModel, item.reservation_id)
         if reservation is None or _current_recipient(db, item, reservation) != item.recipient:
             item.status = "failed"
-        elif _is_outdated(reservation, now):
-            item.status = "skipped"
         else:
             item.attempts += 1
             try:

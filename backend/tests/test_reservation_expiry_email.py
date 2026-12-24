@@ -121,6 +121,19 @@ def _status_and_history(reservation_id: str) -> tuple[str, list[str]]:
 BOTH_SIDES = [("customer", CUSTOMER_EMAIL), ("partner", OWNER_EMAIL)]
 
 
+def test_new_request_has_a_one_hour_response_window() -> None:
+    reservation_id, deadline = _book()
+    with SessionLocal() as db:
+        reservation = db.get(ReservationModel, reservation_id)
+        created = reservation.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)
+        assert deadline - created == timedelta(hours=1)
+        expire_due_reservations(db, VENUE, now=created + timedelta(minutes=30))
+    assert _status_and_history(reservation_id)[0] == "Pending confirmation"
+    assert _queued(reservation_id) == []
+
+
 @pytest.mark.parametrize(
     "offset, status, queued",
     [(-1, "Pending confirmation", []), (0, "Expired", BOTH_SIDES), (1, "Expired", BOTH_SIDES)],
@@ -187,9 +200,30 @@ def test_decided_request_never_queues_expiry_notifications(decision: str) -> Non
 
 
 @pytest.mark.parametrize("contact", [None, "other@example.test"])
-def test_unverified_contact_is_skipped_but_restaurant_is_notified(contact: str | None) -> None:
+def test_expiry_uses_verified_account_even_without_matching_contact(contact: str | None) -> None:
     reservation_id, deadline = _book(contact)
     with SessionLocal() as db:
+        expire_due_reservations(db, VENUE, now=deadline)
+    assert _queued(reservation_id) == BOTH_SIDES
+
+
+def test_all_verified_managers_of_the_venue_receive_email(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ensure_test_user("test-exp-manager-two", "partner_staff", [VENUE])
+    _verify("test-exp-manager-two", monkeypatch)
+    reservation_id, deadline = _book()
+    with SessionLocal() as db:
+        manager_email = db.get(UserModel, "test-exp-manager-two").email
+        expire_due_reservations(db, VENUE, now=deadline)
+    assert _queued(reservation_id) == sorted(BOTH_SIDES + [("partner", manager_email)])
+
+
+def test_unverified_customer_does_not_receive_email() -> None:
+    reservation_id, deadline = _book()
+    with SessionLocal() as db:
+        db.get(UserModel, CUSTOMER.user_id).status = "pending_verification"
+        db.commit()
         expire_due_reservations(db, VENUE, now=deadline)
     assert _queued(reservation_id) == [("partner", OWNER_EMAIL)]
 
@@ -369,7 +403,7 @@ def test_worker_drops_staff_who_lost_access(outbox: list[EmailMessage]) -> None:
     assert [message["To"] for message in outbox] == [CUSTOMER_EMAIL]
 
 
-def test_worker_skips_notifications_older_than_a_day(outbox: list[EmailMessage]) -> None:
+def test_worker_delivers_pending_notifications_after_a_day(outbox: list[EmailMessage]) -> None:
     reservation_id = _expire_now()
     with SessionLocal() as db:
         db.get(ReservationModel, reservation_id).response_deadline = datetime.now(
@@ -377,8 +411,8 @@ def test_worker_skips_notifications_older_than_a_day(outbox: list[EmailMessage])
         ) - timedelta(hours=25)
         db.commit()
     _drain()
-    assert _delivery(reservation_id) == {"customer": ("skipped", 0), "partner": ("skipped", 0)}
-    assert outbox == []
+    assert _delivery(reservation_id) == {"customer": ("sent", 1), "partner": ("sent", 1)}
+    assert len(outbox) == 2
 
 
 def test_worker_is_disabled_by_default(

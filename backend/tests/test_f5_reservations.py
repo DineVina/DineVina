@@ -469,7 +469,7 @@ def test_customer_cancel_2h_cutoff_and_hotline_fallback() -> None:
         assert ok_out.status == "Cancelled by customer"
 
 
-def test_partner_30m_expiry_and_operational_cancel() -> None:
+def test_partner_60m_expiry_and_operational_cancel() -> None:
     target_date = _future_date_str(14)
     stale_booking = _create_booking(
         headers=CUST_1, reserved_date=target_date, reserved_time="18:00"
@@ -483,7 +483,7 @@ def test_partner_30m_expiry_and_operational_cancel() -> None:
                 db,
                 partner_actor,
                 stale_booking["id"],
-                now=datetime.now(VN_TZ) + timedelta(minutes=31),
+                now=datetime.now(VN_TZ) + timedelta(minutes=61),
             )
         exp_detail: Any = exp_exc.value.detail
         assert exp_exc.value.status_code == 409
