@@ -60,7 +60,7 @@
 :root[data-theme='dark'] .search-submit { background: var(--v2-red); }
 
 /* Nền chuyển màu không dùng được biến chung */
-:root[data-theme='dark'] .about-v2 { background: radial-gradient(circle at 92% 4%, rgba(217,33,45,.14), transparent 34%), var(--page); }
+:root[data-theme='dark'] .about-v2 { background: radial-gradient(circle at 92% 4%, rgba(227,167,47,.08), transparent 34%), var(--page); }
 :root[data-theme='dark'] .booking-venue-photo { background: linear-gradient(145deg, #4a3d2f, var(--v2-cream) 68%); }
 
 /* Icon SVG nạp qua <img> có nét màu mực cố định: đảo sáng, giữ sắc độ */
