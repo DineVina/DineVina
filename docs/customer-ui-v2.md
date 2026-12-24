@@ -64,3 +64,14 @@ của cổng đối tác/quản trị không đổi.
 3. Mở `bun run dev:web` hoặc `npm run dev:web`, so từng màn với frame tương ứng trên page 7:
    trang chủ, trang `/nha-hang/:id`, đặt bàn, đăng nhập, Lịch của tôi, đặt tiệc. Kiểm tra cả bề
    rộng 375px.
+
+## Chế độ sáng/tối (#230)
+
+- Nút mặt trăng/mặt trời nằm trong `SiteHeader` (`packages/shared/src/components/ThemeToggle.tsx`), có trên mọi
+  cỡ màn hình. Bấm là đổi ngay và lưu vào `localStorage` khoá `dinevina.theme`; chưa bấm thì theo cài đặt của thiết bị.
+- `apps/web/index.html` đặt `data-theme` trên `<html>` trước khi vẽ trang để không chớp nền sáng.
+- Màu tối khai báo ở `apps/web/src/theme-dark.css`. CSS dùng chung viết `var(--surface, white)`: chế độ sáng lấy màu
+  dự phòng, nên cổng đối tác và quản trị không đổi. Thêm màu mới thì dùng lại các biến này
+  (`--surface`, `--surface-soft`, `--text-soft`, `--tint-*`, `--border-*`, `--on-*`), không viết màu cứng.
+- Trên màn ≤ 430px khi đã đăng nhập, logo chỉ còn biểu tượng để đủ chỗ cho nút.
+- Kiểm tra: `npx playwright test tests-e2e/theme-toggle.spec.ts`.
