@@ -1,0 +1,68 @@
+/*
+ * Chế độ tối của trang khách (#230).
+ * CSS dùng chung viết màu dạng var(--ten-bien, <màu sáng>). Các biến đó chỉ được khai báo ở đây,
+ * nên chế độ sáng và hai cổng đối tác/quản trị giữ nguyên màu gốc.
+ * Đỏ thương hiệu vẫn làm nền nút; chữ đỏ dùng --on-red sáng hơn để đủ tương phản 4,5:1.
+ */
+:root { color-scheme: light; }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Nền */
+  --page: #171411;
+  --surface: #26211c;
+  --surface-soft: #2f2923;
+  --solid-ink: #0f0d0b;
+
+  /* Chữ */
+  --text-soft: #cfc5b9;
+
+  /* Trạng thái: nền, viền, chữ */
+  --tint-red: #43221f;
+  --tint-amber: #3d2f17;
+  --tint-green: #1e3429;
+  --tint-blue: #1f2f41;
+  --border-soft: #51473d;
+  --border-red: #7c403c;
+  --border-amber: #6d5426;
+  --border-green: #386350;
+  --border-blue: #3d5670;
+  --on-red: #ff9d96;
+  --on-amber: #f0c274;
+  --on-green: #9ad6b4;
+  --on-blue: #a5cbf0;
+
+  /* Token gốc của trang khách */
+  --v2-red-tint: var(--tint-red);
+  --v2-ink: #f3ede4;
+  --v2-ink-2: #e0d8cd;
+  --v2-ink-deep: #f3ede4;
+  --v2-muted: #b5ab9f;
+  --v2-line: #40382f;
+  --v2-cream: #1f1b17;
+  --v2-tile: #332c25;
+  --v2-accent: #d8b27a;
+  --v2-shadow-card: 0 1px 2px #0003, 0 8px 24px #0004;
+  --v2-shadow-elevated: 0 18px 50px #0008;
+  --red-tint: var(--tint-red);
+  --amber-tint: var(--tint-amber);
+  --green-tint: var(--tint-green);
+  --grey-tint: var(--surface-soft);
+  --ink2: var(--v2-ink-2);
+  background: var(--page);
+  color: var(--v2-ink);
+}
+
+/* Hero khai báo token riêng ngay trên .hero */
+:root[data-theme='dark'] .hero { --hero-accent: var(--on-red); --hero-rule: var(--v2-line); background: var(--v2-cream); }
+:root[data-theme='dark'] .hero::after { border-color: #292219; }
+:root[data-theme='dark'] .search-submit { background: var(--v2-red); }
+
+/* Nền chuyển màu không dùng được biến chung */
+:root[data-theme='dark'] .about-v2 { background: radial-gradient(circle at 92% 4%, rgba(217,33,45,.14), transparent 34%), var(--page); }
+:root[data-theme='dark'] .booking-venue-photo { background: linear-gradient(145deg, #4a3d2f, var(--v2-cream) 68%); }
+
+/* Icon SVG nạp qua <img> có nét màu mực cố định: đảo sáng, giữ sắc độ */
+:root[data-theme='dark'] .venue-page img[src*='svg'],
+:root[data-theme='dark'] .auth-partner-hint img { filter: invert(1) hue-rotate(180deg); }

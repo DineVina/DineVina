@@ -1,5 +1,6 @@
 import { getPortalUrl } from '../api/client'
 import type { PortalKind } from '../api/client'
+import ThemeToggle from './ThemeToggle'
 
 export function Logo({ href = '/' }: { href?: string }) {
   return (
@@ -46,6 +47,7 @@ export function SiteHeader({
               ✦ Trợ lý AI
             </button>
           )}
+          <ThemeToggle />
           {userName && (
             <button
               type="button"
