@@ -815,7 +815,7 @@ def test_smtp_uses_starttls_and_shared_sender(monkeypatch: pytest.MonkeyPatch) -
             assert message['To'] == 'guest@example.test'
             calls.append('send')
 
-    monkeypatch.setattr('app.cancellation_email.smtplib.SMTP', FakeSMTP)
+    monkeypatch.setattr('app.smtp_delivery.smtplib.SMTP', FakeSMTP)
     message = EmailMessage()
     message['From'] = 'sender@example.test'
     message['To'] = 'guest@example.test'
