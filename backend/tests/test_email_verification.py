@@ -260,6 +260,7 @@ def test_smtp_failure_logs_safe_error_code_without_leaking_recipient(
 
 
 def test_resend_failure_logs_warning_and_rolls_back(monkeypatch, caplog):
+    import errno
     import logging
 
     ensure_db_seeded()
@@ -277,14 +278,14 @@ def test_resend_failure_logs_warning_and_rolls_back(monkeypatch, caplog):
         db.commit()
 
     def fail(_user, _token):
-        raise OSError(111, "Connection refused")
+        raise ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")
 
     monkeypatch.setattr("app.email_verification._send_verification_email", fail)
     with caplog.at_level(logging.WARNING):
         res = client.post("/api/auth/resend-verification", json={"email": data["email"]})
     assert res.status_code == 200
-    assert "OSError" in caplog.text
-    assert "errno=111" in caplog.text
+    assert "ConnectionRefusedError" in caplog.text
+    assert f"errno={errno.ECONNREFUSED}" in caplog.text
     assert "status=503" in caplog.text
     assert data["email"] not in caplog.text
 
