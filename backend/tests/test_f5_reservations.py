@@ -1106,3 +1106,130 @@ def test_load_reservation_lock_row_applies_for_update_on_postgresql() -> None:
 
     assert _load_reservation_or_404(fake_pg_db, booking["id"], lock_row=True) is sentinel
     assert for_update_calls == [True]
+
+
+def test_withdraw_pending_ownership_capacity_history_and_partner_actions() -> None:
+    booking = _create_booking(party_size=3)
+    url = f"/api/reservations/{booking['id']}/cancel"
+    payload = {"reason": "Đổi kế hoạch", "expected_status": "Pending confirmation"}
+    held = _p06_remaining_capacity(booking)
+    assert client.post(url, headers=CUST_2, json=payload).status_code == 403
+    assert client.post(url, headers=CUST_1, json={"reason": "Legacy client"}).status_code == 409
+    response = client.post(url, headers=CUST_1, json=payload)
+    assert response.status_code == 200
+    assert response.json()["status"] == "Cancelled by customer"
+    assert _p06_remaining_capacity(booking) == held + 3
+    assert client.post(url, headers=CUST_1, json=payload).status_code == 409
+    for action in ("confirm", "decline"):
+        response = client.post(
+            f"/api/partner/reservations/{booking['id']}/{action}",
+            headers=PARTNER_V1, json={"reason": "Không còn bàn"},
+        )
+        assert response.status_code == 409
+    queue = client.get('/api/partner/reservations', headers=PARTNER_V1).json()
+    item = next(item for item in queue['items'] if item['id'] == booking['id'])
+    assert [(h['from_state'], h['to_state']) for h in item['status_history']][-1] == (
+        'Pending confirmation', 'Cancelled by customer'
+    )
+    assert len(item['status_history']) == 2
+
+
+@pytest.mark.parametrize("offset, expected", [(-1, "Cancelled by customer"), (0, "Expired"), (1, "Expired")])
+def test_withdraw_deadline_boundary(offset: int, expected: str) -> None:
+    booking = _create_booking()
+    deadline = datetime.fromisoformat(booking['response_deadline'])
+    customer = ActorContext("test-cust-1", "customer", frozenset())
+    with SessionLocal() as db:
+        if expected == 'Expired':
+            with pytest.raises(HTTPException) as exc:
+                cancel_by_customer(db, customer, booking['id'], 'Đổi lịch',
+                    now=deadline + timedelta(microseconds=offset), expected_status='Pending confirmation')
+            assert exc.value.status_code == 409
+        else:
+            result = cancel_by_customer(db, customer, booking['id'], 'Đổi lịch',
+                now=deadline + timedelta(microseconds=offset), expected_status='Pending confirmation')
+            assert result.status == expected
+    assert _p06_current_booking(booking)['status'] == expected
+
+
+def test_withdraw_rejects_if_partner_confirmed_first() -> None:
+    booking = _create_booking()
+    assert client.post(f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1).status_code == 200
+    response = client.post(f"/api/reservations/{booking['id']}/cancel", headers=CUST_1,
+        json={'reason': 'Đổi lịch', 'expected_status': 'Pending confirmation'})
+    assert response.status_code == 409
+    assert _p06_current_booking(booking)['status'] == 'Confirmed'
+
+
+def test_withdraw_and_expiry_concurrent_postgres() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.availability_service import expire_due_reservations
+    from app.database import engine
+
+    if engine.dialect.name != 'postgresql':
+        pytest.skip('PostgreSQL row locking required')
+    booking = _create_booking()
+    deadline = datetime.fromisoformat(booking['response_deadline'])
+    barrier = Barrier(2)
+    customer = ActorContext('test-cust-1', 'customer', frozenset())
+
+    def withdraw():
+        with SessionLocal() as db:
+            barrier.wait(timeout=10)
+            try:
+                return cancel_by_customer(db, customer, booking['id'], 'Đổi lịch',
+                    now=deadline - timedelta(microseconds=1), expected_status='Pending confirmation').status
+            except HTTPException as exc:
+                assert exc.status_code == 409
+                return 'lost'
+
+    def expire():
+        with SessionLocal() as db:
+            barrier.wait(timeout=10)
+            return expire_due_reservations(db, booking['venue_id'], now=deadline)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a, b = pool.submit(withdraw), pool.submit(expire)
+        withdrawal, expired = a.result(timeout=20), b.result(timeout=20)
+    current = _p06_current_booking(booking)
+    assert (withdrawal, current['status']) in [
+        ('lost', 'Expired'), ('Cancelled by customer', 'Cancelled by customer')
+    ]
+    if withdrawal == 'lost':
+        assert expired >= 1
+    assert len(current['status_history']) == 2
+
+
+def test_withdraw_and_confirm_concurrent_postgres() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.database import engine
+
+    if engine.dialect.name != 'postgresql':
+        pytest.skip('PostgreSQL row locking required')
+    booking = _create_booking()
+    barrier = Barrier(2)
+
+    def decide(action: str):
+        with TestClient(app) as concurrent_client:
+            barrier.wait(timeout=10)
+            if action == 'withdraw':
+                return concurrent_client.post(
+                    f"/api/reservations/{booking['id']}/cancel", headers=CUST_1,
+                    json={'reason': 'Đổi lịch', 'expected_status': 'Pending confirmation'},
+                )
+            return concurrent_client.post(
+                f"/api/partner/reservations/{booking['id']}/confirm", headers=PARTNER_V1,
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(decide, ('withdraw', 'confirm')))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    current = _p06_current_booking(booking)
+    assert current['status'] in ('Cancelled by customer', 'Confirmed')
+    assert [entry['to_state'] for entry in current['status_history']] == [
+        'Pending confirmation', current['status'],
+    ]

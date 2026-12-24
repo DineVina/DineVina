@@ -114,6 +114,7 @@ from .schemas import (
     AvailabilitySettingsUpdateIn,
     BlockedSlotCreateIn,
     BlockedSlotOut,
+    CustomerCancelIn,
     DishCreateIn,
     DishOut,
     DishUpdateIn,
@@ -983,13 +984,13 @@ def get_my_reservation_detail(
 )
 def cancel_my_reservation(
     reservation_id: str,
-    payload: ReservationReasonIn,
+    payload: CustomerCancelIn,
     actor: ActorContext = _CUSTOMER_ACTOR,
     db: Session = _DB_DEPENDENCY,
 ) -> ReservationOut:
-    """UC-C11: Customer cancels a Confirmed booking at least 2 hours prior."""
+    """Withdraw a pending request or cancel a confirmed booking."""
     ensure_db_seeded()
-    return cancel_by_customer(db, actor, reservation_id, payload.reason)
+    return cancel_by_customer(db, actor, reservation_id, payload.reason, expected_status=payload.expected_status)
 
 
 @app.get("/api/partner/reservations", response_model=ReservationListResponse)

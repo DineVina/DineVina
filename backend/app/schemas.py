@@ -334,6 +334,10 @@ class ReservationReasonIn(BaseModel):
         return cleaned
 
 
+class CustomerCancelIn(ReservationReasonIn):
+    expected_status: Literal["Pending confirmation", "Confirmed"] = "Confirmed"
+
+
 class PartnerCancelIn(ReservationReasonIn):
     partner_name: str = Field(default="", max_length=120)
 
