@@ -15,6 +15,8 @@ export type AuthFailure =
   | { ok: false; reason: 'invalid_credentials'; attemptsLeft?: number }
   | { ok: false; reason: 'wrong_portal' }
   | { ok: false; reason: 'email_taken' }
+  | { ok: false; reason: 'phone_taken' }
+  | { ok: false; reason: 'verification_delivery_failed' }
   | { ok: false; reason: 'unavailable' }
 
 export type AuthResult = { ok: true; account: CustomerAccount } | AuthFailure
@@ -31,7 +33,9 @@ export type CustomerProfile = {
 function mapFailure(error: unknown): AuthFailure {
   if (error instanceof AuthApiError) {
     if (error.code === 'WRONG_PORTAL') return { ok: false, reason: 'wrong_portal' }
-    if (error.code === 'EMAIL_TAKEN' || error.code === 'PHONE_TAKEN') return { ok: false, reason: 'email_taken' }
+    if (error.code === 'EMAIL_TAKEN') return { ok: false, reason: 'email_taken' }
+    if (error.code === 'PHONE_TAKEN') return { ok: false, reason: 'phone_taken' }
+    if (error.code === 'VERIFICATION_DELIVERY_FAILED') return { ok: false, reason: 'verification_delivery_failed' }
     if (error.code === 'INVALID_CREDENTIALS' || error.code === 'ACCOUNT_LOCKED') {
       return { ok: false, reason: 'invalid_credentials', attemptsLeft: error.attemptsLeft }
     }
