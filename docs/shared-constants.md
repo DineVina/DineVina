@@ -9,9 +9,8 @@ Các giá trị nghiệp vụ, mặc định API và cấu hình SMTP dùng lặ
 | Hằng số | Giá trị | Phạm vi |
 |---|---:|---|
 | `SLOT_GRANULARITY_MINUTES`, `SLOT_STEP`, `SLOT_TIME_PATTERN`, `SLOT_END_TIME_PATTERN` | 30 phút | Khung F5/F6/F7/F9, kiểm tra biên, sinh slot và schema F6 |
-| `RESERVATION_RESPONSE_MINUTES` | 30 phút | Hạn phản hồi đối tác F5 |
+| `RESERVATION_RESPONSE_MINUTES` | 60 phút | Hạn phản hồi đối tác F5 |
 | `RESERVATION_EXPIRY_SWEEP_SECONDS` | 60 giây | Chu kỳ API tự quét yêu cầu đặt bàn quá hạn |
-| `EXPIRY_EMAIL_MAX_AGE_HOURS` | 24 giờ | Bỏ qua email báo hết hạn đã quá cũ |
 | `EMAIL_MAX_ATTEMPTS` | 5 lần | Số lần gửi tối đa của mỗi email trong hàng đợi |
 | `RESERVATION_ARRIVAL_GRACE_MINUTES` | 30 phút | Ân hạn sau giờ đặt cho hủy vận hành và no-show |
 | `RESERVATION_CHECKIN_WINDOW_MINUTES` | 30 phút | Cửa sổ check-in đối xứng quanh giờ đặt |
@@ -22,7 +21,7 @@ Các giá trị nghiệp vụ, mặc định API và cấu hình SMTP dùng lặ
 | `DEFAULT_OPERATING_HOURS` | 10:00–22:00 | Giờ mở cửa dự phòng khi không đọc được giờ venue |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TIMEOUT_SECONDS` | smtp.gmail.com, 587, 20 giây | Email reset mật khẩu, xác minh và hủy đặt bàn |
 
-Các quy tắc thời gian F5 có tên riêng dù hiện cùng bằng 30 phút. Các trọng số điểm F9 chỉ dùng trong [`backend/app/recommendation_service.py`](../backend/app/recommendation_service.py), được đặt tên cạnh thuật toán. TTL reset mật khẩu F1 giữ tại `backend/app/auth_service.py`.
+Các quy tắc thời gian F5 có tên riêng và có thể thay đổi độc lập. Các trọng số điểm F9 chỉ dùng trong [`backend/app/recommendation_service.py`](../backend/app/recommendation_service.py), được đặt tên cạnh thuật toán. TTL reset mật khẩu F1 giữ tại `backend/app/auth_service.py`.
 
 ## Frontend
 

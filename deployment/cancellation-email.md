@@ -10,9 +10,9 @@ Useful checks: `PYTHONPATH=backend .venv/bin/pytest backend/tests -q` and `./scr
 
 ## Reservation expiry emails
 
-The same worker process and settings also deliver the emails queued when a pending request expires after 30 minutes (table `reservation_expiry_emails`, migration `0010_reservation_expiry_emails.sql`). There is no separate switch: `CANCELLATION_EMAIL_ENABLED=true` turns on both. Apply the migration and upgrade the worker image together with the API; an older worker ignores the new queue. The API itself expires overdue requests every 60 seconds and needs no extra process.
+The same worker process and settings also deliver the emails queued when a pending request expires after 60 minutes for new requests (existing stored deadlines remain unchanged) (table `reservation_expiry_emails`, migration `0010_reservation_expiry_emails.sql`). There is no separate switch: `CANCELLATION_EMAIL_ENABLED=true` turns on both. Apply the migration and upgrade the worker image together with the API; an older worker ignores the new queue. The API itself expires overdue requests every 60 seconds and needs no extra process.
 
-Row states are `pending`, `sent`, `failed` (five failed attempts, or the recipient is no longer eligible) and `skipped` (more than 24 hours past the response deadline, so starting the worker late does not send old notices). To see the queue without reading addresses:
+Row states are `pending`, `sent`, and `failed` (five failed attempts, or the recipient is no longer eligible). Pending notices are retained when the worker is offline. To see the queue without reading addresses:
 
 ```sql
 SELECT audience, status, count(*) FROM reservation_expiry_emails GROUP BY 1, 2;

@@ -35,7 +35,7 @@
 
 - [ ] **TASK-F5-05: Implement Partner Decisions, Operational Cancel & Attendance (`UC-P06`, `UC-P11`, `UC-P12`) (`#93`, `#94`, `#99`)**
   * **Files**: `backend/app/reservations_service.py`, `backend/app/main.py`
-  * **Description**: Implement `confirm`, `decline` (mandatory reason), `cancel` (`Cancelled by restaurant` with mandatory reason + customer notification `FR-5.8`), `check-in` (`Completed`), and `no-show` (`No-show` after 30-min grace period), plus lazy 30-minute partner-response expiry (`Expired`). Enforce `partner_staff` venue ownership (`SEC-04`).
+  * **Description**: Implement `confirm`, `decline` (mandatory reason), `cancel` (`Cancelled by restaurant` with mandatory reason + customer notification `FR-5.8`), `check-in` (`Completed`), and `no-show` (`No-show` after 30-min grace period), plus 60-minute partner-response expiry (`Expired`). Enforce `partner_staff` venue ownership (`SEC-04`).
   * **Evidence & Gap**: State transitions and ownership checks pass on SQLite and `postgres:17-alpine`. **Not yet complete:** `partner_confirm` does not use F7 capacity/blocked slots (`#93`); `partner_cancel` lacks email notification via Google SMTP (`FR-5.8`, `#99`); 20-request concurrent PostgreSQL verification (`REL-01`, `#94`) is missing.
 
 - [x] **TASK-F5-06: Implement Admin Support History Investigation (`UC-A04`)**
@@ -45,7 +45,7 @@
 
 - [x] **TASK-F5-07: Generate & Retain Automated Pytest Integration Suite (`PA4 §E`)**
   * **Files**: `backend/tests/test_f5_reservations.py`
-  * **Description**: Generate and retain automated `pytest` tests verifying slot availability, request creation + idempotency, 2-hour cancel cutoff boundary, 30-minute expiry window, capacity accounting, partner cancel/attendance transitions, role isolation (`401`/`403`), and admin history retrieval—while keeping all existing F3/health tests passing.
+  * **Description**: Generate and retain automated `pytest` tests verifying slot availability, request creation + idempotency, 2-hour cancel cutoff boundary, 60-minute expiry window, capacity accounting, partner cancel/attendance transitions, role isolation (`401`/`403`), and admin history retrieval—while keeping all existing F3/health tests passing.
   * **Verification**: Verified on 2026-12-18: `15 passed, 1 skipped` (Supabase reachability skipped without `.env`) on both SQLite and `postgres:17-alpine`. *(Concurrency & load tests tracked in `TASK-F5-05` / `TASK-F5-09`.)*
 
 - [ ] **TASK-F5-08: Verify Frontend Integration & Update Architecture/Demo Artifacts**
