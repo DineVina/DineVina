@@ -12,6 +12,8 @@ export type PartnerAuthFailure =
   | { ok: false; reason: 'invalid_credentials' }
   | { ok: false; reason: 'wrong_portal'; email: string; role?: string }
   | { ok: false; reason: 'email_taken' }
+  | { ok: false; reason: 'phone_taken' }
+  | { ok: false; reason: 'verification_delivery_failed' }
   | { ok: false; reason: 'unavailable' }
 
 export async function signInPartner(
@@ -66,8 +68,10 @@ export async function registerPartner(input: PartnerRegistration): Promise<{ ok:
     })
     return { ok: true }
   } catch (error) {
-    if (error instanceof AuthApiError && (error.code === 'EMAIL_TAKEN' || error.code === 'PHONE_TAKEN')) {
-      return { ok: false, reason: 'email_taken' }
+    if (error instanceof AuthApiError) {
+      if (error.code === 'EMAIL_TAKEN') return { ok: false, reason: 'email_taken' }
+      if (error.code === 'PHONE_TAKEN') return { ok: false, reason: 'phone_taken' }
+      if (error.code === 'VERIFICATION_DELIVERY_FAILED') return { ok: false, reason: 'verification_delivery_failed' }
     }
     return { ok: false, reason: 'unavailable' }
   }

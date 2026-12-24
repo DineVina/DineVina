@@ -59,6 +59,7 @@ function LoginCard({ onRegister, onForgot }: { onRegister: () => void; onForgot:
         <button className="auth-link" type="button" onClick={onForgot}>Quên mật khẩu?</button>
       </div>
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <a className="auth-link" href="/xac-minh-email">Gửi lại email xác minh</a>
       <div className="auth-divider">hoặc</div>
       <button className="auth-secondary" type="button" onClick={goHome}>Tiếp tục khám phá không cần đăng nhập</button>
       <p className="auth-switch">Chưa có tài khoản?<button type="button" onClick={onRegister}>Đăng ký</button></p>

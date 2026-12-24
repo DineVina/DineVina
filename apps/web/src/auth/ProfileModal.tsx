@@ -83,8 +83,17 @@ export default function ProfileModal({
     if (hasErrors(next) || status === 'saving') return
     setStatus('saving')
     const result = await saveCustomerProfile(profile)
-    setStatus(result.ok ? 'saved' : 'failed')
-    if (result.ok) onSaved?.(profile)
+    if (result.ok) {
+      setStatus('saved')
+      onSaved?.(profile)
+      return
+    }
+    if (result.reason === 'phone_taken') {
+      setErrors({ phone: 'Số điện thoại này đã được dùng bởi tài khoản khác.' })
+      setStatus('idle')
+      return
+    }
+    setStatus('failed')
   }
 
   return (

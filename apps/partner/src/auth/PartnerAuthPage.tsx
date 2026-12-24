@@ -87,6 +87,7 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
         <button className="auth-link" type="button" onClick={onForgot}>Quên mật khẩu?</button>
       </div>
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <a className="auth-link" href={`${getPortalUrl('web')}/xac-minh-email`}>Gửi lại email xác minh</a>
       <p className="auth-switch is-left">Chưa có tài khoản đối tác?<button type="button" onClick={onRegister}>Đăng ký ngay</button></p>
     </form>
   )
@@ -125,7 +126,11 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
     setBusy(false)
     if (result.ok) return onDone(field(form, 'contactName').trim())
     if (result.reason === 'email_taken') {
-      setFailure({ title: 'Tài khoản đã tồn tại', text: 'Email hoặc số điện thoại này đã gắn với một tài khoản DineVina. Hãy đăng nhập, hoặc dùng thông tin doanh nghiệp khác.' })
+      setErrors({ email: 'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email doanh nghiệp khác.' })
+    } else if (result.reason === 'phone_taken') {
+      setErrors({ phone: 'Số điện thoại này đã có tài khoản. Hãy đăng nhập hoặc dùng SĐT khác.' })
+    } else if (result.reason === 'verification_delivery_failed') {
+      setFailure({ title: 'Không gửi được email xác minh', text: 'Không gửi được email xác minh. Tài khoản chưa được tạo; thông tin bạn nhập vẫn được giữ nguyên, hãy thử lại sau ít phút.' })
     } else {
       setFailure({ title: 'Chưa tạo được tài khoản', text: 'Hệ thống lưu trữ tạm thời không phản hồi. Thông tin bạn nhập vẫn được giữ nguyên, hãy thử lại.' })
     }
