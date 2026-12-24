@@ -11,6 +11,8 @@
 
 ---
 
+**Policy update (2026-12-24):** The response window for new reservations is 60 minutes, superseding the 30-minute planning default in Vision FR-5.6 and the historical UC-C09/UC-P06 text. The slot duration and arrival grace period remain 30 minutes. Stored deadlines on existing requests are not changed.
+
 ## 1. Scope & Business Invariants
 
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên

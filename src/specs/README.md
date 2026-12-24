@@ -35,3 +35,5 @@ The new F1/F2/F4/F6/F8/F9 artifacts were authored manually in a Spec Kit-like st
 5. F9 filters approved venues and current capacity, gives grounded explanations and falls back to F3. Eligibility is a snapshot; F5 rechecks on booking.
 
 Proposed defaults such as 15-minute magic links, session timeouts and promotion interval inclusivity are design assumptions rather than claims from historical reports; validate with owners when ratifying individual plans. Existing F1/F6/F8 provider choices, personal-data retention/deletion, changes to confirmed events and notification delivery are not yet decided; implementation tasks explicitly record these gaps.
+
+**F5 policy update (2026-12-24):** The partner response window for new table requests is 60 minutes, superseding the 30-minute planning default in Vision FR-5.6 and the historical customer/partner use cases. See [F5 specification](003-f5-table-reservation/spec.md). Existing response deadlines remain unchanged.
