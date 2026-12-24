@@ -30,6 +30,7 @@ from .models import (
     VenueModel,
     VenueOperatingHoursModel,
 )
+from .reservation_expiry_email import queue_expiry_emails
 from .schemas import (
     AvailabilitySettingsOut,
     AvailabilitySettingsUpdateIn,
@@ -284,7 +285,10 @@ def serialize_blocked_slot(
 
 
 def expire_reservation_if_due(db: Session, reservation: ReservationModel, now: datetime) -> bool:
-    """Atomically expire a pending reservation so concurrent decisions cannot overwrite it."""
+    """Atomically expire a pending reservation so concurrent decisions cannot overwrite it.
+
+    The history entry and notification rows join the caller's transaction.
+    """
     ref_utc = _to_utc(_ensure_aware(now))
     result = db.execute(
         update(ReservationModel)
@@ -303,6 +307,7 @@ def expire_reservation_if_due(db: Session, reservation: ReservationModel, now: d
             actor_id="system", actor_role="system", reason=RESERVATION_EXPIRED_REASON,
             created_at=ref_utc,
         ))
+        queue_expiry_emails(db, reservation, ref_utc)
     db.refresh(reservation)
     return bool(result.rowcount)
 

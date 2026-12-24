@@ -47,6 +47,23 @@ def _send_verification_email(user: UserModel, token: str) -> None:
         smtp.send_message(msg)
 
 
+def verified_account_email(db: Session, user: UserModel) -> str | None:
+    """Return the account email only if its owner proved access to the mailbox."""
+    if user.status != "active":
+        return None
+    # Resends consume older tokens and create a new unused token atomically.
+    # Only the latest token can prove verification. Manual activation alone cannot.
+    latest = db.scalar(
+        select(EmailVerificationTokenModel)
+        .where(EmailVerificationTokenModel.user_id == user.id)
+        .order_by(EmailVerificationTokenModel.created_at.desc(), EmailVerificationTokenModel.id.desc())
+        .limit(1)
+    )
+    if latest and latest.used_at and latest.created_at <= latest.used_at < latest.expires_at:
+        return user.email
+    return None
+
+
 def verified_customer_email(db: Session, user_id: str, contact_email: str | None) -> str | None:
     if not contact_email:
         return None
@@ -54,21 +71,10 @@ def verified_customer_email(db: Session, user_id: str, contact_email: str | None
     if (
         user is None
         or user.role != "customer"
-        or user.status != "active"
         or user.email != contact_email.strip().lower()
     ):
         return None
-    # Resends consume older tokens and create a new unused token atomically.
-    # Only the latest token can prove verification. Manual activation alone cannot.
-    latest = db.scalar(
-        select(EmailVerificationTokenModel)
-        .where(EmailVerificationTokenModel.user_id == user_id)
-        .order_by(EmailVerificationTokenModel.created_at.desc(), EmailVerificationTokenModel.id.desc())
-        .limit(1)
-    )
-    if latest and latest.used_at and latest.created_at <= latest.used_at < latest.expires_at:
-        return user.email
-    return None
+    return verified_account_email(db, user)
 
 
 def issue_verification(db: Session, user: UserModel) -> None:
