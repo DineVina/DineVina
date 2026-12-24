@@ -1,7 +1,8 @@
+import asyncio
 import json
 import os
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
@@ -91,6 +92,7 @@ from .promotions_service import (
 )
 from .rag_service import router as rag_router
 from .recommendation_service import get_recommendation_options, recommend_venues
+from .reservation_expiry_sweeper import run_expiry_sweeper
 from .reservations_service import (
     admin_get_reservation,
     admin_search_reservations,
@@ -213,7 +215,13 @@ def ensure_db_seeded() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     ensure_db_seeded()
-    yield
+    sweeper = asyncio.create_task(run_expiry_sweeper())
+    try:
+        yield
+    finally:
+        sweeper.cancel()
+        with suppress(asyncio.CancelledError):
+            await sweeper
 
 
 app = FastAPI(

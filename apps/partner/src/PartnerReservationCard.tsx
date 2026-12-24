@@ -1,6 +1,5 @@
 import { useRef } from 'react'
 import {
-  RESERVATION_RESPONSE_MINUTES,
   formatBookingDate,
   formatVnTimestamp,
   getActorRoleLabel,
@@ -130,7 +129,7 @@ export default function PartnerReservationCard({
               {withdrawn && <p role="status">Khách đã rút yêu cầu trước khi nhà hàng phản hồi.</p>}
               {pending && (
                 <div className="pv2-deadline-box">
-                  <b>Phản hồi trong {RESERVATION_RESPONSE_MINUTES} phút</b>
+                  <b>Hạn phản hồi yêu cầu</b>
                   <span>Hạn phản hồi: {formatVnTimestamp(item.response_deadline)} · tạo lúc {formatVnTimestamp(item.created_at)}</span>
                 </div>
               )}

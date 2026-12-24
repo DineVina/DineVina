@@ -759,7 +759,7 @@ def partner_confirm(
         raise _raise_api_error(
             409,
             "RESERVATION_EXPIRED",
-            f"{RESERVATION_RESPONSE_MINUTES}-minute partner response window has expired.",
+            "Partner response deadline has expired.",
         )
     if row.status != STATE_PENDING:
         raise _raise_api_error(
@@ -849,7 +849,7 @@ def partner_decline(
         raise _raise_api_error(
             409,
             "RESERVATION_EXPIRED",
-            f"{RESERVATION_RESPONSE_MINUTES}-minute partner response window has expired.",
+            "Partner response deadline has expired.",
         )
 
     if row.status != STATE_PENDING:

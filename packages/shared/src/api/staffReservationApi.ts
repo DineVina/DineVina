@@ -1,4 +1,4 @@
-import { STAFF_RESERVATION_PAGE_SIZE, RESERVATION_RESPONSE_MINUTES, RESERVATION_CHECKIN_WINDOW_MINUTES, RESERVATION_ARRIVAL_GRACE_MINUTES, SLOT_GRANULARITY_MINUTES } from '../constants'
+import { STAFF_RESERVATION_PAGE_SIZE, RESERVATION_CHECKIN_WINDOW_MINUTES, RESERVATION_ARRIVAL_GRACE_MINUTES, SLOT_GRANULARITY_MINUTES } from '../constants'
 import { buildBearerHeader } from './authApi'
 import { apiFetch, apiUrl } from './client'
 
@@ -346,7 +346,7 @@ export function getStatusMeta(status: string): { label: string; tone: string } {
     case 'Declined':
       return { label: 'Đã từ chối', tone: 'declined' }
     case 'Expired':
-      return { label: `Hết hạn ${RESERVATION_RESPONSE_MINUTES}p`, tone: 'muted' }
+      return { label: 'Hết hạn', tone: 'muted' }
     case 'Cancelled by customer':
       return { label: 'Khách đã hủy', tone: 'cancelled' }
     case 'Cancelled by restaurant':
@@ -392,7 +392,7 @@ export function formatStaffApiError(error: unknown, fallback: string): string {
     case 'RESERVATION_NOT_FOUND':
       return 'Không tìm thấy đơn đặt bàn.'
     case 'RESERVATION_EXPIRED':
-      return `Đơn đặt bàn đã quá hạn phản hồi ${RESERVATION_RESPONSE_MINUTES} phút và chuyển sang Hết hạn.`
+      return 'Đơn đặt bàn đã quá hạn phản hồi và chuyển sang Hết hạn.'
     case 'INSUFFICIENT_CAPACITY':
       return 'Sức chứa khung giờ không đủ để xác nhận đơn này.'
     case 'SLOT_BLOCKED':

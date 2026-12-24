@@ -11,6 +11,8 @@
 
 ---
 
+**Policy update (2026-12-24):** The response window for new reservations is 60 minutes, superseding the 30-minute planning default in Vision FR-5.6 and the historical UC-C09/UC-P06 text. The slot duration and arrival grace period remain 30 minutes. Stored deadlines on existing requests are not changed.
+
 ## 1. Scope & Business Invariants
 
 **Performed by:** Nguyễn Trung Kiên | **Reviewed by:** Trương Khánh Duy | **Edited by:** Nguyễn Trung Kiên
@@ -18,7 +20,7 @@
 1. **Public Discovery Separation (`UC-C08`, `FR-5.1`):** Guests and signed-in Customers may inspect bookable 30-minute time slots and remaining capacity for any administrator-approved venue (`status == 'approved'`) without authentication. Unapproved venues (`pending`, `returned`, `rejected`, `suspended`) return `404 Not Found`.
 2. **Customer-Initiated Request Lifecycle (`UC-C09`, `FR-5.2`):** Only signed-in Customers can create reservation requests, and only for themselves (using their profile contact identity, date, 30-minute time slot, party size within `1..50` and `<= venue.max_capacity`, and optional special requests). Newly created requests start strictly in **`Pending confirmation`** and are never treated as confirmed bookings until Partner Staff explicitly confirms them.
 3. **Atomic Capacity & Concurrency Safety (`FR-7.3`, `REL-01`):** Slot availability checks (`UC-C08`), capacity holds on request creation (`UC-C09`), capacity rechecks on partner confirmation (`UC-P06`), and capacity releases on cancellation/decline/expiry execute inside atomic database transactions so no slot is ever confirmed beyond configured capacity even under 20+ overlapping concurrent requests.
-4. **30-Minute Partner Response Window & Expiry (`FR-5.3`, `FR-5.6`, `UC-P06`):** Partner Staff may confirm or decline (with a mandatory reason) a `Pending confirmation` request within 30 minutes of creation. If 30 minutes elapse without a partner decision, the request transitions to **`Expired`** (`confirmed_by_deadline` passed), held capacity is released, and Partner Confirm/Decline actions are rejected.
+4. **60-Minute Partner Response Window & Expiry (`FR-5.3`, `FR-5.6`, `UC-P06`):** Partner Staff may confirm or decline (with a mandatory reason) a `Pending confirmation` request within 60 minutes of creation. If 60 minutes elapse without a partner decision, the request transitions to **`Expired`** (`confirmed_by_deadline` passed), held capacity is released, and Partner Confirm/Decline actions are rejected. The boundary is inclusive: the request is still open strictly before `response_deadline` and expired at or after it. Existing stored deadlines are preserved; 60 minutes applies to newly created requests. Expiry notifies both sides by email (see [Expiry notification](#expiry-notification-issue-225)).
 5. **Cancellation Rules & 2-Hour Cutoff (`FR-5.5`, `FR-5.8`, `UC-C11`, `UC-P11`):**
    * **Customer Cancellation (`UC-C11`):** A customer may cancel their own `Confirmed` reservation with a mandatory cancellation reason **at least 2 hours (120 minutes)** before the reserved date-time, transitioning it to **`Cancelled by customer`** and releasing slot capacity. Requests inside the 2-hour cutoff are rejected (`409` / `422`) and the response includes the venue hotline (`contact_phone`).
    * **Operational Partner Cancellation (`UC-P11`):** Partner Staff owning the venue may cancel an exceptional `Confirmed` reservation with a mandatory operational reason, transitioning it to **`Cancelled by restaurant`**, releasing slot capacity, and notifying the customer.
@@ -70,7 +72,7 @@ stateDiagram-v2
 * **Independent Test:** `POST /api/reservations` and `GET /api/reservations` / `GET /api/reservations/{reservation_id}`
 * **Acceptance Scenarios:**
   0. **Given** an owned pending request before its response deadline, **When** the customer withdraws it with a reason and expected status, **Then** the request becomes `Cancelled by customer`, its held capacity is released, and the owning partner queue displays the withdrawal and history without confirm/decline actions. At or after the deadline it expires instead; a competing partner decision wins if committed first.
-  1. **Given** a signed-in Customer and an available slot, **When** `POST /api/reservations` is submitted with valid date, 30-minute slot, `party_size`, and optional `idempotency_key`, **Then** a persistent record is created in state `Pending confirmation` with a 30-minute `response_deadline`, held slot capacity is recorded, and the first immutable status history entry is created.
+  1. **Given** a signed-in Customer and an available slot, **When** `POST /api/reservations` is submitted with valid date, 30-minute slot, `party_size`, and optional `idempotency_key`, **Then** a persistent record is created in state `Pending confirmation` with a 60-minute `response_deadline`, held slot capacity is recorded, and the first immutable status history entry is created.
   2. **Given** repeated network retries carrying the same `idempotency_key` (`UC-C09` A6), **When** `POST /api/reservations` is received again, **Then** the existing reservation summary is returned without creating a duplicate row or double-holding capacity.
   3. **Given** insufficient remaining capacity (including concurrent submissions), **When** `POST /api/reservations` runs, **Then** HTTP `409 Conflict` is returned with nearby $\pm 30$-minute available slot suggestions (`UC-C09` A4).
   4. **Given** a signed-in Customer viewing their reservations, **When** calling `GET /api/reservations` or `GET /api/reservations/{id}`, **Then** only that customer's records are returned alongside chronological status history, `response_deadline`, and `cancellation_deadline`.
@@ -85,7 +87,7 @@ stateDiagram-v2
 ### `US-F5-04`: Partner Reservation Decisions, Operational Cancel & Attendance (`UC-P06`, `UC-P11`, `UC-P12`, `FR-5.3`, `FR-5.6`, `FR-5.8`, `FR-5.9`, `FR-5.10`)
 * **Independent Test:** Partner endpoints under `/api/partner/reservations/{reservation_id}/...`
 * **Acceptance Scenarios:**
-  1. **Given** a `Pending confirmation` reservation within the 30-minute response window and sufficient slot capacity, **When** owning Partner Staff confirms it, **Then** state atomically transitions to `Confirmed` with audit entry; if the 30-minute window has elapsed, lazy/scheduled expiry sets state to `Expired` and rejects confirmation (`409 Conflict`).
+  1. **Given** a `Pending confirmation` reservation within the 60-minute response window and sufficient slot capacity, **When** owning Partner Staff confirms it, **Then** state atomically transitions to `Confirmed` with audit entry; if the 60-minute window has elapsed, lazy/scheduled expiry sets state to `Expired` and rejects confirmation (`409 Conflict`).
   2. **Given** a `Pending confirmation` reservation declined by owning Partner Staff, **When** no decline reason is supplied, **Then** HTTP `422` rejects the call; with a valid reason, state becomes `Declined` and held capacity is released.
   3. **Given** a `Confirmed` reservation canceled operationally by Partner Staff (`UC-P11`) with a mandatory reason, **Then** state becomes `Cancelled by restaurant` and capacity is released.
   4. **Given** a `Confirmed` reservation, **When** Partner Staff checks the guest in within the arrival window, state becomes `Completed`; **When** 30 minutes pass after reserved time without check-in (`UC-P12` A1), state becomes `No-show`.
@@ -96,6 +98,13 @@ stateDiagram-v2
   1. **Given** an authenticated Administrator, **When** querying by reservation ID, customer, or venue, **Then** the reservation summary and full chronological status history (`from_state`, `to_state`, `actor_id`, `actor_role`, `reason`, `created_at`) are returned read-only.
   2. **Given** a Customer or Partner Staff token calling the admin endpoint, **Then** HTTP `403 Forbidden` is returned.
 
+### `US-F5-06`: Expiry Notification to Both Sides (`UC-C09`, `UC-P06`, `FR-5.6`)
+* **Independent Test:** `backend/tests/test_reservation_expiry_email.py`; test cases in [issue-225-test-cases.md](issue-225-test-cases.md)
+* **Acceptance Scenarios:**
+  1. **Given** a `Pending confirmation` request with no partner decision, **When** the current time reaches `response_deadline` (creation + 60 minutes), **Then** in one transaction the state becomes `Expired`, one history entry is added, held seats are released, and one email per recipient is queued, even if nobody opens the portals.
+  2. **Given** a request that was confirmed, declined, or withdrawn before the deadline, **When** the deadline passes, **Then** no expiry email is queued.
+  3. **Given** an already expired request or a failed email attempt, **When** expiry or delivery runs again, **Then** no second history entry or queue row is created, and only the undelivered email is retried.
+
 ---
 
 ## 4. Non-Functional & Error Contract Constraints
@@ -105,6 +114,17 @@ stateDiagram-v2
 * **Latency (`PERF-02`):** Slot booking submission and partner decision endpoints target `p95 <= 500 ms` under relational locking (**unverified**: no load test recorded yet).
 * **No Silent Fallback (`REL-03`):** When PostgreSQL/database persistence fails, mutations abort cleanly via transaction rollback and return `503 Service Unavailable`—never writing silently to a secondary in-memory store. *(Note: no dedicated `503` fault-injection test exists yet.)*
 * **Standard Error Envelope (`STD-01`):** Error responses return structured fields (`code`, `message`, `request_id`, plus optional context such as `suggested_slots` or `venue_hotline`).
+
+### Expiry notification (issue #225)
+
+**Channel:** email, through the shared DineVina sender and mail worker already used for partner cancellations. SMS is out of scope.
+
+| Side | Use case | Recipient | Not notified |
+| --- | --- | --- | --- |
+| Customer | `UC-C09`: request not answered within 60 minutes | The active booking customer's verified account email | Account inactive or unverified |
+| Restaurant | `UC-P06` AF-3: partner did not decide within 60 minutes | Every active `partner_staff` account with a current membership of that venue and a verified email | Staff of other venues, revoked memberships, locked or unverified accounts |
+
+The queue holds at most one row per reservation and recipient. The worker checks each recipient again before sending; pending messages remain queued until sent or retries are exhausted. SMTP acceptance is not proof of inbox delivery; a crash or timeout after acceptance can still produce a duplicate email. Design: [ADR 0012](../../../docs/adr/0012-reservation-expiry-notifications.md).
 
 ### Proposed: Partner cancellation email (issue #99)
 
@@ -127,8 +147,8 @@ Verified on 2026-12-18 against both SQLite fallback and disposable `postgres:17-
 | `FR-5.3` / `UC-P06` Partner confirm / decline | `partner_confirm`, `partner_decline` in `reservations_service.py`; `test_f5_reservations.py` & `test_f7_availability_dashboard.py` | **Verified (`#93`, `#94`):** Rechecks F7 operating hours, `default_slot_capacity`, and active `venue_blocked_slots` (`409 SLOT_BLOCKED`) under shared PostgreSQL row locking. |
 | `FR-5.4` / `UC-C10` Customer list & history | `list_customer_reservations`, `get_customer_reservation`; `test_customer_track_ownership_isolation`; `CustomerReservations.tsx` + E2E | **Verified (SQLite, PostgreSQL 17, Customer E2E):** `GET /api/reservations` and `/{id}` enforce owner scoping and chronological history. |
 | `FR-5.5` / `UC-C11` Customer 2h cutoff cancel | `cancel_by_customer`; `test_customer_cancel_2h_cutoff_and_hotline_fallback` (`119m`/`121m`); `CustomerReservations.tsx` + E2E | **Verified (SQLite, PostgreSQL 17, Customer E2E):** Rejects `< 2h` with `409 CANCELLATION_CUTOFF_PASSED` + `venue_hotline`. |
-| `FR-5.6` / `UC-P06` 30-min response expiry | `_expire_if_stale`, `_expire_slot_pending`; `test_partner_30m_expiry_and_operational_cancel` | **Verified (SQLite & PostgreSQL 17):** Lazy expiry transitions overdue pending holds to `Expired` and appends system history. |
+| `FR-5.6` / `UC-P06` 60-min response expiry + notify | `expire_reservation_if_due`, `reservation_expiry_sweeper.py`, `reservation_expiry_email.py`; `test_partner_60m_expiry_and_operational_cancel`, `test_reservation_expiry_email.py` | **Implemented (`#225`):** Expiry runs on access and in a background sweep every 60 seconds, appends system history, and queues email for both sides. Live delivery requires operator enablement and an inbox check. |
 | `FR-5.7` / `UC-A04` Admin support lookup | `admin_search_reservations`, `admin_get_reservation`; `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** `403` for non-admin; `AdminReservations.tsx` built, Playwright E2E missing. |
-| `FR-5.8` / `UC-P11` Partner cancel + notify | `partner_cancel` transitions to `Cancelled by restaurant` + history (`test_partner_30m_expiry_and_operational_cancel`) | **Implemented (`#99`):** Authorized cancellation queues email for a matching verified contact. Live delivery requires operator enablement and an inbox check. |
+| `FR-5.8` / `UC-P11` Partner cancel + notify | `partner_cancel` transitions to `Cancelled by restaurant` + history (`test_partner_60m_expiry_and_operational_cancel`) | **Implemented (`#99`):** Authorized cancellation queues email for a matching verified contact. Live delivery requires operator enablement and an inbox check. |
 | `FR-5.9`–`5.10` / `UC-P12` Check-in & No-show | `partner_check_in` (`±30m`), `partner_no_show` (`> 30m` grace); `test_partner_checkin_and_30m_no_show_grace_and_admin_support` | **Verified (Backend SQLite & PostgreSQL 17):** Partner UI exists (`PartnerReservations.tsx`), Playwright E2E missing. |
 | `FR-7.3` / `REL-01` / `PERF-02` Atomicity & Load | Shared `SELECT ... FOR UPDATE` on `venues` + `venue_availability_settings` across F5 & F7; `test_postgresql_concurrent_revision_and_capacity_safety` | **Verified (`#94`) / `PERF-02` open:** Concurrent PostgreSQL revision & slot capacity locking verified; formal `PERF-02` (`p95 <= 500 ms`) load test remains open. |

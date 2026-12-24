@@ -304,7 +304,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                           </label>
                         </div>
                         <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} aria-describedby="booking-email-hint" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-                        <p id="booking-email-hint" className="demo-note">Dùng email đã xác minh của tài khoản để nhận thông báo hủy bàn.</p>
+                        <p id="booking-email-hint" className="demo-note">Thông báo hết hạn gửi tới email tài khoản đã xác minh. Để nhận email khi nhà hàng hủy bàn, nhập email tài khoản tại đây.</p>
                         <label>Ghi chú cho quán (không bắt buộc)
                           <textarea placeholder="Ví dụ: cần ghế trẻ em hoặc muốn ngồi ngoài trời" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
                         </label>

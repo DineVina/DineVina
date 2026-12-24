@@ -1,6 +1,6 @@
 // Values shared by the three portals. Keep API policy mirrors in sync with backend/app/constants.py.
 export const SLOT_GRANULARITY_MINUTES = 30
-export const RESERVATION_RESPONSE_MINUTES = 30
+export const RESERVATION_RESPONSE_MINUTES = 60
 export const RESERVATION_ARRIVAL_GRACE_MINUTES = 30
 export const RESERVATION_CHECKIN_WINDOW_MINUTES = 30
 export const RESERVATION_CANCELLATION_HOURS = 2

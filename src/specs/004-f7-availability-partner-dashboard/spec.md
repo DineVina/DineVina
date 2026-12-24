@@ -37,7 +37,7 @@
 | Guest / Customer | Read public calculated availability for approved venues (`GET /api/venues/{venue_id}/availability`) | Mutate availability or read partner dashboard |
 | Partner Staff | Read/update availability settings, create/cancel blocked slots, and read dashboard for owned venues | Access another venue, mutate reservations/events from dashboard, or bypass validation |
 | Administrator | May inspect support data through separate admin use cases | No implicit write access to partner availability in F7 |
-| System Scheduler / lazy expiry logic | Expire overdue `Pending confirmation` reservation holds when read | Change availability configuration |
+| System Scheduler / lazy expiry logic | Expire overdue `Pending confirmation` reservation holds when read or in the 60-second background sweep, and queue the [F5 expiry emails](../003-f5-table-reservation/spec.md#expiry-notification-issue-225) | Change availability configuration |
 
 Demo headers:
 
