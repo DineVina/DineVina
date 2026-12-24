@@ -1114,6 +1114,9 @@ def test_withdraw_pending_ownership_capacity_history_and_partner_actions() -> No
     payload = {"reason": "Đổi kế hoạch", "expected_status": "Pending confirmation"}
     held = _p06_remaining_capacity(booking)
     assert client.post(url, headers=CUST_2, json=payload).status_code == 403
+    current = _p06_current_booking(booking)
+    assert current["status"] == "Pending confirmation"
+    assert current["status_history"] == booking["status_history"]
     assert client.post(url, headers=CUST_1, json={"reason": "Legacy client"}).status_code == 409
     response = client.post(url, headers=CUST_1, json=payload)
     assert response.status_code == 200
@@ -1149,7 +1152,11 @@ def test_withdraw_deadline_boundary(offset: int, expected: str) -> None:
             result = cancel_by_customer(db, customer, booking['id'], 'Đổi lịch',
                 now=deadline + timedelta(microseconds=offset), expected_status='Pending confirmation')
             assert result.status == expected
-    assert _p06_current_booking(booking)['status'] == expected
+    current = _p06_current_booking(booking)
+    assert current['status'] == expected
+    assert [entry['to_state'] for entry in current['status_history']] == [
+        'Pending confirmation', expected,
+    ]
 
 
 def test_withdraw_rejects_if_partner_confirmed_first() -> None:
