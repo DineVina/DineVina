@@ -94,6 +94,7 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   expect(created.request().postDataJSON().customer_email).toBe(email)
   const booking = await created.json()
   expect(booking.status).toBe('Pending confirmation')
+  expect(Date.parse(booking.response_deadline) - Date.parse(booking.created_at)).toBe(60 * 60 * 1000)
   await expect(dialog.getByRole('status')).toContainText('Chờ xác nhận')
   await dialog.getByRole('button', { name: 'Xem yêu cầu trong Lịch của tôi' }).click()
   const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
