@@ -28,7 +28,7 @@ riêng chi tiết nhà hàng đổi từ popup sang trang riêng cho đúng Figm
 | Thẻ nhà hàng | Ảnh bo góc lớn, điểm đánh giá trên ảnh, tên in hoa, hàng giá, tiện ích, lý do phù hợp và hai nút ở cuối thẻ. |
 | Phân trang danh sách nhà hàng | Nút "Trang trước"/"Trang sau" dạng viên thuốc trắng có mũi tên, số trang ở giữa, căn giữa dưới lưới quán. Màn ≤ 520px: số trang lên một hàng, hai nút chia đôi bề ngang. |
 | Ưu đãi đang có hiệu lực | Thẻ chỉ còn ảnh, mức giảm, quán, tiêu đề (tối đa 2 dòng) và hạn dùng. Mô tả và điều kiện xem trong trang nhà hàng: bấm "Xem nhà hàng" mở thẳng tab Ưu đãi. |
-| Đặt tiệc / Đối tác / Footer | Bố cục ảnh + nội dung, ba bước có số lớn, thẻ đối tác màu đỏ. Footer xem mục dưới. |
+| Đặt tiệc / Đối tác / Footer | Bố cục ảnh + nội dung, ba bước có số lớn, thẻ đối tác nền kem với nút đỏ. Footer xem mục dưới. |
 | Trang chi tiết nhà hàng | Breadcrumb, tiêu đề 40px, dòng đánh giá/ẩm thực/địa chỉ/giá, ảnh lớn kèm tối đa 4 ảnh món (nếu có), tab Tổng quan/Ưu đãi/Thực đơn/Đánh giá, thẻ thông tin có icon, tiện ích, món đặc trưng, chính sách đặt bàn (từ hằng số dùng chung) và thẻ "Đặt bàn" dính bên phải. Bấm "Đặt bàn" mở popup đặt bàn như trước. |
 | Popup đặt bàn | Thanh tiến trình 3 bước, ô khung giờ 4 cột (giờ đã qua hoặc hết chỗ có gạch ngang). |
 | Popup tài khoản | Tab Đăng nhập/Đăng ký dạng nút bo tròn ở đầu popup. |
@@ -50,7 +50,7 @@ nhóm, ảnh được chọn cố định theo mã quán. Áp dụng cho thẻ q
 ### Footer
 
 Footer của web khách (`apps/web/src/CustomerFooter.tsx`) theo nội dung frame footer trên page 7 nhưng dùng
-tone sáng (nền kem `--v2-cream`, chữ đậm, tiêu đề cột màu đỏ đậm) thay cho nền tối của Figma. Gồm logo
+tone sáng (nền kem `--v2-cream`, chữ đậm, tiêu đề cột màu mực) thay cho nền tối của Figma. Gồm logo
 và mô tả ngắn; ba cột link Thực khách / Nhà hàng / Về DineVina; cột Liên hệ (hotline, email, địa chỉ);
 dòng bản quyền. "Trợ lý Dine AI" mở trợ lý, "Lịch của tôi" mở Lịch của tôi (yêu cầu đăng nhập),
 "Đăng ký đối tác" và "Đăng nhập Cổng đối tác" mở cổng đối tác. "Quy tắc nội dung", "Điều khoản sử dụng"
@@ -75,3 +75,12 @@ của cổng đối tác/quản trị không đổi.
   (`--surface`, `--surface-soft`, `--text-soft`, `--tint-*`, `--border-*`, `--on-*`), không viết màu cứng.
 - Trên màn ≤ 430px khi đã đăng nhập, logo chỉ còn biểu tượng để đủ chỗ cho nút.
 - Kiểm tra: `npx playwright test tests-e2e/theme-toggle.spec.ts`.
+
+## Cách dùng màu đỏ (#227)
+
+Áp dụng cho trang chủ (`/`) và trang Giới thiệu (`/gioi-thieu`), cả chế độ sáng và tối.
+
+- **Giữ đỏ:** logo, dòng nhấn ở hero, gạch dưới mục đang chọn, nút hành động chính (Đăng nhập, Tìm bàn, Gửi yêu cầu
+  đặt tiệc, Trở thành đối tác), banner "Đi đông, vui hơn", nhãn giảm giá (chữ đỏ trên nền nhạt), cảnh báo và lỗi.
+- **Màu trung tính:** nền khối lớn, nút lặp lại trên từng thẻ nhà hàng (chỉ đỏ khi rê chuột hoặc focus), icon trang trí,
+  số thứ tự, tiêu đề chân trang, thẻ tầm nhìn và vai trò thành viên.

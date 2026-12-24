@@ -4,6 +4,21 @@ Performed by: Võ Mỹ Ngọc | Reviewed by: Pending team review | Edited by: V�
 
 **Implementation baseline:** `dev` at `cc93a51` (2026-12-22). **Scope:** implemented F1–F9 and the documented deployment. This document updates the PA4 frontend component view and aligns the system context, container and component diagrams with the integrated application. Solid arrows indicate the normal implemented path; dashed arrows indicate an optional or configuration-dependent integration. Components are grouped by responsibility and reference the source modules that implement each group.
 
+### Diagram legend
+
+All seven diagrams use the same neutral palette. Colour supports the text label in each box and is never the only cue. Red is reserved for warnings and errors; no diagram currently shows one.
+
+| Colour | Role | Label in the box |
+| --- | --- | --- |
+| Dark blue, white text | People and their devices | `PERSON`, `USER DEVICE`, or a role name inside the "People" group |
+| Dark green, white text | DineVina system, containers, deployed artifacts and infrastructure nodes | `SOFTWARE SYSTEM`, `CONTAINER`, `CONTAINER INSTANCE`, `DEPLOYED ARTIFACTS`, `INFRASTRUCTURE NODE` |
+| Light green | Components inside a container (Level 3) | `COMPONENT`, or the feature codes `F1`–`F9` that the component implements |
+| Light blue | Application database, shared API clients and persistence layer | `CONTAINER`, `CONTAINER INSTANCE` or `COMPONENT` |
+| Light amber | Optional or configuration-dependent parts | `OPTIONAL …`, or `F9 candidate extension` |
+| Grey | Outside the boundary of the current diagram | `EXTERNAL …`, `DELIVERY SYSTEM`, `ARTIFACT STORE` |
+
+A cylinder is a data store. A large outlined box is a system, container or deployment boundary.
+
 ## 1. System context — C4 Level 1
 
 Performed by: Võ Mỹ Ngọc | Reviewed by: Pending team review | Edited by: Võ Mỹ Ngọc

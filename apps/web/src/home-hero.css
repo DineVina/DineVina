@@ -103,7 +103,7 @@
   border-radius: 8px;
 }
 
-.search-field-icon { color: var(--hero-accent); font-size: 1.15rem; line-height: 1; }
+.search-field-icon { color: var(--v2-accent); font-size: 1.15rem; line-height: 1; }
 .search-field-control { display: block; width: 100%; min-width: 0; }
 
 .search-field small {
