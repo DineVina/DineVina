@@ -16,6 +16,9 @@
 .auth-password > input::-ms-reveal, .auth-password > input::-ms-clear { display: none; }
 .auth-field-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 18px; }
 .auth-field.has-error .auth-field-note { color: var(--red); }
+.auth-field.is-matched:not(.has-error) .auth-field-note { color: var(--green); }
+.auth-field.is-matched:not(.has-error) .auth-password > input { border-color: var(--green); }
+.auth-field.is-matched:not(.has-error) .auth-password > input:focus { box-shadow: 0 0 0 3px rgba(49,93,75,.12); }
 
 /* Shared building blocks */
 .auth-overline { margin: 0; color: var(--red); font-size: 11px; line-height: 16px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }

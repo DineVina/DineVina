@@ -46,6 +46,15 @@ Every `AuthField` with `type="password"` renders an eye button inside the field,
 - Accessible name "Hiện mật khẩu" / "Ẩn mật khẩu", `aria-pressed`, `aria-controls`; reachable by Tab and Enter/Space. The browser's built-in reveal button in Edge is hidden to avoid two eyes.
 - Styles: `.auth-password`, `.auth-password-toggle` in `packages/shared/src/styles/auth.css`. E2E: `tests-e2e/password-visibility.spec.ts`.
 
+## Password confirmation on sign-up (#224)
+
+Customer and partner registration both use `NewPasswordFields` (`packages/shared`), which renders "Mật khẩu" and "Nhập lại mật khẩu" and compares them while the user types. Partner registration did not have a confirmation field before.
+
+- Different values show "Mật khẩu nhập lại chưa khớp."; equal values show "Mật khẩu đã khớp.". Editing either field compares again.
+- While the confirmation is still a correct beginning of the password, no error shows until the field loses focus.
+- Submitting with an empty or different confirmation is blocked and no request is sent. The confirmation is a client-side check only and is not sent to the API.
+- The "check your email" message after customer registration uses the dialog's standard padding. E2E: `tests-e2e/password-confirm.spec.ts`.
+
 ## How to check
 
 ```bash
