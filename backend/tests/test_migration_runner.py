@@ -150,6 +150,23 @@ def test_cancellation_email_migration_applies_to_frozen_baseline(db):
         assert inspector.has_table("cancellation_emails")
 
 
+def test_expiry_email_migration_matches_model(db):
+    from app.models import ReservationExpiryEmailModel
+
+    table = ReservationExpiryEmailModel.__table__
+    with db.connect() as conn:
+        apply_migrations(conn, VERSIONS)
+        inspector = inspect(conn)
+        columns = {col["name"]: col["nullable"] for col in inspector.get_columns(table.name)}
+        assert columns == {col.name: col.nullable for col in table.columns}
+        assert inspector.get_pk_constraint(table.name)["constrained_columns"] == [
+            "reservation_id", "user_id",
+        ]
+        assert {fk["referred_table"] for fk in inspector.get_foreign_keys(table.name)} == {
+            "reservations", "users",
+        }
+
+
 def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
     with db.begin() as conn:
         conn.execute(text(

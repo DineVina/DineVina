@@ -10,7 +10,7 @@ The new F1/F2/F4/F6/F8/F9 artifacts were authored manually in a Spec Kit-like st
 | F2 | Venue onboarding | [007](007-f2-venue-onboarding/spec.md) | FR-2.1–2.5; UC-P02, UC-A01–A02 | #84 |
 | F3 | Discovery and details | [002](002-f3-venue-discovery/spec.md) | FR-3.1–3.5; UC-C04–C05 | #59, #82 |
 | F4 | Menu management/viewing | [008](008-f4-menu-management/spec.md) | FR-4.1–4.2; UC-P03, UC-C06 | #87 |
-| F5 | Table reservations | [003](003-f5-table-reservation/spec.md) | FR-5.1–5.10; UC-C08–C11, UC-P06/P11/P12, UC-A04 | #79, #85, #93–#94, #99 |
+| F5 | Table reservations | [003](003-f5-table-reservation/spec.md) | FR-5.1–5.10; UC-C08–C11, UC-P06/P11/P12, UC-A04 | #79, #85, #93–#94, #99, #225 |
 | F6 | Event inquiries/proposals | [009](009-f6-event-inquiries/spec.md) | FR-6.1–6.6, FR-5.7; UC-C12–C13, UC-P07–P09, UC-A04 | #84, #86 |
 | F7 | Availability/dashboard | [004](004-f7-availability-partner-dashboard/spec.md) | FR-7.1–7.3; UC-P04–P05 | #87–#89, #93–#97 |
 | F8 | Promotions/content | [010](010-f8-promotions-content/spec.md) | FR-8.1–8.4; UC-P10, UC-A03, UC-C07 | #78 |

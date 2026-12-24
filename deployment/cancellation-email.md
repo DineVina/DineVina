@@ -8,6 +8,16 @@ Deploy the updated API and apply migrations before starting the updated worker. 
 
 Useful checks: `PYTHONPATH=backend .venv/bin/pytest backend/tests -q` and `./scripts/frontend.sh test:e2e`. Automated tests mock SMTP; no real messages are sent. PostgreSQL migration tests require a disposable database as described in `backend/migrations/README.md`.
 
+## Reservation expiry emails
+
+The same worker process and settings also deliver the emails queued when a pending request expires after 30 minutes (table `reservation_expiry_emails`, migration `0010_reservation_expiry_emails.sql`). There is no separate switch: `CANCELLATION_EMAIL_ENABLED=true` turns on both. Apply the migration and upgrade the worker image together with the API; an older worker ignores the new queue. The API itself expires overdue requests every 60 seconds and needs no extra process.
+
+Row states are `pending`, `sent`, `failed` (five failed attempts, or the recipient is no longer eligible) and `skipped` (more than 24 hours past the response deadline, so starting the worker late does not send old notices). To see the queue without reading addresses:
+
+```sql
+SELECT audience, status, count(*) FROM reservation_expiry_emails GROUP BY 1, 2;
+```
+
 ## Optional Compose worker
 
 The worker is separate from the API rollout and is not started automatically. After the API deployment, credential setup and the database migration, use a protected environment file with the same `DATABASE_URL`, `IMAGE_REPOSITORY` and `IMAGE_TAG` as the deployed API, plus the SMTP settings above. Then start the worker explicitly:

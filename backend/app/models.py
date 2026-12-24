@@ -579,6 +579,28 @@ class CancellationEmailModel(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ReservationExpiryEmailModel(Base):
+    """One queued expiry notice per recipient; the key prevents duplicates."""
+
+    __tablename__ = "reservation_expiry_emails"
+    __table_args__ = (
+        Index("ix_reservation_expiry_emails_due", "status", "next_attempt_at"),
+    )
+
+    reservation_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class PromotionModel(Base):
     __tablename__ = "promotions"
     __table_args__ = (
