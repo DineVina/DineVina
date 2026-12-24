@@ -6,6 +6,7 @@ import {
   AuthField,
   AuthSplitLayout,
   ForgotPasswordForm,
+  NewPasswordFields,
   ResetLinkSent,
   authIcons,
   getPortalUrl,
@@ -13,6 +14,7 @@ import {
   validateEmail,
   validateEmailOrPhone,
   validateName,
+  validatePasswordConfirm,
   validatePasswordPresent,
   validatePhone,
   validateRequired,
@@ -90,7 +92,7 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
   )
 }
 
-type RegisterKey = 'venueName' | 'contactName' | 'phone' | 'email' | 'password' | 'consent'
+type RegisterKey = 'venueName' | 'contactName' | 'phone' | 'email' | 'password' | 'confirm' | 'consent'
 
 function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => void; onSignIn: () => void }) {
   const [errors, setErrors] = useState<FieldErrors<RegisterKey>>({})
@@ -106,6 +108,7 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
       phone: validatePhone(field(form, 'phone')),
       email: validateEmail(field(form, 'email')),
       password: validateStrongPassword(field(form, 'password')),
+      confirm: validatePasswordConfirm(field(form, 'password'), field(form, 'confirm')),
       consent: form.get('consent') === 'on' ? undefined : 'Cần xác nhận bạn được chủ nhà hàng ủy quyền.',
     }
     setErrors(next)
@@ -141,7 +144,13 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
         <AuthField label="SĐT doanh nghiệp *" name="phone" type="tel" autoComplete="tel" placeholder="0909 123 456" error={errors.phone} />
         <AuthField label="Email doanh nghiệp *" name="email" type="email" autoComplete="email" placeholder="ten@nhahang.vn" error={errors.email} />
       </div>
-      <AuthField label="Mật khẩu *" name="password" type="password" autoComplete="new-password" helper="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số." error={errors.password} />
+      <NewPasswordFields
+        required
+        helper="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số."
+        passwordError={errors.password}
+        confirmError={errors.confirm}
+        onEdit={() => setErrors((current) => ({ ...current, confirm: undefined }))}
+      />
       <div className={`auth-field${errors.consent ? ' has-error' : ''}`}>
         <label className="auth-check is-top">
           <input type="checkbox" name="consent" aria-invalid={errors.consent ? true : undefined} />
