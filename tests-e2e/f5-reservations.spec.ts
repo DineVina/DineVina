@@ -101,11 +101,11 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await expect(workspace.getByRole('button', { name: 'Hủy đặt bàn' })).toHaveCount(0)
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Chờ xác nhận')
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Khách đã gửi yêu cầu đặt bàn.')
-  await expect(workspace.getByText(/Nút hủy xuất hiện khi bàn đã được xác nhận/)).toBeVisible()
+  await expect(workspace.getByText(/Bạn có thể rút yêu cầu trước hạn phản hồi/)).toBeVisible()
   await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
   const cancelShortcut = workspace.getByRole('button', { name: `Hủy đặt bàn ${booking.reservation_code}` })
-  await expect(cancelShortcut).toHaveCount(0)
+  await expect(workspace.getByRole('button', { name: `Rút yêu cầu ${booking.reservation_code}` })).toBeVisible()
 
   const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
   const partnerDecision = await request.post(`/api/partner/reservations/${booking.id}/confirm`, {

@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .availability_service import (
-    RESERVATION_EXPIRED_REASON,
     calculate_public_availability,
+    expire_reservation_if_due,
     get_or_create_settings,
 )
 from .constants import (
@@ -220,25 +220,9 @@ def _expire_if_stale(
     reservation_obj: ReservationModel,
     now: datetime,
 ) -> bool:
-    reservation: Any = reservation_obj
-    if (
-        reservation.status == STATE_PENDING
-        and now > _ensure_aware(reservation.response_deadline)
-    ):
-        prev = reservation.status
-        reservation.status = STATE_EXPIRED
-        reservation.updated_at = _to_utc(now)
-        _append_history(
-            db=db,
-            reservation_id=reservation.id,
-            from_state=prev,
-            to_state=STATE_EXPIRED,
-            actor_id="system",
-            actor_role="system",
-            reason=RESERVATION_EXPIRED_REASON,
-            timestamp=now,
-        )
-        return True
+    if (reservation_obj.status == STATE_PENDING
+            and now >= _ensure_aware(reservation_obj.response_deadline)):
+        return expire_reservation_if_due(db, reservation_obj, now)
     return False
 
 
@@ -636,9 +620,11 @@ def cancel_by_customer(
     reservation_id: str,
     reason: str,
     now: datetime | None = None,
+    *,
+    expected_status: str = STATE_CONFIRMED,
 ) -> ReservationOut:
-    ref_now = now or current_vn_time()
     row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
+    ref_now = now or current_vn_time()
     if row.customer_id != actor.user_id:
         raise _raise_api_error(
             403,
@@ -654,14 +640,14 @@ def cancel_by_customer(
             "Reservation has expired and cannot be cancelled.",
         )
 
-    if row.status != STATE_CONFIRMED:
+    if row.status != expected_status or row.status not in (STATE_PENDING, STATE_CONFIRMED):
         raise _raise_api_error(
             409,
             "INVALID_STATE_TRANSITION",
             f"Cannot cancel reservation in state '{row.status}'.",
         )
 
-    if ref_now > _ensure_aware(row.cancellation_deadline):
+    if row.status == STATE_CONFIRMED and ref_now > _ensure_aware(row.cancellation_deadline):
         hotline = row.venue.contact_phone if row.venue else ""
         raise _raise_api_error(
             409,
@@ -767,6 +753,7 @@ def partner_confirm(
     # Keep that order, then serialize this decision with partner decline.
     venue: Any = _get_approved_venue(db, str(row.venue_id), lock_row=True)
     db.refresh(row, with_for_update=True)
+    ref_now = now or current_vn_time()
     if _expire_if_stale(db, row, ref_now):
         db.commit()
         raise _raise_api_error(
@@ -853,8 +840,8 @@ def partner_decline(
     reason: str,
     now: datetime | None = None,
 ) -> ReservationOut:
-    ref_now = now or current_vn_time()
     row: Any = _load_reservation_or_404(db, reservation_id, lock_row=True)
+    ref_now = now or current_vn_time()
     _enforce_partner_ownership(actor, row.venue_id)
 
     if _expire_if_stale(db, row, ref_now):

@@ -67,6 +67,9 @@ export default function PartnerReservationCard({
 }) {
   const meta = getStatusMeta(item.status)
   const pending = item.status === 'Pending confirmation'
+  const withdrawn = item.status === 'Cancelled by customer' && item.status_history.some(
+    (entry) => entry.from_state === 'Pending confirmation' && entry.to_state === 'Cancelled by customer',
+  )
   const drawerRef = useRef<HTMLDivElement>(null)
   const drawerId = `reservation-drawer-${item.id}`
 
@@ -92,7 +95,7 @@ export default function PartnerReservationCard({
       <div className="pv2-res-cell pv2-res-status">
         <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
         <small className={pending ? 'pv2-deadline' : undefined}>
-          {pending
+          {withdrawn ? 'Khách đã rút yêu cầu' : pending
             ? `Hạn phản hồi ${formatVnTimestamp(item.response_deadline)}`
             : `Cập nhật ${formatVnTimestamp(item.updated_at)}`}
         </small>
@@ -124,6 +127,7 @@ export default function PartnerReservationCard({
             </div>
 
             <div className="pv2-drawer-body">
+              {withdrawn && <p role="status">Khách đã rút yêu cầu trước khi nhà hàng phản hồi.</p>}
               {pending && (
                 <div className="pv2-deadline-box">
                   <b>Phản hồi trong {RESERVATION_RESPONSE_MINUTES} phút</b>

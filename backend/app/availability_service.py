@@ -4,7 +4,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -283,6 +283,30 @@ def serialize_blocked_slot(
     )
 
 
+def expire_reservation_if_due(db: Session, reservation: ReservationModel, now: datetime) -> bool:
+    """Atomically expire a pending reservation so concurrent decisions cannot overwrite it."""
+    ref_utc = _to_utc(_ensure_aware(now))
+    result = db.execute(
+        update(ReservationModel)
+        .where(
+            ReservationModel.id == reservation.id,
+            ReservationModel.status == "Pending confirmation",
+            ReservationModel.response_deadline <= ref_utc,
+        )
+        .values(status="Expired", updated_at=ref_utc)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount:
+        db.add(ReservationStatusHistoryModel(
+            id=f"hist-{uuid4().hex}", reservation_id=reservation.id,
+            from_state="Pending confirmation", to_state="Expired",
+            actor_id="system", actor_role="system", reason=RESERVATION_EXPIRED_REASON,
+            created_at=ref_utc,
+        ))
+    db.refresh(reservation)
+    return bool(result.rowcount)
+
+
 def expire_due_reservations(
     db: Session,
     venue_id: str | None = None,
@@ -291,30 +315,13 @@ def expire_due_reservations(
     now: datetime | None = None,
 ) -> int:
     ref_now = _ensure_aware(now or _now())
-    ref_utc = _to_utc(ref_now)
     stmt = select(ReservationModel).where(
-        ReservationModel.status == "Pending confirmation"
-    )
+        ReservationModel.status == "Pending confirmation",
+        ReservationModel.response_deadline <= _to_utc(ref_now),
+    ).order_by(ReservationModel.id)
     if venue_id:
         stmt = stmt.where(ReservationModel.venue_id == venue_id)
-    expired = 0
-    for reservation in db.scalars(stmt).all():
-        if _ensure_aware(reservation.response_deadline) <= ref_now:
-            reservation.status = "Expired"
-            reservation.updated_at = ref_utc
-            db.add(
-                ReservationStatusHistoryModel(
-                    id=f"hist-{uuid4().hex}",
-                    reservation_id=reservation.id,
-                    from_state="Pending confirmation",
-                    to_state="Expired",
-                    actor_id="system",
-                    actor_role="system",
-                    reason=RESERVATION_EXPIRED_REASON,
-                    created_at=ref_utc,
-                )
-            )
-            expired += 1
+    expired = sum(expire_reservation_if_due(db, row, ref_now) for row in db.scalars(stmt).all())
     if expired:
         if commit:
             db.commit()

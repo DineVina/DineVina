@@ -37,7 +37,8 @@ stateDiagram-v2
     [*] --> Pending_confirmation : "UC-C09 Submit Request (hold capacity)"
     Pending_confirmation --> Confirmed : "UC-P06 Partner Confirm (atomic capacity recheck)"
     Pending_confirmation --> Declined : "UC-P06 Partner Decline (mandatory reason, release hold)"
-    Pending_confirmation --> Expired : "UC-P06 AF-3 (>30m elapsed without decision, release hold)"
+    Pending_confirmation --> Expired : "UC-P06 AF-3 (at response deadline, release hold)"
+    Pending_confirmation --> Cancelled_by_customer : "UC-C09 customer withdraws before deadline (release hold)"
 
     Confirmed --> Cancelled_by_customer : "UC-C11 Customer Cancel (>=2h before reserved time, release capacity)"
     Confirmed --> Cancelled_by_restaurant : "UC-P11 Partner Cancel (mandatory reason, release capacity)"
@@ -68,6 +69,7 @@ stateDiagram-v2
 ### `US-F5-02`: Submit & Track Table Reservation Requests (`UC-C09`, `UC-C10`, `FR-5.2`, `FR-5.4`)
 * **Independent Test:** `POST /api/reservations` and `GET /api/reservations` / `GET /api/reservations/{reservation_id}`
 * **Acceptance Scenarios:**
+  0. **Given** an owned pending request before its response deadline, **When** the customer withdraws it with a reason and expected status, **Then** the request becomes `Cancelled by customer`, its held capacity is released, and the owning partner queue displays the withdrawal and history without confirm/decline actions. At or after the deadline it expires instead; a competing partner decision wins if committed first.
   1. **Given** a signed-in Customer and an available slot, **When** `POST /api/reservations` is submitted with valid date, 30-minute slot, `party_size`, and optional `idempotency_key`, **Then** a persistent record is created in state `Pending confirmation` with a 30-minute `response_deadline`, held slot capacity is recorded, and the first immutable status history entry is created.
   2. **Given** repeated network retries carrying the same `idempotency_key` (`UC-C09` A6), **When** `POST /api/reservations` is received again, **Then** the existing reservation summary is returned without creating a duplicate row or double-holding capacity.
   3. **Given** insufficient remaining capacity (including concurrent submissions), **When** `POST /api/reservations` runs, **Then** HTTP `409 Conflict` is returned with nearby $\pm 30$-minute available slot suggestions (`UC-C09` A4).

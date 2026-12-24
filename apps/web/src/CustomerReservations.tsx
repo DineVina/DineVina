@@ -20,6 +20,7 @@ function Status({ status }: { status: string }) {
 }
 
 function cancellationCutoff(reservation: Reservation) {
+  if (reservation.status === 'Pending confirmation') return Date.parse(reservation.response_deadline) - 1
   return reservation.status === 'Confirmed' ? Date.parse(reservation.cancellation_deadline) : null
 }
 
@@ -90,7 +91,7 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
       <div className="detail-section-heading">
         <div>
           <h3 id="customer-reservations-title">Lịch đặt bàn</h3>
-          <p>Hủy trực tuyến khi bàn đã xác nhận và còn ít nhất {RESERVATION_CANCELLATION_HOURS} giờ trước giờ đến.</p>
+          <p>Rút yêu cầu đang chờ trước hạn phản hồi. Hủy bàn đã xác nhận khi còn ít nhất {RESERVATION_CANCELLATION_HOURS} giờ trước giờ đến.</p>
         </div>
         {data && <button className="outline-button" type="button" onClick={reload}>Cập nhật</button>}
       </div>
@@ -114,7 +115,7 @@ function ReservationList({ customerId, page, sample, onPageChange, onSelect }: {
                   <button type="button" className="outline-button" onClick={() => onSelect(item.id)} aria-label={`Xem chi tiết ${item.reservation_code}`}>Xem chi tiết</button>
                   {canCancel && (
                     <button type="button" className="outline-button cancel-booking-button" onClick={() => onSelect(item.id, true)}
-                      aria-label={`Hủy đặt bàn ${item.reservation_code}`}>Hủy đặt bàn</button>
+                      aria-label={`${item.status === 'Pending confirmation' ? 'Rút yêu cầu' : 'Hủy đặt bàn'} ${item.reservation_code}`}>{item.status === 'Pending confirmation' ? 'Rút yêu cầu' : 'Hủy đặt bàn'}</button>
                   )}
                 </div>
               </li>
@@ -155,6 +156,17 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
   const [now, setNow] = useState(Date.now)
   const writing = useRef(false)
   const cutoff = reservation ? cancellationCutoff(reservation) : null
+
+  // A withdrawal form must not turn into a cancellation form when the restaurant confirms meanwhile.
+  const [formStatus, setFormStatus] = useState(reservation?.status)
+  if (reservation && reservation.status !== formStatus) {
+    setFormStatus(reservation.status)
+    if (formStatus) {
+      setCancelOpen(false)
+      setReason('')
+      setInvalidReason(false)
+    }
+  }
 
   function reload() {
     setLoadError('')
@@ -205,7 +217,7 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
     setCancelling(true)
     setActionError('')
     try {
-      setReservation(await cancelReservation(customerId, id, cleanedReason))
+      setReservation(await cancelReservation(customerId, id, cleanedReason, reservation.status === 'Pending confirmation' ? 'Pending confirmation' : 'Confirmed'))
       setCancelOpen(false)
       setReason('')
     } catch (error) {
@@ -220,13 +232,9 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
           const latest = await getReservation(customerId, id)
           setNow(Date.now())
           setReservation(latest)
-          if (latest.status !== 'Confirmed') {
-            setCancelOpen(false)
-            setReason('')
-          }
           if (outcomeUncertain && latest.status === 'Cancelled by customer') setActionError('')
-          if (outcomeUncertain && latest.status === 'Confirmed') {
-            setActionError('Bàn vẫn đang được xác nhận. Bạn có thể thử hủy lại.')
+          if (outcomeUncertain && latest.status === reservation.status) {
+            setActionError('Yêu cầu vẫn đang hoạt động. Bạn có thể thử lại.')
           }
         } catch (refreshError) {
           setReservation(null)
@@ -259,25 +267,25 @@ function ReservationDetail({ customerId, id, startCancellation, sample, onCancel
           {isSample && <p>Dữ liệu mô phỏng</p>}
           {reservation.special_requests && <p>Yêu cầu thêm: {reservation.special_requests}</p>}
           {reservation.status === 'Pending confirmation' && (
-            <p>Nhà hàng phản hồi trước {deadlineLabel(reservation.response_deadline)} (giờ Việt Nam). Nút hủy xuất hiện khi bàn đã được xác nhận và còn trong hạn hủy.</p>
+            <p>Nhà hàng phản hồi trước {deadlineLabel(reservation.response_deadline)} (giờ Việt Nam). Bạn có thể rút yêu cầu trước hạn phản hồi.</p>
           )}
           {reservation.status === 'Confirmed' && <p>Hạn hủy trực tuyến: {deadlineLabel(reservation.cancellation_deadline)} (giờ Việt Nam).</p>}
           {reservation.status === 'Confirmed' && !canCancel && !cancelling && (
             <p>Đã qua hạn hủy trực tuyến.{hotline && <> Liên hệ nhà hàng: <a href={`tel:${hotline.replace(/[^\d+]/g, '')}`}>{hotline}</a>.</>}</p>
           )}
           {actionError && <p className="reservation-error" role="alert">{actionError}</p>}
-          {canCancel && !cancelOpen && <button className="outline-button cancel-booking-button" type="button" onClick={() => setCancelOpen(true)}>Hủy đặt bàn</button>}
+          {canCancel && !cancelOpen && <button className="outline-button cancel-booking-button" type="button" onClick={() => setCancelOpen(true)}>{reservation.status === 'Pending confirmation' ? 'Rút yêu cầu' : 'Hủy đặt bàn'}</button>}
           {canCancel && cancelOpen && (
             <form className="reservation-cancel-form" onSubmit={cancel}>
               <fieldset className="reservation-fields" disabled={cancelling}>
-                <legend>Hủy yêu cầu {reservation.reservation_code}</legend>
+                <legend>{reservation.status === 'Pending confirmation' ? 'Rút' : 'Hủy'} yêu cầu {reservation.reservation_code}</legend>
                 <label>Lý do hủy (bắt buộc)
                   <textarea required maxLength={500} autoFocus value={reason} aria-invalid={invalidReason} aria-describedby={invalidReason ? 'cancel-reason-error' : undefined} onChange={(event) => { setReason(event.target.value); setInvalidReason(false) }} />
                 </label>
                 {invalidReason && <p id="cancel-reason-error" className="reservation-error" role="alert">Vui lòng nhập lý do hủy.</p>}
                 <div className="reservation-options">
                   <button type="button" className="outline-button" onClick={() => { setCancelOpen(false); setReason(''); setInvalidReason(false) }}>Giữ đặt bàn</button>
-                  <button className="primary-button" type="submit">{cancelling ? 'Đang hủy…' : 'Xác nhận hủy'}</button>
+                  <button className="primary-button" type="submit">{cancelling ? 'Đang xử lý…' : reservation.status === 'Pending confirmation' ? 'Xác nhận rút yêu cầu' : 'Xác nhận hủy'}</button>
                 </div>
               </fieldset>
             </form>
