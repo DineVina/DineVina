@@ -29,7 +29,7 @@ import {
   initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
 import {
-  DEFAULT_AMENITIES, DEFAULT_CUISINES, DEFAULT_DISTRICTS, buildF3FallbackState,
+  DEFAULT_AMENITIES, DEFAULT_DISTRICTS, buildF3FallbackState,
 } from './recommenderFallback'
 import {
   DEFAULT_AMENITY, DEFAULT_AREA, DEFAULT_CUISINE, DEFAULT_OFFER,
@@ -263,12 +263,11 @@ function App() {
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
         >
           <DiscoveryFilters
-            priceRange={priceRange} cuisine={cuisine}
-            cuisineOptions={availableFilters?.cuisines ?? DEFAULT_CUISINES}
+            priceRange={priceRange}
             offer={offer} amenity={amenity}
             amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
             sort={sort} activeFilters={activeFilters}
-            onPriceRangeChange={setPriceRange} onCuisineChange={setCuisine}
+            onPriceRangeChange={setPriceRange}
             onOfferChange={setOffer} onAmenityChange={setAmenity}
             onSortChange={setSort} onClearFilters={clearFilters}
           />

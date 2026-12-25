@@ -23,7 +23,7 @@ riêng chi tiết nhà hàng đổi từ popup sang trang riêng cho đúng Figm
 | --- | --- |
 | Token | Màu, font (Be Vietnam Pro, Phudu cho tiêu đề in hoa, Playfair Display cho dòng nhấn ở hero), bo góc, đổ bóng theo biến của Figma. Nằm ở đầu `apps/web/src/customer-v2.css`. |
 | Header | Gạch đỏ dưới mục đang chọn, nút Trợ lý AI dạng chữ. Khi đã đăng nhập, nút tài khoản thành dạng thẻ trắng. |
-| Hero | Bộ lọc ("Lọc nhanh") gắn liền dưới thanh tìm kiếm, trong cùng một thẻ. `DiscoveryFilters` được truyền vào `HeroSection` qua `children`. |
+| Hero | Bộ lọc ("Lọc nhanh") gắn liền dưới thanh tìm kiếm, gồm giá, ưu đãi, tiện ích và sắp xếp. Giờ mong muốn được chuyển sang form đặt bàn sau khi bấm "Tìm bàn" và chọn nhà hàng; danh sách chưa được lọc theo giờ còn chỗ. |
 | Banner | Banner ưu đãi và Dine AI có ảnh, tiêu đề in hoa. |
 | Thẻ nhà hàng | Ảnh bo góc lớn, điểm đánh giá trên ảnh, tên in hoa, hàng giá, tiện ích, lý do phù hợp và hai nút ở cuối thẻ. |
 | Phân trang danh sách nhà hàng | Nút "Trang trước"/"Trang sau" dạng viên thuốc trắng có mũi tên, số trang ở giữa, căn giữa dưới lưới quán. Màn ≤ 520px: số trang lên một hàng, hai nút chia đôi bề ngang. |
