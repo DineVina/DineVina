@@ -60,7 +60,8 @@ test.describe('Frontend Bugfix Regressions', () => {
     await expect(amenitySelect.locator('option', { hasText: 'Bàn ngoài trời' })).toHaveCount(1)
 
     // Real promotions filtering
-    await offerSelect.selectOption('Có ưu đãi')
+    await expect(offerSelect.locator('option:not([hidden])')).toHaveText(['Ưu đãi', 'Giá gốc'])
+    await offerSelect.selectOption({ value: 'Ưu đãi' })
     await expect(async () => {
       const text = await resultCount.innerText()
       const match = text.match(/^(\d+) kết quả$/)
@@ -74,15 +75,16 @@ test.describe('Frontend Bugfix Regressions', () => {
     await expect(venueCards).toHaveCount(anyOfferCount)
     await expect(page.locator('#restaurants .venue-card .deal-badge')).toHaveCount(anyOfferCount)
 
-    await offerSelect.selectOption('Ưu đãi từ 15%')
+    await offerSelect.selectOption('Giá gốc')
     await expect(async () => {
       const text = await resultCount.innerText()
       const match = text.match(/^(\d+) kết quả$/)
       expect(match).not.toBeNull()
       const count = Number(match?.[1])
       expect(count).toBeGreaterThan(0)
-      expect(count).toBeLessThanOrEqual(anyOfferCount)
+      expect(count).toBe(totalBefore - anyOfferCount)
     }).toPass()
+    await expect(page.locator('#restaurants .venue-card .deal-badge')).toHaveCount(0)
 
     // Amenity and sort controls update active chips and reset cleanly
     await amenitySelect.selectOption('Phòng riêng')

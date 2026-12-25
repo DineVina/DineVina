@@ -26,6 +26,8 @@ Khuyến mãi chỉ xuất hiện trên `GET /api/promotions`, `GET /api/venues`
 - `published_revision_id` trỏ tới revision có `status == "approved"`,
 - Thời điểm hiện tại nằm trong khoảng `starts_at <= now < ends_at` theo múi giờ `Asia/Ho_Chi_Minh` (`+07:00`).
 
+Bộ lọc tìm nhà hàng có hai lựa chọn: **Ưu đãi** (`offer=any`) tìm nhà hàng có ít nhất một khuyến mãi công khai đang hiệu lực; **Giá gốc** (`offer=none`) tìm nhà hàng không có khuyến mãi công khai đang hiệu lực. Khi chưa chọn bộ lọc, cả hai nhóm đều xuất hiện. Mức giảm và phạm vi áp dụng phụ thuộc điều kiện của từng chương trình, không mặc định áp dụng cho mọi món; xem tab Ưu đãi của nhà hàng để biết chi tiết. Giá thực đơn vẫn là giá niêm yết.
+
 ## 3. API Endpoints theo 3 Portal
 
 - **Public (`apps/web`):**

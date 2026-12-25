@@ -275,7 +275,7 @@ function App() {
         </HeroSection>
 
         <PromoCardsSection
-          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
+          onSelectParty={() => { setOffer('Ưu đãi'); showRestaurants() }}
           onOpenAssistant={() => setAssistantOpen(true)}
         />
 
