@@ -47,14 +47,12 @@ test.describe('Frontend Bugfix Regressions', () => {
 
     // Dynamic options loaded from /api/venues available_filters
     const areaSelect = page.getByRole('combobox', { name: 'Khu vực' })
-    const cuisineSelect = page.getByRole('combobox', { name: 'Ẩm thực' })
+    await expect(page.getByRole('combobox', { name: 'Ẩm thực' })).toHaveCount(0)
     const amenitySelect = page.getByRole('combobox', { name: 'Tiện ích' })
     const offerSelect = page.getByRole('combobox', { name: 'Ưu đãi' })
     const sortSelect = page.getByRole('combobox', { name: 'Sắp xếp' })
 
     await expect(areaSelect.locator('option', { hasText: 'Quận 1' })).toHaveCount(1)
-    await expect(cuisineSelect.locator('option', { hasText: 'Ẩm thực Việt' })).toHaveCount(1)
-    await expect(cuisineSelect.locator('option', { hasText: 'Nhật Bản' })).toHaveCount(1)
     await expect(amenitySelect.locator('option', { hasText: 'Phòng riêng' })).toHaveCount(1)
     await expect(amenitySelect.locator('option', { hasText: 'Chỗ đậu ô tô' })).toHaveCount(1)
     await expect(amenitySelect.locator('option', { hasText: 'Bàn ngoài trời' })).toHaveCount(1)

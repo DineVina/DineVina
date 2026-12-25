@@ -130,12 +130,11 @@ test.describe('F3 Venue Discovery (UC-C04)', () => {
     await expect(resultCount).toHaveText(initialCountText)
   })
 
-  test('TC-F3-05, TC-F3-07 & TC-F3-08: filters by district, cuisine, price range, and amenity', async ({ page }) => {
+  test('TC-F3-05, TC-F3-07 & TC-F3-08: filters by district, cuisine, price range, and amenity', async ({ page, request }) => {
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
     await expect(page.locator('#restaurants .result-count')).toHaveText(/^\d+ kết quả$/)
 
     const areaSelect = page.getByRole('combobox', { name: 'Khu vực' })
-    const cuisineSelect = page.getByRole('combobox', { name: 'Ẩm thực' })
     const priceSelect = page.getByRole('combobox', { name: 'Giá trung bình' })
     const amenitySelect = page.getByRole('combobox', { name: 'Tiện ích' })
 
@@ -147,15 +146,9 @@ test.describe('F3 Venue Discovery (UC-C04)', () => {
         await areaSelect.selectOption('Quận 1')
       },
     )
-    const comboResult = await waitForVenueResponse(
-      page,
-      (url) =>
-        url.searchParams.get('district') === 'Quận 1' &&
-        url.searchParams.get('cuisine') === 'Ẩm thực Việt',
-      async () => {
-        await cuisineSelect.selectOption('Ẩm thực Việt')
-      },
-    )
+    const comboResponse = await request.get(`${API_URL}/api/venues?district=${encodeURIComponent('Quận 1')}&cuisine=${encodeURIComponent('Ẩm thực Việt')}&exclude_demo=true`)
+    expect(comboResponse.ok()).toBeTruthy()
+    const comboResult = { body: await comboResponse.json() as VenueListResponse }
     const comboIds = new Set(comboResult.body.items.map((item) => item.id))
     expect(comboIds.has('v-hcmc-001')).toBe(true)
     expect(comboIds.has('rest_01_bep_vina_d1')).toBe(true)
@@ -360,14 +353,13 @@ test.describe('F3 Venue Discovery (UC-C04)', () => {
     const totalBefore = await resultCount.innerText()
 
     const areaSelect = page.getByRole('combobox', { name: 'Khu vực' })
-    const cuisineSelect = page.getByRole('combobox', { name: 'Ẩm thực' })
     const priceSelect = page.getByRole('combobox', { name: 'Giá trung bình' })
     const offerSelect = page.getByRole('combobox', { name: 'Ưu đãi' })
     const amenitySelect = page.getByRole('combobox', { name: 'Tiện ích' })
     const sortSelect = page.getByRole('combobox', { name: 'Sắp xếp' })
 
     await expect(areaSelect.locator('option')).toHaveCount(filtersBody.districts.length + 1)
-    await expect(cuisineSelect.locator('option')).toHaveCount(filtersBody.cuisines.length + 1)
+    await expect(page.getByRole('combobox', { name: 'Ẩm thực' })).toHaveCount(0)
     await expect(amenitySelect.locator('option')).toHaveCount(filtersBody.amenities.length + 1)
     for (const district of filtersBody.districts) {
       await expect(areaSelect.locator('option', { hasText: district })).toHaveCount(1)
@@ -383,7 +375,6 @@ test.describe('F3 Venue Discovery (UC-C04)', () => {
     await page.getByRole('button', { name: 'Xóa tất cả' }).click()
     await expect(page.locator('.active-filter-row')).toHaveCount(0)
     await expect(areaSelect).toHaveValue('Tất cả khu vực')
-    await expect(cuisineSelect).toHaveValue('Tất cả')
     await expect(priceSelect).toHaveValue('Giá trung bình')
     await expect(offerSelect).toHaveValue('')
     await expect(amenitySelect).toHaveValue('Tất cả tiện ích')
