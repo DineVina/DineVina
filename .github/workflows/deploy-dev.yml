@@ -52,6 +52,8 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
+          cache-from: type=gha,scope=deploy-dev-${{ matrix.name }}
+          cache-to: type=gha,scope=deploy-dev-${{ matrix.name }},mode=max,ignore-error=true
           tags: ghcr.io/${{ steps.repo.outputs.name }}-${{ matrix.name }}:${{ github.sha }}
 
   deploy:

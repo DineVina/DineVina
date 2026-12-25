@@ -28,6 +28,8 @@ The tunnel must already be running and attached to the Compose network before th
 
 The deployment workflow uses its short-lived `GITHUB_TOKEN` with `packages: read` to authenticate to GHCR on the VPS. The rollout stores Docker credentials in a temporary, private directory and removes it on exit. Ensure the API package is linked to this repository and accessible to its Actions token. For manual operations outside Actions, the deployment user can separately authenticate with a classic PAT limited to `read:packages`; never commit or log the token. Retain both current and previous SHA tags in GHCR.
 
+The dev publish job stores BuildKit layers in the GitHub Actions cache, scoped per image. After the first successful build populates the cache, later builds can reuse the dependency installation layer when its inputs and base image are unchanged; cache eviction or changes to those inputs cause a rebuild. Cache export failure does not block a release. Check the publish log for a `CACHED` pip install step to confirm a hit. Cached dependencies are not automatically refreshed: update dependency inputs or the base image deliberately when needed. This cache does not remove old images on EC2; monitor `df -h` and `docker system df` and retain the active and rollback images when cleaning up.
+
 Production startup runs demo seeds but does not create tables. Before replacing the API, CD verifies the existing schema baseline and runs pending database migrations from the same image. See the [migration guide](../backend/migrations/README.md) for bootstrap, compatibility, and recovery.
 
 ## 2. Configure GitHub
