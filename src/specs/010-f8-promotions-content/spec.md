@@ -1,6 +1,6 @@
 # F8 — Promotions and Editorial Content: Feature Specification
 
-**Status:** Ratified for implementation (#107). **Trace:** FR-8.1–8.4, UC-P10, UC-A03, UC-C07. **Related:** #107 (replaces #78), #80, #59, #58, #53.
+**Status:** Implemented & Verified (ratified for `#107`; post-ratification hardening via PR `#156`). **Trace:** FR-8.1–8.4, UC-P10, UC-A03, UC-C07. **Related:** #107 (replaces #78), #80, #59, #58, #53, [docs/f8-promotions.md](../../../docs/f8-promotions.md), [docs/moderation-suspended-state-invariants.md](../../../docs/moderation-suspended-state-invariants.md), [docs/test-cases/f8-promotions.md](../../../docs/test-cases/f8-promotions.md).
 **Decisions (2026-12-18 / 2026-12-19):**
 1. Partner submissions require administrator approval before publication; menu edits remain direct under F4.
 2. Partner creation saves a `draft` revision first, then an explicit **"Gửi duyệt" (submit)** action transitions that revision to `pending`.
@@ -59,3 +59,7 @@ Pending, draft, rejected, upcoming (`now < starts_at`), expired (`now >= ends_at
 ## Boundaries
 
 F1 owns authentication/portal boundaries (`ActorContext`, signed session cookie/Bearer token), F2 owns venue publication (`VenueModel.status == "approved"`), F3 consumes eligible public `active_promotions` in venue discovery/detail, F4 manages menu items directly. Automatic promo-code redemption at reservation/checkout and marketing email/push delivery are out of scope.
+
+## Post-ratification notes (reconciled 2026-12-26)
+
+- **Suspended promotion withdrawal guard (PR `#156`):** Partners cannot withdraw promotions that have been suspended by an administrator ([docs/moderation-suspended-state-invariants.md](../../../docs/moderation-suspended-state-invariants.md)).

@@ -7,3 +7,4 @@
 - [x] F1-T05 Wire frontend adapters (`customerAuth.ts`, `partnerAuth.ts`, `adminAuth.ts`), `authApi.ts`, and `ProfileModal.tsx`; remove `X-User-*` headers and `demoCustomerId`.
 - [x] F1-T06 Migrate backend tests + E2E specs to real DB-backed auth and add `test_f1_auth.py`.
 - [x] F1-T07 Write ADR 0005, `docs/f1-account-auth.md`, and `docs/test-cases/f1-account-auth.md`.
+- [x] F1-T08 Add email ownership verification (`backend/app/email_verification.py`, `0006_f1_email_verification.sql`, ADR 0006), sign-up confirm-password check (PR `#229`), and SMTP/reset-token recovery hardening (PR `#237`), covered by `test_email_verification.py`, `tests-e2e/email-verification.spec.ts`, `tests-e2e/f1-reset-password.spec.ts`, and `tests-e2e/password-confirm.spec.ts`.

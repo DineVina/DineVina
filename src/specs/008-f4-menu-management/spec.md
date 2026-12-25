@@ -1,6 +1,6 @@
 # F4 — Menu Management and Viewing: Feature Specification
 
-**Status:** Ratified for implementation (#105). **Trace:** FR-4.1–4.2, UC-P03, UC-C06. **Related:** #105 (replaces #87). Decision 2026-12-18: authorized partner menu edits publish directly; promotions/editorial require moderation (F8). Decision 2026-12-19: `price_vnd >= 0` (non-negative integer VND; `0` allowed, negative or fractional VND rejected).
+**Status:** Implemented & Verified (ratified for `#105`). **Trace:** FR-4.1–4.2, UC-P03, UC-C06. **Related:** #105 (replaces #87), [docs/f4-menu-management.md](../../../docs/f4-menu-management.md), [docs/test-cases/f4-menu-management.md](../../../docs/test-cases/f4-menu-management.md). Decision 2026-12-18: authorized partner menu edits publish directly; promotions/editorial require moderation (F8). Decision 2026-12-19: `price_vnd >= 0` (non-negative integer VND; `0` allowed, negative or fractional VND rejected).
 
 ## Behavior
 

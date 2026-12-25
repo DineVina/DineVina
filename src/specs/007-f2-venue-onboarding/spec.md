@@ -1,6 +1,6 @@
 # F2 — Venue Onboarding and Moderation: Feature Specification
 
-**Status:** Ratified for implementation (#104). **Trace:** FR-2.1–2.5, UC-P02, UC-A01–A02; partner registration UC-P01 belongs to F1. **Related:** #104 (replaces #84), #109. [Vision and use cases](https://huggingface.co/datasets/DineVina/DineVina-artifacts/tree/main/docs/PAs/PA3/fin/PA3-Group08).
+**Status:** Implemented & Verified (ratified for `#104`; post-ratification hardening via PR `#156`, `#166`, `#181`, `#188`). **Trace:** FR-2.1–2.5, UC-P02, UC-A01–A02; partner registration UC-P01 belongs to F1. **Related:** #104 (replaces #84), #109, [docs/f2-venue-onboarding.md](../../../docs/f2-venue-onboarding.md), [docs/moderation-suspended-state-invariants.md](../../../docs/moderation-suspended-state-invariants.md), [ADR 0008 (seed backfill batching)](../../../docs/adr/0008-startup-seed-backfill-batching.md). [Vision and use cases](https://huggingface.co/datasets/DineVina/DineVina-artifacts/tree/main/docs/PAs/PA3/fin/PA3-Group08).
 
 **Decisions (2026-12-18 / 2026-12-20):**
 1. Partner creates a venue profile in `draft`, edits it, and explicitly clicks **"Gửi duyệt" (`POST .../submit`)** to transition to `pending`.
@@ -47,3 +47,9 @@ Only venues with `VenueModel.status == "approved"` appear in F3 discovery (`GET 
 ## Boundaries
 
 F1 owns actor/session identity (`ActorContext`); F3 reads `VenueModel.status == "approved"` snapshots; F4 manages menu dishes; F7 owns slot availability; F8 owns promotions. Automatic business-license file upload/OCR verification is out of scope.
+
+## Post-ratification notes (reconciled 2026-12-26)
+
+- **Suspended/rejected moderation guard (PR `#156`):** Approving or returning revisions on `suspended` or `rejected` venues is blocked to preserve moderation state invariants ([docs/moderation-suspended-state-invariants.md](../../../docs/moderation-suspended-state-invariants.md)).
+- **Budget-bound synchronization (PR `#166`):** `min_budget_vnd`/`max_budget_vnd` are derived from `price_range` with forward backfill migration `backend/migrations/versions/0008_backfill_venue_budgets.sql`.
+- **Batched startup seed backfill (PR `#181`, PR `#188`):** Startup F2 revision backfill is bounded to unlinked venues and runs in bulk batches ([ADR 0008](../../../docs/adr/0008-startup-seed-backfill-batching.md), `backend/tests/test_seed_backfill.py`).
