@@ -21,6 +21,12 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .constants import (
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_TIMEOUT_SECONDS,
+)
+from .email_verification import describe_email_delivery_error
 from .models import (
     PasswordResetTokenModel,
     UserModel,
@@ -536,29 +542,36 @@ def _build_reset_url(raw_token: str) -> str:
 
 def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -> None:
     if os.getenv("PASSWORD_RESET_EMAIL_ENABLED", "").strip().lower() != "true":
-        logger.info("Password reset link generated (email disabled): %s", reset_url)
+        logger.info("Password reset email delivery is disabled.")
         return
-    sender = os.environ["SMTP_FROM"]
-    msg = EmailMessage()
-    msg["Subject"] = "DineVina: Đặt lại mật khẩu tài khoản"
-    msg["From"] = sender
-    msg["To"] = recipient
-    msg.set_content(
-        f"Xin chào {full_name},\n\n"
-        f"Bạn đã yêu cầu đặt lại mật khẩu tài khoản DineVina.\n"
-        f"Nhấn vào liên kết sau (hết hạn sau {RESET_TOKEN_TTL_MINUTES} phút):\n"
-        f"{reset_url}\n\n"
-        f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n\nDineVina"
-    )
     try:
-        with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as smtp:
+        sender = os.environ["SMTP_FROM"]
+        msg = EmailMessage()
+        msg["Subject"] = "DineVina: Đặt lại mật khẩu tài khoản"
+        msg["From"] = sender
+        msg["To"] = recipient
+        msg.set_content(
+            f"Xin chào {full_name},\n\n"
+            f"Bạn đã yêu cầu đặt lại mật khẩu tài khoản DineVina.\n"
+            f"Nhấn vào liên kết sau (hết hạn sau {RESET_TOKEN_TTL_MINUTES} phút):\n"
+            f"{reset_url}\n\n"
+            f"Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n\nDineVina"
+        )
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
             smtp.ehlo()
             smtp.starttls(context=ssl.create_default_context())
             smtp.ehlo()
             smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
             smtp.send_message(msg)
-    except (OSError, smtplib.SMTPException, KeyError):
-        logger.warning("Password reset email delivery failed.")
+    except (OSError, smtplib.SMTPException, KeyError, ValueError) as exc:
+        logger.warning(
+            "Password reset email delivery failed (%s).",
+            describe_email_delivery_error(exc),
+        )
+
+
+def _is_postgresql(db: Session) -> bool:
+    return db.bind is not None and db.bind.dialect.name == "postgresql"
 
 
 def request_password_reset(db: Session, email_raw: str) -> str | None:
@@ -570,19 +583,24 @@ def request_password_reset(db: Session, email_raw: str) -> str | None:
     email = normalize_email(email_raw)
     if not email or not EMAIL_RE.match(email):
         return None
-    user = db.scalar(
-        select(UserModel).where(UserModel.email == email, UserModel.status == "active")
+    use_for_update = _is_postgresql(db)
+    user_stmt = select(UserModel).where(
+        UserModel.email == email, UserModel.status == "active"
     )
+    if use_for_update:
+        user_stmt = user_stmt.with_for_update()
+    user = db.scalar(user_stmt)
     if user is None:
         return None
 
     now = datetime.now(UTC)
-    existing = db.scalars(
-        select(PasswordResetTokenModel).where(
-            PasswordResetTokenModel.user_id == user.id,
-            PasswordResetTokenModel.used_at.is_(None),
-        )
-    ).all()
+    existing_stmt = select(PasswordResetTokenModel).where(
+        PasswordResetTokenModel.user_id == user.id,
+        PasswordResetTokenModel.used_at.is_(None),
+    )
+    if use_for_update:
+        existing_stmt = existing_stmt.with_for_update()
+    existing = db.scalars(existing_stmt).all()
     for row in existing:
         row.used_at = now
 
@@ -616,27 +634,36 @@ def reset_password_with_token(
             },
         )
     token_hash = _hash_reset_token(cleaned)
-    record = db.scalar(
-        select(PasswordResetTokenModel).where(
+    user_id = db.scalar(
+        select(PasswordResetTokenModel.user_id).where(
             PasswordResetTokenModel.token_hash == token_hash
         )
     )
+    use_for_update = _is_postgresql(db)
+    # Lock the user row first, matching request_password_reset's lock order.
+    user: UserModel | None = None
+    record: PasswordResetTokenModel | None = None
+    if user_id:
+        user_stmt = select(UserModel).where(UserModel.id == user_id)
+        if use_for_update:
+            user_stmt = user_stmt.with_for_update()
+        user = db.scalar(user_stmt)
+        if user is not None:
+            record_stmt = select(PasswordResetTokenModel).where(
+                PasswordResetTokenModel.token_hash == token_hash
+            )
+            if use_for_update:
+                record_stmt = record_stmt.with_for_update()
+            record = db.scalar(record_stmt)
+
     now = datetime.now(UTC)
     if (
         record is None
         or record.used_at is not None
         or _ensure_utc(record.expires_at) <= now
+        or user is None
+        or user.status != "active"
     ):
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "INVALID_RESET_TOKEN",
-                "message": "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.",
-            },
-        )
-
-    user = db.get(UserModel, record.user_id)
-    if user is None or user.status != "active":
         raise HTTPException(
             status_code=400,
             detail={

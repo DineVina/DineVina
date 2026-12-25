@@ -3,15 +3,17 @@ from __future__ import annotations
 import json
 import time
 import urllib.error
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
+from threading import Event
 from uuid import uuid4
 
 from app import recommendation_service
 from app.database import SessionLocal
 from app.main import app, ensure_db_seeded
-from app.models import VenueModel
+from app.models import ReservationModel, VenueAvailabilitySettingsModel, VenueModel
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 client = TestClient(app)
 VN_TZ = timezone(timedelta(hours=7))
@@ -167,10 +169,75 @@ def test_f9_excludes_unapproved_and_dynamic_pending_venues() -> None:
                 db.commit()
 
 
+def test_f9_uses_f7_defaults_without_creating_availability_settings(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "false")
+    venue_id = f"v-f9-no-settings-{uuid4().hex[:8]}"
+    with SessionLocal() as db:
+        db.add(
+            VenueModel(
+                id=venue_id,
+                slug=venue_id,
+                name="F9 default-hours test",
+                address="Test address",
+                district="Quận 1",
+                city="TP. Hồ Chí Minh",
+                cuisine="Ẩm thực Việt",
+                price_range="200.000đ - 400.000đ/người",
+                min_budget_vnd=200000,
+                max_budget_vnd=400000,
+                max_capacity=12,
+                rating=4.5,
+                review_count=1,
+                amenities=["Sân thượng F9 test"],
+                opening_hours="18:00 - 20:00",
+                status="approved",
+                is_sample=True,
+            )
+        )
+        db.commit()
+
+    try:
+        response = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "mandatory_amenities": ["Sân thượng F9 test"],
+            },
+        )
+        assert response.status_code == 200, response.text
+        items = response.json()["items"]
+        assert [item["venue"]["id"] for item in items] == [venue_id]
+        availability = items[0]["availability_snapshot"]
+        assert availability["total_capacity"] == 12
+        assert availability["available_times"] == ["18:00", "18:30", "19:00", "19:30"]
+        with SessionLocal() as db:
+            assert db.scalar(
+                select(VenueAvailabilitySettingsModel).where(
+                    VenueAvailabilitySettingsModel.venue_id == venue_id
+                )
+            ) is None
+    finally:
+        with SessionLocal() as db:
+            venue = db.get(VenueModel, venue_id)
+            if venue is not None:
+                db.delete(venue)
+                db.commit()
+
+
 def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     ensure_db_seeded()
     # 1) v-hcmc-001 is closed on Monday (closed_days=[0])
     monday = _next_monday_date()
+    with SessionLocal() as db:
+        venue = db.get(VenueModel, "v-hcmc-001")
+        assert venue is not None
+        availability = recommendation_service._batch_calculate_availability(db, [venue], monday, 4)
+        assert availability[venue.id].closed_reason == "Nhà hàng đóng cửa vào ngày này."
+        assert availability[venue.id].slots == []
     monday_resp = client.post(
         "/api/recommendations",
         json={
@@ -188,7 +255,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
     }
 
     # 2) v-hcmc-001 has blocked slot day_offset=3 from 14:00 to 16:00 (when not Monday)
-    day3 = date.today() + timedelta(days=3)
+    day3 = datetime.now(VN_TZ).date() + timedelta(days=3)
     if day3.weekday() != 0:
         block_resp = client.post(
             "/api/recommendations",
@@ -206,15 +273,39 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             item["venue"]["id"] for item in block_resp.json()["items"]
         }
 
-    # 3) v-hcmc-001 has 24 capacity minus 10 occupied at day_offset=1 18:00 -> 14 left
-    day1 = date.today() + timedelta(days=1)
-    if day1.weekday() != 0:
+
+
+def test_f9_respects_live_capacity() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date(30)
+    reservation_id = f"f9-capacity-{uuid4().hex}"
+    now = datetime.now(UTC)
+    with SessionLocal() as db:
+        db.add(ReservationModel(
+            id=reservation_id,
+            reservation_code=f"F9{uuid4().hex[:16]}",
+            venue_id="v-hcmc-001",
+            customer_id=reservation_id,
+            customer_name="F9 capacity test",
+            customer_phone="0900000000",
+            reserved_date=target_date,
+            reserved_time="18:00",
+            party_size=10,
+            status="Confirmed",
+            response_deadline=now + timedelta(hours=1),
+            cancellation_deadline=now + timedelta(days=1),
+            created_at=now,
+            updated_at=now,
+        ))
+        db.commit()
+
+    try:
         fit_resp = client.post(
             "/api/recommendations",
             json={
                 "consent_granted": True,
                 "party_size": 10,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -233,7 +324,7 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
             json={
                 "consent_granted": True,
                 "party_size": 15,
-                "reserved_date": day1.isoformat(),
+                "reserved_date": target_date,
                 "reserved_time": "18:00",
                 "district": "Quận 1",
                 "limit": 20,
@@ -243,6 +334,13 @@ def test_f9_respects_f7_closed_days_blocked_slots_and_live_capacity() -> None:
         assert "v-hcmc-001" not in {
             item["venue"]["id"] for item in over_resp.json()["items"]
         }
+
+    finally:
+        with SessionLocal() as db:
+            reservation = db.get(ReservationModel, reservation_id)
+            if reservation is not None:
+                db.delete(reservation)
+                db.commit()
 
 
 def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
@@ -265,10 +363,73 @@ def test_f9_deterministic_ordering_and_natural_language_parsing() -> None:
     assert parsed["party_size"] == 8
     assert parsed["reserved_time"] == "19:00"
     assert parsed["district"] == "Quận 1"
+    assert parsed["cuisine"] is None
     assert parsed["occasion"] == "Sinh nhật"
     assert "Phòng riêng" in parsed["amenities"]
     assert first["items"][0]["venue"]["id"] in ("v-hcmc-001", "v-hcmc-007")
     assert first["items"][0]["explanation"]
+
+
+def test_f9_natural_query_does_not_leak_full_sentence_into_district_or_cuisine() -> None:
+    ensure_db_seeded()
+    target_date = _future_non_monday_date()
+
+    # Exact dish + district + amenity query with no explicit cuisine alias
+    wagyu_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Tối 19:00 tìm quán có Phở bò Wagyu cho 4 người ở Quận 1 có phòng riêng",
+        },
+    )
+    assert wagyu_resp.status_code == 200
+    wagyu = wagyu_resp.json()
+    assert wagyu["parsed_intent"]["district"] == "Quận 1"
+    assert wagyu["parsed_intent"]["cuisine"] is None
+    assert wagyu["f3_fallback_filters"]["cuisine"] is None
+    assert wagyu["relaxed_constraints"] == []
+    assert wagyu["items"][0]["venue"]["id"] == "v-hcmc-001"
+    assert wagyu["items"][0]["score_breakdown"]["cuisine_score"] == 15.0
+
+    # Dish-only query with neither district nor cuisine alias
+    dish_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 2,
+            "reserved_date": target_date,
+            "reserved_time": "12:00",
+            "natural_query": "Tìm quán có Mì Quảng tầm 150k",
+        },
+    )
+    assert dish_resp.status_code == 200
+    dish = dish_resp.json()
+    assert dish["parsed_intent"]["district"] is None
+    assert dish["parsed_intent"]["cuisine"] is None
+    assert dish["f3_fallback_filters"]["district"] is None
+    assert dish["f3_fallback_filters"]["cuisine"] is None
+    assert dish["relaxed_constraints"] == []
+    assert dish["items"][0]["venue"]["id"] == "v-hcmc-008"
+
+    # Explicit cuisine keyword inside natural_query still matches canonically
+    cua_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": target_date,
+            "reserved_time": "19:00",
+            "natural_query": "Muốn ăn Cua Cà Mau",
+        },
+    )
+    assert cua_resp.status_code == 200
+    cua = cua_resp.json()
+    assert cua["parsed_intent"]["district"] is None
+    assert cua["parsed_intent"]["cuisine"] == "Hải sản"
+    assert cua["items"][0]["venue"]["id"] == "v-hcmc-003"
 
 
 def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
@@ -364,6 +525,75 @@ def test_f9_llm_failure_timeout_and_ungrounded_fallback_under_500ms(
     assert resp_ok.status_code == 200
     assert resp_ok.json()["explanation_mode"] == "llm_grounded"
     assert resp_ok.json()["fallback_used"] is False
+
+
+def test_f9_provider_wall_wait_is_bounded_when_transport_blocks(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_API_KEY", "fixture-key")
+    monkeypatch.setenv("F9_LLM_TIMEOUT_SECONDS", "0.1")
+    provider_started = Event()
+    release_provider = Event()
+
+    def slow_urlopen(*_args, **_kwargs):
+        provider_started.set()
+        release_provider.wait(timeout=10)
+        raise TimeoutError("Simulated stalled transport")
+
+    monkeypatch.setattr(recommendation_service.urllib.request, "urlopen", slow_urlopen)
+    started = time.perf_counter()
+    try:
+        response = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+            },
+        )
+        assert provider_started.is_set()
+        assert time.perf_counter() - started < 5
+        assert response.status_code == 200
+        assert response.json()["fallback_reason"] == "llm_provider_unavailable"
+        assert response.json()["items"]
+    finally:
+        release_provider.set()
+
+
+def test_f9_grounded_llm_explanation_allows_reserved_date_parts(monkeypatch) -> None:
+    ensure_db_seeded()
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_API_KEY", "dummy-test-key")
+    reserved_date = _future_non_monday_date()
+
+    def _dated_llm(candidates, intent):
+        return {
+            c.venue.id: (
+                f"{c.venue.name} tại {c.venue.district} phù hợp cho "
+                f"{intent.party_size} khách ngày {intent.reserved_date} "
+                f"lúc {c.recommended_slot.time}."
+            )
+            for c in candidates
+        }
+
+    monkeypatch.setattr(recommendation_service, "_call_llm_provider", _dated_llm)
+    resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "party_size": 4,
+            "reserved_date": reserved_date,
+            "reserved_time": "19:00",
+            "district": "Quận 1",
+            "limit": 1,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["explanation_mode"] == "llm_grounded"
+    assert body["fallback_used"] is False
+    assert reserved_date in body["items"][0]["explanation"]
 
 
 def test_f9_offline_evaluation_30_scenarios() -> None:
@@ -525,3 +755,83 @@ def test_f9_empty_env_base_url_falls_back_to_default_gemini_url(monkeypatch) -> 
     assert "key=" not in str(captured["url"])
     assert captured["timeout"] == 2.0
     assert resp.json()["explanation_mode"] == "llm_grounded"
+
+
+def test_f9_llm_fallback_logs_structured_fields_without_secrets(
+    monkeypatch,
+    caplog,
+) -> None:
+    import logging
+
+    ensure_db_seeded()
+    secret_key = "super-secret-do-not-log-123"
+    private_query = "Tối 19:00 đi ăn Quận 1 riêng tư tên khách test"
+    monkeypatch.setenv("F9_LLM_ENABLED", "true")
+    monkeypatch.setenv("F9_LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("F9_LLM_MODEL", "gemini-test-model")
+    monkeypatch.setenv("F9_LLM_API_KEY", secret_key)
+
+    def _fail_http(*_args, **_kwargs):
+        raise urllib.error.HTTPError(
+            url="https://generativelanguage.googleapis.com/v1beta/models/gemini-test-model:generateContent",
+            code=404,
+            msg="Not Found",
+            hdrs=None,  # type: ignore[arg-type]
+            fp=None,
+        )
+
+    monkeypatch.setattr(recommendation_service, "_call_llm_provider", _fail_http)
+    with caplog.at_level(logging.WARNING, logger="app.recommendation_service"):
+        resp = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "district": "Quận 1",
+                "natural_query": private_query,
+                "limit": 1,
+            },
+        )
+    assert resp.status_code == 200
+    assert resp.json()["fallback_reason"] == "llm_provider_unavailable"
+    log_text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "reason=llm_provider_unavailable" in log_text
+    assert "provider=gemini" in log_text
+    assert "model=gemini-test-model" in log_text
+    assert "error_type=HTTPError" in log_text
+    assert "http_status=404" in log_text
+    assert "db_latency_ms=" in log_text
+    assert "llm_latency_ms=" in log_text
+    assert secret_key not in log_text
+    assert private_query not in log_text
+
+    # Also verify ungrounded output warning logs without secrets or raw query
+    caplog.clear()
+    monkeypatch.setattr(
+        recommendation_service,
+        "_call_llm_provider",
+        lambda candidates, _intent: {c.venue.id: f"{c.venue.name} giảm 99%." for c in candidates},
+    )
+    with caplog.at_level(logging.WARNING, logger="app.recommendation_service"):
+        resp_ug = client.post(
+            "/api/recommendations",
+            json={
+                "consent_granted": True,
+                "party_size": 4,
+                "reserved_date": _future_non_monday_date(),
+                "reserved_time": "19:00",
+                "district": "Quận 1",
+                "natural_query": private_query,
+                "limit": 1,
+            },
+        )
+    assert resp_ug.status_code == 200
+    assert resp_ug.json()["fallback_reason"] == "llm_ungrounded_output"
+    ug_log = "\n".join(r.getMessage() for r in caplog.records)
+    assert "reason=llm_ungrounded_output" in ug_log
+    assert "db_latency_ms=" in ug_log
+    assert "llm_latency_ms=" in ug_log
+    assert secret_key not in ug_log
+    assert private_query not in ug_log

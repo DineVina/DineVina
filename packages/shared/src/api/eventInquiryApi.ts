@@ -1,3 +1,4 @@
+import { SERVICE_TIME_SLOTS } from '../constants'
 import { buildBearerHeader } from './authApi'
 import { apiFetch } from './client'
 
@@ -119,11 +120,7 @@ export class EventApiError extends Error {
   }
 }
 
-export const EVENT_TIME_SLOTS: string[] = Array.from({ length: 48 }, (_, idx) => {
-  const hour = String(Math.floor(idx / 2)).padStart(2, '0')
-  const minute = idx % 2 === 0 ? '00' : '30'
-  return `${hour}:${minute}`
-})
+export const EVENT_TIME_SLOTS = SERVICE_TIME_SLOTS
 
 export const EVENT_END_TIME_SLOTS: string[] = [...EVENT_TIME_SLOTS.slice(1), '24:00']
 

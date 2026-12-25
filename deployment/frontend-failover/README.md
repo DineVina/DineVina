@@ -3,7 +3,7 @@
 > Historical deployment snapshot: the customer portal now uses [dinevina.duckdns.org](https://dinevina.duckdns.org/). The older hostname references below describe the configuration observed in December 2026 and should not be used as current setup instructions.
 
 The architecture and tradeoffs are recorded in [ADR.md](ADR.md). Remaining
-availability work is tracked in [issue #67](https://github.com/nhankun2006/DineVina/issues/67).
+availability work is tracked in [ADR 0010](../../docs/adr/0010-availability-scope-and-recovery.md).
 
 The intended hostname is `dinevina-demo.duckdns.org`. On 2026-12-16 it did not
 resolve from the operator's environment; HTTPS succeeded when explicitly mapped

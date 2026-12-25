@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 export default function ReservationDialog({
@@ -18,7 +18,8 @@ export default function ReservationDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
+  // Layout effect: đóng <dialog> trước khi React gỡ khỏi trang để trình duyệt trả focus về nút đã mở.
+  useLayoutEffect(() => {
     const element = dialog.current
     if (!element || !visible) return
     if (!element.open) element.showModal()
@@ -37,7 +38,12 @@ export default function ReservationDialog({
         if (!busy) onClose()
       }}
       onMouseDown={(event) => {
-        if (event.target === dialog.current && !busy) onClose()
+        if (event.target !== dialog.current || busy) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        if (
+          event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom
+        ) onClose()
       }}
     >
       <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">

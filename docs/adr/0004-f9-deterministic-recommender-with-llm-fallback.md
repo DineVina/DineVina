@@ -14,6 +14,9 @@ At the same time, Vision NFRs (`AI-01`, `AI-02`, `PRIV-01`) and `src/specs/011-f
 
 ## Decision
 
+The parser and canonicalizer described below retain Vietnamese/English aliases for legacy data compatibility. The product language decision and current demo seed behavior are documented in [ADR 0007](0007-f3-bilingual-filter-taxonomy.md): the supported interface and F9 customer experience use Vietnamese.
+
+
 1. **Deterministic Eligibility + Multi-Attribute Scoring as the Authoritative Core (`backend/app/recommendation_service.py`):**
    - **Hard constraints (never relaxed):** `VenueModel.status == "approved"`, `VenueModel.max_capacity >= party_size`, live F7 slot/capacity verification via `calculate_public_availability(db, venue_id, reserved_date, party_size)`, and any user-marked `mandatory_amenities`.
    - **Deterministic Vietnamese/English intent parser & canonicalizer:** Normalizes mixed Vietnamese/English fixture labels (`Quận 1` / `District 1`, `Ẩm thực Việt` / `Vietnamese`, `Phòng riêng` / `Private Room`, etc.) and extracts structured intent (`party_size`, `reserved_date`, `reserved_time`, `district`, `cuisine`, `budget`, `occasion`, `amenities`, `dish_keywords`) from `natural_query` without requiring an external LLM call.
@@ -21,7 +24,7 @@ At the same time, Vision NFRs (`AI-01`, `AI-02`, `PRIV-01`) and `src/specs/011-f
    - **Explicit progressive soft-constraint relaxation (`AF-1`) & F3 fallback (`AF-2`):** If no eligible venue matches all soft criteria, soft tiers are relaxed one at a time and disclosed in `relaxed_constraints[]`; if zero venues satisfy hard constraints, `f3_fallback_filters` and nearby `suggested_times[]` guide the user to F3 manual discovery.
 
 2. **Optional Grounded External LLM Explainer with `< 500 ms` Rule-Based Fallback (`AF-3`):**
-   - When `F9_LLM_ENABLED=true` and an API key (`F9_LLM_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`) is provided via `.env`, the backend uses stdlib `urllib.request` (zero new runtime dependencies in `requirements.txt`) with `F9_LLM_TIMEOUT_SECONDS` (default `2.0 s`) to ask Gemini or an OpenAI-compatible model to polish the 1–2 sentence Vietnamese reasons strictly from a verified JSON fact table.
+   - When `F9_LLM_ENABLED=true` and an API key (`F9_LLM_API_KEY`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`) is provided via `.env`, the backend uses stdlib `urllib.request` (zero new runtime dependencies in `requirements.txt`) with `F9_LLM_TIMEOUT_SECONDS` (default and capped at `2.0 s`) to ask Gemini or an OpenAI-compatible model to polish the 1–2 sentence Vietnamese reasons strictly from a verified JSON fact table.
    - Every LLM-generated explanation passes `_is_grounded_explanation()` (rejecting HTML/oversized output and any numeric claim absent from verified venue/slot columns). On timeout, HTTP/network failure, missing key, or ungrounded output, the service immediately returns deterministic rule-based explanations (`explanation_mode = "rule_based_fallback"`) in `< 500 ms`.
 
 3. **Zero PII Persistence & Explicit Session Consent (`PRIV-01`):**

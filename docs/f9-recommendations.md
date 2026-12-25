@@ -22,20 +22,23 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 - **Dịp, tiện ích & món ăn F4 (`20` điểm):** khớp dịp (`Gia đình`, `Sinh nhật`, `Hẹn hò`, `Tiếp khách`, `Đặt tiệc`), tiện ích (`Phòng riêng`, `Chỗ đậu ô tô`, ...) và món ăn khả dụng (`DishModel.deleted_at IS NULL AND is_available = true`).
 - **Chất lượng & ưu đãi khung giờ (`10` điểm):** `rating` đã duyệt (`<= 8` điểm) + `discount_percent > 0` (`+2` điểm).
 - **Tie-breaker ổn định:** `(-total_score, -len(matched_attributes), -rating, -review_count, venue_id)`.
+- **Trích xuất `natural_query`:** Chỉ ánh xạ khu vực (`district`) và ẩm thực (`cuisine`) khi câu mô tả khớp alias chuẩn hóa theo ranh giới từ; không gán nguyên câu mô tả chưa khớp vào `parsed_intent` hay `f3_fallback_filters` (tránh phạt điểm ẩm thực và báo nới lỏng sai).
 
 ## 3. Cơ chế Fallback & LLM tùy chọn
 
 1. **Nới lỏng tiêu chí mềm (`AF-1`):** Nếu `0` quán khớp đồng thời mọi tiêu chí mềm, hệ thống nới dần theo thứ tự (`từ khóa món/mô tả` → `dịp & tiện ích` → `ngân sách` → `ẩm thực` → `khu vực`) trong khi giữ nguyên ràng buộc cứng và liệt kê rõ trong `relaxed_constraints[]`.
 2. **Không có kết quả (`AF-2`):** Trả `items = []`, `fallback_used = true`, `fallback_reason = "no_eligible_venues"`, gợi ý khung giờ lân cận (`suggested_times`) và `f3_fallback_filters` để chuyển sang F3 (`UC-C04`).
 3. **LLM tùy chọn & Rule-based Fallback (`AF-3`):**
-   - Cấu hình qua `.env`: `F9_LLM_ENABLED`, `F9_LLM_PROVIDER` (`gemini` hoặc `openai`), `F9_LLM_MODEL`, `F9_LLM_API_KEY`, `F9_LLM_TIMEOUT_SECONDS` (mặc định `2.0s`, gửi Gemini key qua header `x-goog-api-key`, biến rỗng `""` tự fallback về giá trị mặc định). Không commit key thật.
-   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
+   - Cấu hình qua `.env`: `F9_LLM_ENABLED`, `F9_LLM_PROVIDER` (`gemini` hoặc `openai`), `F9_LLM_MODEL`, `F9_LLM_API_KEY`, `F9_LLM_TIMEOUT_SECONDS` (mặc định và giới hạn tối đa `2.0s`, gửi Gemini key qua header `x-goog-api-key`, biến rỗng `""` tự fallback về giá trị mặc định). Không commit key thật.
+   - Kết quả từ LLM bắt buộc qua kiểm tra grounding số liệu (`_is_grounded_explanation`); tập số được phép gồm số liệu nhà hàng/slot đã duyệt cùng các tham số yêu cầu (`party_size`, `reserved_date`, khung giờ/slot). Nếu thiếu key, lỗi mạng, timeout hoặc LLM bịa số liệu, backend tự động fallback `< 500 ms` sang template xác định (`explanation_mode = "rule_based_fallback"`).
+   - Logging quan sát qua `logging.getLogger(__name__)`: ghi `provider`, `model`, `error_type`, `http_status` (nếu là `urllib.error.HTTPError`), `db_latency_ms` và `llm_latency_ms` khi fallback/thành công để kiểm tra nhanh trên `docker compose logs`; không ghi API key, prompt thô hay `natural_query` (`PRIV-01`).
 
 ## 4. API Endpoints & Giao diện (`apps/web`)
 
 - `GET /api/recommendations/options` — Trả danh sách khu vực, ẩm thực, tiện ích, dịp và biên ngân sách/sức chứa từ các quán đã duyệt.
 - `POST /api/recommendations` — Nhận `RecommendationRequestIn`, trả `RecommendationResponseOut` kèm `items[]` (thứ hạng, điểm, `score_breakdown`, `explanation`, `factual_badges`, `availability_snapshot`, `recommended_slot`) và `f3_fallback_filters`.
-- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách.
+- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách. Khi chuyển sang tìm kiếm F3 (`applyF3Fallback`), giao diện giữ nguyên ngày (`reserved_date`), giờ (`reserved_time`) và số khách đã chọn cùng bộ lọc gần nhất.
+- Có thể sử dụng thanh cuộn trong hộp trợ lý mà không đóng hộp hoặc mất dữ liệu đã nhập; bấm vùng nền bên ngoài, nút đóng hoặc Escape để đóng hộp.
 
 ## 5. Bộ dữ liệu đánh giá & Lệnh kiểm tra
 
@@ -50,3 +53,49 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests/test_f9_recommendations.py -v
 ./scripts/frontend.sh build
 ./scripts/frontend.sh test:e2e
 ```
+
+
+## BUG-F9-01 - thời gian phản hồi trên catalog lớn
+
+Khi catalog có nhiều nhà hàng chưa được cấu hình lịch, đường đọc F9 từng
+tạo và commit cấu hình F7 cùng bảy ngày hoạt động cho từng nhà hàng.
+Lượt chạy đầu phải đợi các truy vấn và thao tác ghi đó trước khi chờ
+provider. Mặc định provider cũ chờ tới 5 giây cho một thao tác socket.
+
+F9 dùng trực tiếp cùng sức chứa và giờ mặc định của F7 cho nhà hàng chưa
+có cấu hình. F7 vẫn lưu cấu hình theo luồng quản lý hiện có. F9 xử lý
+hết hạn trước khi tải catalog để commit của bước đó không làm hết hạn
+các đối tượng ORM vừa tải. Dịch vụ giới hạn thời gian chờ tổng cho cuộc
+gọi provider ở 2 giây. Tối đa bốn cuộc gọi dùng pool; khi pool bận, API
+trả lời theo luật ngay. Các cấu hình thời gian chờ dương nhỏ hơn 2 giây
+vẫn được áp dụng.
+
+Kiểm tra ngày 23/12/2026 trên PostgreSQL 17, hai bản sao của cùng catalog
+1.992 nhà hàng mẫu, 2 cấu hình F7 đã lưu. Gọi `POST /api/recommendations`
+qua FastAPI TestClient với 4 người, 19:00, Quận 1, ẩm thực Việt,
+200.000–450.000đ. Provider giả lập trên loopback nhận kết nối nhưng
+không phản hồi trong 12 giây. Cả hai bản cấu hình provider 5 giây để
+kiểm tra giới hạn ứng dụng.
+
+| Chỉ số | dev c9c9e4f, lượt đầu | Nhánh sửa, 3 lượt |
+| --- | ---: | ---: |
+| Thời gian trả HTTP 200 | 26,600 s | 2,541 / 2,420 / 2,416 s |
+| Thời gian đọc catalog và lịch | 21.502,61 ms | 331,74–359,09 ms |
+| Thời gian chờ provider | 5.010,06 ms | 2.000,25–2.001,00 ms |
+| Số câu SQL mỗi lượt | 25.891 | 12 |
+| Số cấu hình F7 trước và sau | 2 → 1.992 | 2 → 2 |
+
+Cả bốn lượt đều trả sáu gợi ý và `rule_based_fallback`.
+Dùng seeder `scripts/benchmarks/seed_f3_perf01.py` với `VENUE_COUNT=1992`
+trong môi trường thử, rồi tạo hai bản sao PostgreSQL trước khi gọi API.
+Đo phản hồi, đếm lệnh SQL bằng SQLAlchemy `before_cursor_execute` và
+đếm hàng trong `venue_availability_settings` trước/sau. Bộ kiểm thử
+`backend/tests/test_f9_recommendations.py` kiểm tra giá trị mặc định,
+không ghi hàng cấu hình trong luồng đề xuất và timeout khi transport
+bị treo.
+
+Đạt ngưỡng dưới 5 giây trên nhánh sửa với fixture này. Kiểm tra lại sau
+khi bản sửa được triển khai, ghi thời gian đầu-cuối và phân cách kết quả
+live với phép đo local. Số đo 9,874 giây trên web trước sửa trả HTTP 200
+kèm `llm_provider_unavailable`. Chưa có breakdown từ log của chính
+request live đó.

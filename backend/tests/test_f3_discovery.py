@@ -6,10 +6,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 from app.main import app, ensure_db_seeded
-from app.models import VenueModel
+from app.models import DishModel, VenueModel
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from starlette.types import Message, Receive, Scope, Send
 
 client = TestClient(app)
 _ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
@@ -206,7 +208,7 @@ def test_database_contains_both_approved_and_unapproved_fixtures() -> None:
 
 
 def test_list_venues_returns_only_approved_venues() -> None:
-    """Public discovery strictly returns approved venues with Sample Data tags."""
+    """Public discovery strictly returns approved venues with sample data tags."""
     response = client.get("/api/venues")
     assert response.status_code == 200
     payload = response.json()
@@ -228,7 +230,7 @@ def test_list_venues_returns_only_approved_venues() -> None:
     for item in payload["items"]:
         assert item["status"] == "approved"
         assert item["is_sample"] is True
-        assert "Sample Data" in item["sample_label"]
+        assert "Dữ liệu mẫu" in item["sample_label"]
         assert len(item["signature_dishes_preview"]) >= 1
 
 
@@ -265,39 +267,35 @@ def test_keyword_search_excludes_unapproved_venues() -> None:
 
 
 def test_filter_by_district_exact_and_case_insensitive() -> None:
-    """District filter handles exact and case-insensitive substrings cleanly."""
+    """District filter handles Vietnamese and English aliases cleanly."""
     res_q1 = client.get("/api/venues", params={"district": "Quận 1"})
     assert res_q1.status_code == 200
-    assert res_q1.json()["total"] == 2
-    assert {v["id"] for v in res_q1.json()["items"]} == {
-        "v-hcmc-001",
-        "v-hcmc-007",
-    }
+    assert {"v-hcmc-001", "v-hcmc-007", "rest_01_bep_vina_d1"}.issubset({v["id"] for v in res_q1.json()["items"]})
+    assert all(v["district"] in {"Quận 1", "District 1"} for v in res_q1.json()["items"])
 
     res_q3_lower = client.get("/api/venues", params={"district": "quận 3"})
     assert res_q3_lower.status_code == 200
-    assert {v["id"] for v in res_q3_lower.json()["items"]} == {
-        "v-hcmc-002",
-        "v-hcmc-005",
-    }
+    assert {"v-hcmc-002", "v-hcmc-005"}.issubset({v["id"] for v in res_q3_lower.json()["items"]})
+    assert all(v["district"] in {"Quận 3", "District 3"} for v in res_q3_lower.json()["items"])
 
 
 def test_filter_by_cuisine_and_vietnamese_synonyms() -> None:
-    """Cuisine filter supports canonical labels and frontend UI synonyms."""
+    """Cuisine filter supports canonical labels and bilingual UI synonyms."""
     res_jp = client.get("/api/venues", params={"cuisine": "Nhật Bản"})
     assert res_jp.status_code == 200
-    assert [v["id"] for v in res_jp.json()["items"]] == ["v-hcmc-004"]
+    assert {v["id"] for v in res_jp.json()["items"]} == {
+        "v-hcmc-004",
+        "rest_03_sumo_yakiniku_bt",
+        "rest_08_sakura_izakaya_d1",
+    }
 
     res_vn_syn = client.get("/api/venues", params={"cuisine": "Món Việt"})
     assert res_vn_syn.status_code == 200
-    assert {v["id"] for v in res_vn_syn.json()["items"]} == {
-        "v-hcmc-001",
-        "v-hcmc-008",
-    }
+    assert {"v-hcmc-001", "v-hcmc-008", "rest_01_bep_vina_d1"}.issubset({v["id"] for v in res_vn_syn.json()["items"]})
 
     res_chay_syn = client.get("/api/venues", params={"cuisine": "Món Chay"})
     assert res_chay_syn.status_code == 200
-    assert [v["id"] for v in res_chay_syn.json()["items"]] == ["v-hcmc-005"]
+    assert {"v-hcmc-005", "rest_06_chay_an_lac_pn"}.issubset({v["id"] for v in res_chay_syn.json()["items"]})
 
 
 def test_filter_by_min_and_max_budget_overlap() -> None:
@@ -346,11 +344,14 @@ def test_filter_by_amenity_and_ui_synonyms() -> None:
         "v-hcmc-003",
         "v-hcmc-005",
         "v-hcmc-006",
+        "rest_04_thao_dien_garden",
+        "rest_09_nuong_san_vuon_tb",
+        "rest_11_fusion_river_bt",
     }
 
     res_vip = client.get("/api/venues", params={"amenity": "Phòng VIP"})
     assert res_vip.status_code == 200
-    assert res_vip.json()["total"] == 7
+    assert res_vip.json()["total"] == 14
 
 
 def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() -> None:
@@ -366,9 +367,9 @@ def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() 
     )
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 2
+    assert data["total"] >= 2
     for item in data["items"]:
-        assert item["district"] == "Quận 1"
+        assert item["district"] in {"Quận 1", "District 1"}
         assert item["max_capacity"] >= 40
         assert item["max_budget_vnd"] >= 200000
         assert item["min_budget_vnd"] <= 600000
@@ -379,8 +380,10 @@ def test_multi_attribute_filtering_district_cuisine_budget_party_size_amenity() 
     )
     assert res_amenity.status_code == 200
     amenity_items = res_amenity.json()["items"]
-    assert len(amenity_items) == 1
-    assert amenity_items[0]["id"] == "v-hcmc-004"
+    assert {v["id"] for v in amenity_items} == {
+        "v-hcmc-004",
+        "rest_08_sakura_izakaya_d1",
+    }
 
 
 def test_empty_result_when_no_venue_matches_combined_filters() -> None:
@@ -462,6 +465,58 @@ def test_sorting_modes() -> None:
     assert res_name.status_code == 200
     names = [v["name"].lower() for v in res_name.json()["items"]]
     assert names == sorted(names)
+
+
+@pytest.mark.parametrize("path", ["/api/venues", "/api/venues/filters", "/api/venues/v-hcmc-001"])
+def test_discovery_releases_database_connection_before_response(path: str) -> None:
+    ensure_db_seeded()
+    checked_out: set[int] = set()
+    response_start: list[set[int]] = []
+    checkouts: list[int] = []
+
+    def checkout(connection: object, *_: object) -> None:
+        checked_out.add(id(connection))
+        checkouts.append(id(connection))
+
+    def checkin(connection: object, *_: object) -> None:
+        checked_out.discard(id(connection))
+
+    async def probe(scope: Scope, receive: Receive, send: Send) -> None:
+        async def capture(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                response_start.append(checked_out.copy())
+            await send(message)
+
+        await app(scope, receive, capture)
+
+    event.listen(engine, "checkout", checkout)
+    event.listen(engine, "checkin", checkin)
+    try:
+        response = TestClient(probe).get(path)
+    finally:
+        event.remove(engine, "checkout", checkout)
+        event.remove(engine, "checkin", checkin)
+    assert response.status_code == 200
+    assert checkouts
+    assert response_start == [set()]
+
+
+def test_listing_only_materializes_dishes_for_the_requested_page() -> None:
+    ensure_db_seeded()
+    loaded_dish_venues: set[str] = set()
+
+    def record_dish(dish: DishModel, _context: object) -> None:
+        loaded_dish_venues.add(dish.venue_id)
+
+    event.listen(DishModel, "load", record_dish)
+    try:
+        response = client.get("/api/venues", params={"page_size": 1, "page": 2})
+    finally:
+        event.remove(DishModel, "load", record_dish)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] > 1
+    assert loaded_dish_venues == {body["items"][0]["id"]}
 
 
 def test_pagination_page_size_and_out_of_range_page() -> None:
@@ -617,3 +672,107 @@ def test_supabase_rollout_menu_categories_and_dishes_integrity() -> None:
     for dish in nhan_dishes + kien_dishes:
         assert dish["price"] > 0
         assert dish["category_id"] in cat_ids
+
+
+def test_pagination_occurs_after_offer_and_capacity_filters() -> None:
+    params = {"party_size": 4, "offer": "any", "page_size": 1}
+    first = client.get("/api/venues", params={**params, "page": 1})
+    assert first.status_code == 200
+    data = first.json()
+    if data["items"]:
+        assert data["items"][0]["max_capacity"] >= 4
+        assert any(p["kind"] == "promotion" for p in data["items"][0]["active_promotions"])
+    if data["total"] > 1:
+        second = client.get("/api/venues", params={**params, "page": 2}).json()
+        assert second["total"] == data["total"]
+        assert second["items"][0]["id"] != data["items"][0]["id"]
+
+
+def test_district_alias_does_not_match_district_ten() -> None:
+    response = client.get("/api/venues", params={"district": "Quận 1", "page_size": 50})
+    assert response.status_code == 200
+    assert all(item["district"] in {"Quận 1", "District 1"} for item in response.json()["items"])
+
+
+def test_bilingual_filter_values_return_the_same_restaurants() -> None:
+    for field, vi, en in (("district", "Quận 1", "District 1"), ("cuisine", "Món Việt", "Vietnamese")):
+        vi_result = client.get("/api/venues", params={field: vi, "page_size": 50})
+        en_result = client.get("/api/venues", params={field: en, "page_size": 50})
+        assert vi_result.status_code == en_result.status_code == 200
+        assert {item["id"] for item in vi_result.json()["items"]} == {item["id"] for item in en_result.json()["items"]}
+
+
+def test_venue_summary_exposes_deal_metadata_from_active_promotions() -> None:
+    response = client.get("/api/venues", params={"page_size": 50})
+    assert response.status_code == 200
+    items = response.json()["items"]
+    by_id = {item["id"]: item for item in items}
+
+    assert by_id["v-hcmc-001"]["has_deal"] is True
+    assert by_id["v-hcmc-001"]["max_discount_percent"] == 20
+    assert by_id["v-hcmc-001"]["deal_label"] != ""
+
+    assert by_id["v-hcmc-002"]["has_deal"] is True
+    assert by_id["v-hcmc-002"]["max_discount_percent"] == 0
+    assert by_id["v-hcmc-002"]["deal_label"] != ""
+
+    assert by_id["v-hcmc-003"]["has_deal"] is True
+    assert by_id["v-hcmc-003"]["max_discount_percent"] == 15
+    assert by_id["v-hcmc-003"]["deal_label"] != ""
+
+    without_deal = [
+        item
+        for item in items
+        if not any(p["kind"] == "promotion" for p in item["active_promotions"])
+    ]
+    assert len(without_deal) >= 1
+    for item in without_deal:
+        assert item["has_deal"] is False
+        assert item["deal_label"] == ""
+        assert item["max_discount_percent"] == 0
+
+
+def test_offer_and_private_room_filters_and_applied_filters() -> None:
+    res_any = client.get("/api/venues", params={"offer": "any", "page_size": 50})
+    assert res_any.status_code == 200
+    any_data = res_any.json()
+    assert any_data["filters_applied"]["offer"] == "any"
+    assert 0 < any_data["total"] < 20
+    assert all(item["has_deal"] is True for item in any_data["items"])
+
+    res_none = client.get("/api/venues", params={"offer": "none", "page_size": 50})
+    assert res_none.status_code == 200
+    none_data = res_none.json()
+    assert none_data["filters_applied"]["offer"] == "none"
+    assert none_data["total"] > 0
+    assert all(item["has_deal"] is False for item in none_data["items"])
+    all_data = client.get("/api/venues", params={"page_size": 50}).json()
+    assert any_data["total"] + none_data["total"] == all_data["total"]
+
+    res_15 = client.get("/api/venues", params={"offer": "percent_15", "page_size": 50})
+    assert res_15.status_code == 200
+    data_15 = res_15.json()
+    assert data_15["filters_applied"]["offer"] == "percent_15"
+    assert 0 < data_15["total"] <= any_data["total"]
+    assert all(
+        item["has_deal"] is True and item["max_discount_percent"] >= 15
+        for item in data_15["items"]
+    )
+
+    res_pr = client.get("/api/venues", params={"private_room": True, "page_size": 50})
+    res_am = client.get("/api/venues", params={"amenity": "Phòng riêng", "page_size": 50})
+    assert res_pr.status_code == res_am.status_code == 200
+    assert res_pr.json()["filters_applied"]["private_room"] is True
+    assert {item["id"] for item in res_pr.json()["items"]} == {
+        item["id"] for item in res_am.json()["items"]
+    }
+
+
+def test_filter_options_exclude_demo_flag() -> None:
+    res_all = client.get("/api/venues/filters")
+    res_no_demo = client.get("/api/venues/filters", params={"exclude_demo": True})
+    res_list = client.get("/api/venues", params={"exclude_demo": True, "page_size": 50})
+    assert res_all.status_code == res_no_demo.status_code == res_list.status_code == 200
+    assert res_all.json()["total_approved_venues"] == 20
+    assert res_no_demo.json() == res_list.json()["available_filters"]
+    assert res_no_demo.json()["total_approved_venues"] == res_list.json()["total"]

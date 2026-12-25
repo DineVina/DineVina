@@ -51,6 +51,9 @@ Thumbs.db
 # Documentation is maintained outside this repository.
 /docs/
 
+# Customer-facing RAG corpus is stored in the Hugging Face dataset.
+/rag/frontend-guides/
+
 # Aider chat history and input
 .aider*
 

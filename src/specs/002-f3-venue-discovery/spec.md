@@ -4,7 +4,7 @@
 
 **Feature Branch**: `002-f3-venue-discovery`  
 **Sprint / Milestone**: PA3 (Sprint 3 — Build B2)  
-**Status**: Backend Verified (SQLite & PostgreSQL 17); Frontend Filter Alignment (#59), Load Benchmark (`PERF-01`), & F3 E2E Pending  
+**Status**: Backend & Frontend Discovery Verified (SQLite, PostgreSQL 17, PR #152/#153/#166/#178, F3 UC-C04 Playwright E2E); PERF-01 Verified Locally on PostgreSQL 17 (#148)\
 **Author**: Nguyễn Trung Kiên (`ntkien2418@clc.fitus.edu.vn`)  
 **Scope**: End-to-End Implementation of Functional Group F3 ([PA3 Vision §5.3](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md))  
 **Functional Requirements Realized**: `FR-3.1` – `FR-3.5`, `PERF-01`, `PERF-04`  
@@ -41,7 +41,7 @@ As a customer with specific dining constraints, I want to filter restaurants by 
 **Acceptance Scenarios**:
 1. **Given** approved venues across Ho Chi Minh City districts, **When** a customer filters by `district=Quận 1` and `cuisine=Ẩm thực Việt`, **Then** only approved venues matching both criteria are returned.
 2. **Given** a customer with a budget limit of `350000` VND/person (`max_budget=350000`) and a group of `40` guests (`party_size=40`), **When** the query is submitted, **Then** only approved venues with `min_budget_vnd <= 350000` and `max_capacity >= 40` are returned.
-3. **Given** a customer requiring private rooms (`amenity=Phòng riêng`), **When** the filter is applied, **Then** only approved venues containing `"Phòng riêng"` in their amenities list are returned.
+3. **Given** a customer requiring private rooms (`amenity=Phòng riêng`), **When** the filter is applied, **Then** only approved venues with the equivalent private-room amenity are returned, including legacy `"Private Room"` values.
 4. **Given** invalid numeric filter parameters (e.g., `party_size=0`, `min_budget=-50000`, or `min_budget > max_budget`), **When** the request is sent, **Then** the API returns HTTP `422 Unprocessable Entity` with a clear validation error message.
 5. **Given** the frontend initialization flow, **When** the UI requests `GET /api/venues/filters`, **Then** the API returns distinct districts, cuisines, amenities, budget bounds, and maximum capacity aggregated strictly from approved venues.
 
@@ -59,9 +59,11 @@ As a customer who selected a venue card from the discovery list, I want to open 
 ---
 
 ## 3. Non-Functional & Data Contract Invariants
+* **Product language**: Customer, partner, and administrator interfaces use Vietnamese; new demo venue and menu records use Vietnamese. Partner-authored content is displayed as supplied, not automatically translated. See [ADR 0007](../../../docs/adr/0007-f3-bilingual-filter-taxonomy.md).
+* **Legacy filter compatibility**: Explicit Vietnamese/English aliases allow existing data such as `Private Room` to match `Phòng riêng`; this does not introduce an English interface. Unknown values remain available.
 * **Public Access**: No authentication token or geolocation permission is required for any F3 endpoint.
 * **Approved-Only Guardrail**: Enforced at the SQLAlchemy query layer (`VenueModel.status == "approved"`).
-* **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label` (`"Sample Data — PA3 Validated Fixture"`).
+* **Sample Data Labeling**: Every fixture venue includes `is_sample: true` and `sample_label` (`"Dữ liệu mẫu — PA3"` for newly seeded F3 fixture venues).
 * **Performance (`PERF-01`, `PERF-04`)**: List APIs default to 20 and cap at 50 items per page (verified). Vision targets $p95 \le 300\text{ ms}$ at 50 req/s against 1,000 labeled fixture venues for 5 minutes (**unverified**: no load test recorded yet).
 
 ---

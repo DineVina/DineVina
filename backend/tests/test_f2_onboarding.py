@@ -136,6 +136,54 @@ def test_validation_rejects_unsafe_urls_and_invalid_price_bounds() -> None:
     assert bad_cap.status_code == 422
 
 
+def test_budget_bounds_are_derived_from_price_range_when_unset() -> None:
+    from app.schemas import parse_price_range
+
+    assert parse_price_range("350.000đ - 480.000đ") == (350000, 480000)
+    assert parse_price_range("299.000đ - 520.000đ/người") == (299000, 520000)
+    assert parse_price_range("150,000 - 350,000 VND") == (150000, 350000)
+    assert parse_price_range("200K – 400K") == (200000, 400000)
+    assert parse_price_range("1,5tr - 2tr") == (1500000, 2000000)
+    assert parse_price_range("Thực đơn theo yêu cầu") == (0, 0)
+    assert parse_price_range("") == (0, 0)
+
+    partner_headers = _bearer(f"partner-budget-{uuid4().hex[:6]}", "partner_staff")
+    create_res = client.post(
+        "/api/partner/venues",
+        json=_full_venue_payload(
+            "Quán Suy Giá Tạo Mới",
+            price_range="350.000đ - 480.000đ",
+            min_budget_vnd=0,
+            max_budget_vnd=0,
+        ),
+        headers=partner_headers,
+    )
+    assert create_res.status_code == 201
+    created = create_res.json()
+    venue_id = created["id"]
+    try:
+        assert created["latest_revision"]["min_budget_vnd"] == 350000
+        assert created["latest_revision"]["max_budget_vnd"] == 480000
+
+        update_res = client.put(
+            f"/api/partner/venues/{venue_id}",
+            json=_full_venue_payload(
+                "Quán Suy Giá Cập Nhật",
+                price_range="200K – 400K",
+                min_budget_vnd=0,
+                max_budget_vnd=0,
+                expected_revision=1,
+            ),
+            headers=partner_headers,
+        )
+        assert update_res.status_code == 200
+        updated = update_res.json()
+        assert updated["latest_revision"]["min_budget_vnd"] == 200000
+        assert updated["latest_revision"]["max_budget_vnd"] == 400000
+    finally:
+        _cleanup_venue(venue_id)
+
+
 def test_full_onboarding_return_resubmit_approve_and_f3_publication_lifecycle() -> None:
     suffix = uuid4().hex[:6]
     partner_id = f"partner-flow-{suffix}"
@@ -405,5 +453,88 @@ def test_f2_rbac_ownership_and_portal_origin_isolation() -> None:
         )
         assert cross_admin.status_code == 403
         assert cross_admin.json()["detail"]["code"] == "FORBIDDEN_PORTAL_ORIGIN"
+    finally:
+        _cleanup_venue(venue_id)
+
+
+def test_new_owner_scope_is_refreshed_without_reissuing_session() -> None:
+    owner = f"owner-f2-{uuid4().hex[:8]}"
+    owner_headers = _bearer(owner, "partner_staff")
+    stranger_headers = _bearer(f"other-{uuid4().hex[:8]}", "partner_staff")
+    created = client.post("/api/partner/venues", json=_full_venue_payload(f"Owner {uuid4().hex[:6]}"), headers=owner_headers)
+    assert created.status_code == 201, created.text
+    venue_id = created.json()["id"]
+    try:
+        session = client.get("/api/auth/session", headers=owner_headers)
+        assert venue_id in session.json()["owned_venue_ids"]
+        for path in (f"/api/partner/venues/{venue_id}/dishes", f"/api/partner/venues/{venue_id}/dashboard", f"/api/partner/venues/{venue_id}/availability-settings", f"/api/partner/venues/{venue_id}/promotions"):
+            assert client.get(path, headers=owner_headers).status_code == 200, path
+            assert client.get(path, headers=stranger_headers).status_code == 403, path
+        response = client.get("/api/partner/reservations", headers=owner_headers, params={"venue_id": venue_id})
+        assert response.status_code == 200, response.text
+    finally:
+        _cleanup_venue(venue_id)
+
+
+def test_suspended_venue_blocks_approve_and_return_on_pending_revision() -> None:
+    suffix = uuid4().hex[:8]
+    partner = _bearer(f"partner-susp-{suffix}", "partner_staff")
+    admin = _bearer(f"admin-susp-{suffix}", "administrator")
+
+    create_res = client.post(
+        "/api/partner/venues",
+        json=_full_venue_payload(f"Quán Suspended Guard {suffix}"),
+        headers=partner,
+    )
+    assert create_res.status_code == 201, create_res.text
+    venue_id = create_res.json()["id"]
+
+    try:
+        submit_res = client.post(f"/api/partner/venues/{venue_id}/submit", headers=partner)
+        assert submit_res.status_code == 200, submit_res.text
+        pending_rev = submit_res.json()["latest_revision"]
+        assert pending_rev["status"] == "pending"
+
+        suspend_res = client.post(
+            f"/api/admin/venues/{venue_id}/suspend",
+            json={"reason": "Tạm ngưng do vi phạm chính sách."},
+            headers=admin,
+        )
+        assert suspend_res.status_code == 200, suspend_res.text
+        suspended = suspend_res.json()
+        assert suspended["published_status"] == "suspended"
+        assert suspended["lifecycle_status"] == "suspended"
+        assert suspended["is_public"] is False
+        assert suspended["latest_revision"]["status"] == "superseded"
+
+        approve_res = client.post(
+            f"/api/admin/venues/{venue_id}/approve",
+            json={
+                "revision_id": pending_rev["id"],
+                "expected_revision": pending_rev["revision_number"],
+            },
+            headers=admin,
+        )
+        assert approve_res.status_code == 409, approve_res.text
+        assert approve_res.json()["detail"]["code"] == "REVISION_CONFLICT"
+
+        return_res = client.post(
+            f"/api/admin/venues/{venue_id}/return",
+            json={
+                "reason": "Không được phép trả lại sau khi đã tạm ngưng.",
+                "revision_id": pending_rev["id"],
+                "expected_revision": pending_rev["revision_number"],
+            },
+            headers=admin,
+        )
+        assert return_res.status_code == 409, return_res.text
+        assert return_res.json()["detail"]["code"] == "REVISION_CONFLICT"
+
+        detail_res = client.get(f"/api/admin/venues/{venue_id}", headers=admin)
+        assert detail_res.status_code == 200, detail_res.text
+        detail = detail_res.json()
+        assert detail["published_status"] == "suspended"
+        assert detail["lifecycle_status"] == "suspended"
+        assert detail["is_public"] is False
     finally:
         _cleanup_venue(venue_id)

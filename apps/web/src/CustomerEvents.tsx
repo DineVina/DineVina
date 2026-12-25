@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   customerEventAction,
   eventActionLabel,
@@ -6,8 +6,11 @@ import {
   eventStatusTone,
   formatBookingDate,
   formatVnd,
+  getActorRoleLabel,
   listCustomerEvents,
+  requestErrorMessage,
 } from '@dinevina/shared'
+import AcceptProposalConfirm from './AcceptProposalConfirm'
 import type { EventInquiry } from '@dinevina/shared'
 
 export default function CustomerEvents() {
@@ -18,8 +21,11 @@ export default function CustomerEvents() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [note, setNote] = useState('')
+  const [confirmingAccept, setConfirmingAccept] = useState(false)
+  const acceptButtonRef = useRef<HTMLButtonElement>(null)
 
   const load = useCallback(async () => {
+    setConfirmingAccept(false)
     setLoading(true)
     setError('')
     try {
@@ -27,7 +33,7 @@ export default function CustomerEvents() {
       setItems(data)
       setSelectedId((prev) => (data.some((d) => d.id === prev) ? prev : data[0]?.id ?? ''))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được danh sách yêu cầu tiệc.')
+      setError(requestErrorMessage(err, 'Không tải được danh sách yêu cầu tiệc.'))
     } finally {
       setLoading(false)
     }
@@ -49,6 +55,7 @@ export default function CustomerEvents() {
     setBusy(true)
     setError('')
     setNotice('')
+    setConfirmingAccept(false)
     try {
       const updated = await customerEventAction(selected.id, action, {
         ...body,
@@ -58,7 +65,7 @@ export default function CustomerEvents() {
       setNote('')
       setNotice(successMsg)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Thao tác không thành công.')
+      setError(requestErrorMessage(err, 'Thao tác không thành công.'))
       await load()
     } finally {
       setBusy(false)
@@ -76,11 +83,16 @@ export default function CustomerEvents() {
           Làm mới
         </button>
       </div>
-      {error && <div className="event-error-banner" role="alert">{error}</div>}
+      {error && (
+        <div className="event-error-banner" role="alert">
+          <span>{error}</span>
+          {!items.length && <button type="button" className="outline-button" onClick={() => void load()}>Thử lại</button>}
+        </div>
+      )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
       {loading ? (
         <p className="staff-empty" role="status">Đang tải yêu cầu đặt tiệc...</p>
-      ) : items.length === 0 ? (
+      ) : error && !items.length ? null : items.length === 0 ? (
         <div className="empty-inline">Bạn chưa gửi yêu cầu đặt tiệc nào.</div>
       ) : (
         <div className="event-panel-grid">
@@ -93,6 +105,7 @@ export default function CustomerEvents() {
                 onClick={() => {
                   setSelectedId(item.id)
                   setNote('')
+                  setConfirmingAccept(false)
                   setError('')
                   setNotice('')
                 }}
@@ -114,7 +127,7 @@ export default function CustomerEvents() {
               <div className="record-title">
                 <div>
                   <h4>{selected.occasion} · {selected.venue_name}</h4>
-                  <small>Mã {selected.inquiry_code} · Phiên bản dữ liệu v{selected.version}</small>
+                  <small>Mã {selected.inquiry_code}</small>
                 </div>
                 <span className={`staff-badge ${eventStatusTone(selected.status)}`}>
                   {eventStatusLabel(selected.status)}
@@ -210,14 +223,10 @@ export default function CustomerEvents() {
                         <button
                           type="button"
                           className="primary-button small"
+                          ref={acceptButtonRef}
                           disabled={busy || latestProposal.is_expired}
-                          onClick={() =>
-                            void runAction(
-                              'accept',
-                              { proposal_id: latestProposal.id },
-                              'Đã chấp nhận báo giá. Đang chờ đối tác kiểm tra sức chứa và xác nhận.',
-                            )
-                          }
+                          aria-expanded={confirmingAccept}
+                          onClick={() => setConfirmingAccept(true)}
                         >
                           Chấp nhận báo giá v{latestProposal.version}
                         </button>
@@ -258,6 +267,23 @@ export default function CustomerEvents() {
                       </button>
                     )}
                   </div>
+                  {confirmingAccept && selected.status === 'Proposal sent' && latestProposal && (
+                    <AcceptProposalConfirm
+                      proposal={latestProposal}
+                      busy={busy}
+                      onCancel={() => {
+                        setConfirmingAccept(false)
+                        acceptButtonRef.current?.focus()
+                      }}
+                      onConfirm={() =>
+                        void runAction(
+                          'accept',
+                          { proposal_id: latestProposal.id },
+                          'Đã chấp nhận báo giá. Đang chờ đối tác kiểm tra sức chứa và xác nhận.',
+                        )
+                      }
+                    />
+                  )}
                 </div>
               )}
 
@@ -266,7 +292,7 @@ export default function CustomerEvents() {
                 <ul className="event-timeline">
                   {selected.activities.map((act) => (
                     <li key={act.id}>
-                      <strong>{eventActionLabel(act.action)}</strong> ({act.actor_role})
+                      <strong>{eventActionLabel(act.action)}</strong> ({getActorRoleLabel(act.actor_role)})
                       {act.message && <div>{act.message}</div>}
                       <small>{new Date(act.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</small>
                     </li>

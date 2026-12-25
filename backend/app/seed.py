@@ -4,9 +4,15 @@ from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .auth_service import hash_password
+from .constants import (
+    RESERVATION_CANCELLATION_HOURS,
+    RESERVATION_RESPONSE_MINUTES,
+    SLOT_GRANULARITY_MINUTES,
+)
 from .models import (
     DishModel,
     EventInquiryModel,
@@ -168,8 +174,8 @@ def seed_f5_database(db: Session, force_refresh: bool = False) -> dict[str, int]
             special_requests=item.get("special_requests", ""),
             status=item["status"],
             idempotency_key=None,
-            response_deadline=base_now + timedelta(minutes=30),
-            cancellation_deadline=(reserved_dt - timedelta(hours=2)).astimezone(UTC),
+            response_deadline=base_now + timedelta(minutes=RESERVATION_RESPONSE_MINUTES),
+            cancellation_deadline=(reserved_dt - timedelta(hours=RESERVATION_CANCELLATION_HOURS)).astimezone(UTC),
             created_at=base_now,
             updated_at=base_now,
         )
@@ -231,7 +237,7 @@ def seed_f7_availability_dashboard(
                 VenueAvailabilitySettingsModel(
                     venue_id=venue_id,
                     default_slot_capacity=item["default_slot_capacity"],
-                    slot_granularity_minutes=30,
+                    slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
                     revision=1,
                     updated_by="f7-seed",
                     updated_at=now,
@@ -276,7 +282,7 @@ def seed_f7_availability_dashboard(
         if db.get(ReservationModel, item["id"]) is not None:
             continue
         reserved_date = today + timedelta(days=item["day_offset"])
-        deadline = now + timedelta(minutes=item.get("response_minutes", 30))
+        deadline = now + timedelta(minutes=item.get("response_minutes", RESERVATION_RESPONSE_MINUTES))
         reservation_dt = datetime.combine(
             reserved_date,
             time.fromisoformat(item["reserved_time"]),
@@ -297,7 +303,7 @@ def seed_f7_availability_dashboard(
                 status=item["status"],
                 idempotency_key=f"seed-{item['id']}",
                 response_deadline=deadline,
-                cancellation_deadline=reservation_dt - timedelta(hours=2),
+                cancellation_deadline=reservation_dt - timedelta(hours=RESERVATION_CANCELLATION_HOURS),
                 created_at=now - timedelta(minutes=5),
                 updated_at=now - timedelta(minutes=5),
             )
@@ -310,7 +316,7 @@ def seed_f7_availability_dashboard(
                 to_state=item["status"],
                 actor_id="f7-seed",
                 actor_role="system",
-                reason="F7 demonstration fixture",
+                reason="Dữ liệu mẫu",
                 created_at=now - timedelta(minutes=5),
             )
         )
@@ -445,7 +451,7 @@ def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, in
                 to_status="draft",
                 actor_id=created_by,
                 actor_role="partner_staff",
-                reason="Seeded F8 draft",
+                reason="Khởi tạo bản nháp",
                 created_at=created_at,
             )
         )
@@ -488,37 +494,44 @@ def seed_f8_promotions(db: Session, force_refresh: bool = False) -> dict[str, in
     return {"inserted_promotions": inserted, "total_promotions": total}
 
 
-def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, int]:
-    """Idempotently backfill F2 venue revisions and audit logs for existing venues."""
-    if force_refresh:
-        db.query(VenueModerationAuditModel).delete()
-        db.query(VenueRevisionModel).delete()
-        for v in db.query(VenueModel).all():
-            v.latest_revision_id = None
-            v.published_revision_id = None
-        db.commit()
+_F2_BACKFILL_BATCH_SIZE = 500
 
-    now_utc = datetime.now(UTC)
-    created_revs = 0
-    venues = db.query(VenueModel).order_by(VenueModel.id.asc()).all()
 
-    default_reasons = {
-        "returned": "Vui lòng bổ sung ảnh bìa rõ nét, cập nhật số điện thoại liên hệ và mô tả không gian chi tiết hơn.",
-        "rejected": "Hồ sơ chưa đáp ứng điều kiện vận hành tại thời điểm kiểm duyệt.",
+_F2_DEFAULT_REASONS = {
+    "returned": "Vui lòng bổ sung ảnh bìa rõ nét, cập nhật số điện thoại liên hệ và mô tả không gian chi tiết hơn.",
+    "rejected": "Hồ sơ chưa đáp ứng điều kiện vận hành tại thời điểm kiểm duyệt.",
+}
+
+
+def _backfill_f2_batch(db: Session, venue_ids: list[str], now_utc: datetime) -> int:
+    """Create revision 1 plus audit rows for one batch of unlinked venues.
+
+    Issues a fixed number of bulk statements per batch: one venue select, one
+    existing-revision select, bulk revision and audit inserts, and two
+    set-based venue updates.
+    """
+    venues = (
+        db.query(VenueModel)
+        .filter(VenueModel.id.in_(venue_ids))
+        .filter(VenueModel.latest_revision_id.is_(None))
+        .all()
+    )
+    rev_ids = [f"{venue.id}-rev-1" for venue in venues]
+    existing_rev_ids = {
+        rev_id
+        for (rev_id,) in db.query(VenueRevisionModel.id)
+        .filter(VenueRevisionModel.id.in_(rev_ids))
+        .all()
     }
 
+    revisions: list[VenueRevisionModel] = []
+    audits: list[VenueModerationAuditModel] = []
     for venue in venues:
-        if venue.latest_revision_id is not None:
-            continue
         rev_id = f"{venue.id}-rev-1"
-        existing_rev = db.get(VenueRevisionModel, rev_id)
-        if existing_rev is not None:
-            venue.latest_revision_id = rev_id
-            if venue.status == "approved":
-                venue.published_revision_id = rev_id
+        status = venue.status or "pending"
+        if rev_id in existing_rev_ids:
             continue
 
-        status = venue.status or "pending"
         created_at = now_utc - timedelta(hours=4)
         submitted_at = now_utc - timedelta(hours=3) if status != "draft" else None
         reviewed_at = (
@@ -526,49 +539,44 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
             if status in ("approved", "returned", "rejected", "suspended")
             else None
         )
-        decision_reason = default_reasons.get(status, "")
+        decision_reason = _F2_DEFAULT_REASONS.get(status, "")
         owner = venue.owner_user_id or "seed"
         reviewer = "admin-seed" if reviewed_at is not None else None
 
-        rev = VenueRevisionModel(
-            id=rev_id,
-            venue_id=venue.id,
-            revision_number=1,
-            name=venue.name,
-            tagline=venue.tagline,
-            description=venue.description,
-            address=venue.address,
-            district=venue.district,
-            city=venue.city,
-            cuisine=venue.cuisine,
-            price_range=venue.price_range,
-            min_budget_vnd=venue.min_budget_vnd,
-            max_budget_vnd=venue.max_budget_vnd,
-            max_capacity=venue.max_capacity,
-            cover_image=venue.cover_image,
-            gallery_images=list(venue.gallery_images or []),
-            amenities=list(venue.amenities or []),
-            opening_hours=venue.opening_hours,
-            contact_phone=venue.contact_phone,
-            cancellation_policy=venue.cancellation_policy,
-            status=status,
-            submitted_by=owner if submitted_at else None,
-            submitted_at=submitted_at,
-            reviewed_by=reviewer,
-            reviewed_at=reviewed_at,
-            decision_reason=decision_reason,
-            created_by=owner,
-            created_at=created_at,
-            updated_at=reviewed_at or submitted_at or created_at,
+        revisions.append(
+            VenueRevisionModel(
+                id=rev_id,
+                venue_id=venue.id,
+                revision_number=1,
+                name=venue.name,
+                tagline=venue.tagline,
+                description=venue.description,
+                address=venue.address,
+                district=venue.district,
+                city=venue.city,
+                cuisine=venue.cuisine,
+                price_range=venue.price_range,
+                min_budget_vnd=venue.min_budget_vnd,
+                max_budget_vnd=venue.max_budget_vnd,
+                max_capacity=venue.max_capacity,
+                cover_image=venue.cover_image,
+                gallery_images=list(venue.gallery_images or []),
+                amenities=list(venue.amenities or []),
+                opening_hours=venue.opening_hours,
+                contact_phone=venue.contact_phone,
+                cancellation_policy=venue.cancellation_policy,
+                status=status,
+                submitted_by=owner if submitted_at else None,
+                submitted_at=submitted_at,
+                reviewed_by=reviewer,
+                reviewed_at=reviewed_at,
+                decision_reason=decision_reason,
+                created_by=owner,
+                created_at=created_at,
+                updated_at=reviewed_at or submitted_at or created_at,
+            )
         )
-        db.add(rev)
-        db.flush()
-
-        venue.latest_revision_id = rev_id
-        if status == "approved":
-            venue.published_revision_id = rev_id
-
-        db.add(
+        audits.append(
             VenueModerationAuditModel(
                 id=f"vaudit-{rev_id}-create",
                 venue_id=venue.id,
@@ -584,7 +592,7 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
             )
         )
         if submitted_at is not None:
-            db.add(
+            audits.append(
                 VenueModerationAuditModel(
                     id=f"vaudit-{rev_id}-submit",
                     venue_id=venue.id,
@@ -600,7 +608,7 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
                 )
             )
         if reviewed_at is not None and reviewer is not None:
-            db.add(
+            audits.append(
                 VenueModerationAuditModel(
                     id=f"vaudit-{rev_id}-review",
                     venue_id=venue.id,
@@ -615,7 +623,62 @@ def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, in
                     created_at=reviewed_at,
                 )
             )
-        created_revs += 1
+
+    # Revisions must exist before the audits and venue links that reference them.
+    db.add_all(revisions)
+    db.flush()
+    db.add_all(audits)
+    db.flush()
+    linked_ids = [venue.id for venue in venues]
+    rev_id_expr = VenueModel.id.concat("-rev-1")
+    db.execute(
+        update(VenueModel)
+        .where(VenueModel.id.in_(linked_ids))
+        .values(latest_revision_id=rev_id_expr)
+        .execution_options(synchronize_session=False)
+    )
+    db.execute(
+        update(VenueModel)
+        .where(VenueModel.id.in_(linked_ids))
+        .where(VenueModel.status == "approved")
+        .values(published_revision_id=rev_id_expr)
+        .execution_options(synchronize_session=False)
+    )
+    return len(revisions)
+
+
+def seed_f2_onboarding(db: Session, force_refresh: bool = False) -> dict[str, int]:
+    """Idempotently backfill F2 venue revisions and audit logs for existing venues.
+
+    Only venues still missing ``latest_revision_id`` are loaded, so steady-state
+    startups stay cheap even with large venue tables. Inserts are committed in
+    batches to avoid one giant transaction on remote PostgreSQL.
+    """
+    if force_refresh:
+        db.query(VenueModerationAuditModel).delete()
+        db.query(VenueRevisionModel).delete()
+        for v in db.query(VenueModel).all():
+            v.latest_revision_id = None
+            v.published_revision_id = None
+        db.commit()
+
+    now_utc = datetime.now(UTC)
+    created_revs = 0
+    # Load only primary keys up front; full rows are fetched one batch at a
+    # time so every batch costs a handful of round trips instead of several
+    # per venue (which took hours against the remote production database).
+    pending_ids = [
+        venue_id
+        for (venue_id,) in db.query(VenueModel.id)
+        .filter(VenueModel.latest_revision_id.is_(None))
+        .order_by(VenueModel.id.asc())
+        .all()
+    ]
+
+    for start in range(0, len(pending_ids), _F2_BACKFILL_BATCH_SIZE):
+        batch_ids = pending_ids[start : start + _F2_BACKFILL_BATCH_SIZE]
+        created_revs += _backfill_f2_batch(db, batch_ids, now_utc)
+        db.commit()
 
     db.commit()
     return {"backfilled_revisions": created_revs}
@@ -665,7 +728,8 @@ def seed_f1_accounts(db: Session) -> dict[str, int]:
             "full_name": "Quản lý Nhà hàng 02",
             "role": "partner_staff",
             "password": os.getenv("SEED_PARTNER2_PASSWORD", "").strip() or dev_fallback,
-            "venue_ids": ["v-hcmc-002"],
+            # Each seeded venue has exactly one seeded owner (issue #172).
+            "venue_ids": ["v-hcmc-003"],
             "preferences": {},
         },
         {
@@ -731,8 +795,37 @@ def seed_f1_accounts(db: Session) -> dict[str, int]:
                 )
                 created_memberships += 1
 
+    removed_memberships = _remove_retired_seed_memberships(db)
+
     db.commit()
     return {
         "created_users": created_users,
         "created_memberships": created_memberships,
+        "removed_memberships": removed_memberships,
     }
+
+
+# Seed memberships that older versions created and that no longer match the
+# seed spec. Only these exact (user, venue) pairs owned by seed accounts are
+# removed; memberships created by real users are never touched.
+_RETIRED_SEED_MEMBERSHIPS: tuple[tuple[str, str], ...] = (
+    ("seed-partner-002", "v-hcmc-002"),
+)
+
+
+def _remove_retired_seed_memberships(db: Session) -> int:
+    removed = 0
+    for user_id, venue_id in _RETIRED_SEED_MEMBERSHIPS:
+        # (user_id, venue_id) is unique, so at most one row matches.
+        retired = (
+            db.query(UserVenueMembershipModel)
+            .filter(
+                UserVenueMembershipModel.user_id == user_id,
+                UserVenueMembershipModel.venue_id == venue_id,
+            )
+            .first()
+        )
+        if retired is not None:
+            db.delete(retired)
+            removed += 1
+    return removed

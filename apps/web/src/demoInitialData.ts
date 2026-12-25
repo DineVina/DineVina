@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { DEFAULT_VENUE_COVER } from '@dinevina/shared'
 import type { EventRequest, NotificationItem, PublicPromotion, Venue } from '@dinevina/shared'
 
 export const initialEventRequests: EventRequest[] = [
@@ -44,7 +45,7 @@ export function promoToVenue(promo: PublicPromotion): Venue {
     rating: 4.8,
     reviews: 0,
     deal: promo.discount_label,
-    image: promo.venue_cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85',
+    image: promo.venue_cover_image || DEFAULT_VENUE_COVER,
     tags: [],
     reason: '',
     address: promo.venue_district,

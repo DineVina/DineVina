@@ -1,4 +1,4 @@
-import { eventStatusLabel, eventStatusTone, formatBookingDate, getStatusMeta } from '@dinevina/shared'
+import { PARTNER_DASHBOARD_PAGE_SIZE, eventStatusLabel, eventStatusTone, formatBookingDate, getStatusMeta } from '@dinevina/shared'
 import type { PartnerDashboard } from '@dinevina/shared'
 
 export default function PartnerDashboardTab({
@@ -89,7 +89,8 @@ export default function PartnerDashboardTab({
           Làm mới
         </button>
       </form>
-      <section>
+      <div className="pv2-dash-grid">
+      <section className="pv2-dash-card">
         <div className="detail-section-heading">
           <div>
             <h3>Yêu cầu đặt bàn</h3>
@@ -147,14 +148,14 @@ export default function PartnerDashboardTab({
           <span>Trang {dashboard?.reservation_queue.page ?? page}</span>
           <button
             type="button"
-            disabled={page * 8 >= reservationTotal || loading}
+            disabled={page * PARTNER_DASHBOARD_PAGE_SIZE >= reservationTotal || loading}
             onClick={() => onPageChange(page + 1)}
           >
             Sau →
           </button>
         </div>
       </section>
-      <section>
+      <section className="pv2-dash-card pv2-dash-side">
         <div className="detail-section-heading">
           <div>
             <h3>Yêu cầu đặt tiệc</h3>
@@ -189,6 +190,7 @@ export default function PartnerDashboardTab({
           )}
         </div>
       </section>
+      </div>
     </div>
   )
 }

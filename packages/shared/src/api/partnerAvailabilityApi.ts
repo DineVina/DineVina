@@ -1,3 +1,4 @@
+import { PARTNER_DASHBOARD_PAGE_SIZE } from '../constants'
 import { partnerHeaders, staffRequest } from './staffReservationApi'
 import type { PartnerActor } from './staffReservationApi'
 
@@ -115,7 +116,7 @@ export function getPartnerDashboard(
 ): Promise<PartnerDashboard> {
   const qs = new URLSearchParams({
     page: String(params.page),
-    page_size: String(params.pageSize ?? 8),
+    page_size: String(params.pageSize ?? PARTNER_DASHBOARD_PAGE_SIZE),
   })
   if (params.status) qs.set('status', params.status)
   if (params.date) qs.set('date', params.date)

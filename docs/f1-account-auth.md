@@ -38,7 +38,7 @@ Hàm `seed_f1_accounts()` chạy idempotent trong `ensure_db_seeded()`:
 | --- | --- | --- | --- | --- |
 | `customer` | `minhanh@dinevina.vn` | `cust-demo-01` | — | `SEED_CUSTOMER_PASSWORD` |
 | `partner_staff` | `partner@dinevina.vn` | `seed-partner-001` | `v-hcmc-001`, `v-hcmc-002` | `SEED_PARTNER_PASSWORD` |
-| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-002` | `SEED_PARTNER2_PASSWORD` |
+| `partner_staff` | `partner2@dinevina.vn` | `seed-partner-002` | `v-hcmc-003` | `SEED_PARTNER2_PASSWORD` |
 | `administrator` | `admin@dinevina.vn` | `seed-admin-001` | — | `SEED_ADMIN_PASSWORD` |
 
 - Ở môi trường local/dev/test (không đặt `DINEVINA_ENV=production`), mật khẩu seed mặc định dùng giá trị dev khai báo trong `seed_f1_accounts()` (không dùng cho production). Hãy override bằng biến môi trường `SEED_*_PASSWORD` khi cần.
@@ -53,6 +53,12 @@ ENFORCE_PORTAL_ORIGIN_BOUNDARY=true
 PASSWORD_RESET_EMAIL_ENABLED=false
 DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
+
+## Khôi phục tên hiển thị trong phiên đối tác và quản trị (#193)
+
+Khi đăng nhập và khi tải lại trang, hai cổng lấy tên từ `full_name` trong phản hồi xác thực, với `user_id` làm giá trị dự phòng nếu không có tên. Header và dòng **Nhân viên phụ trách** (đối tác) hoặc **Quản trị viên** (quản trị) hiển thị cùng tên trước và sau khi tải lại. Quyền và phạm vi nhà hàng vẫn dựa trên phiên xác thực từ API.
+
+Hai E2E `partner-portal.spec.ts` và `admin-portal.spec.ts` kiểm tra tên ở cả hai vị trí trước và sau khi tải lại, rồi tiếp tục kiểm tra RBAC và đăng xuất.
 
 ## 5. Kiểm tra nhanh
 
@@ -69,3 +75,12 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 Đăng ký khách hoặc đối tác tạo tài khoản chờ xác minh, không cấp session. Mở liên kết gửi đến email (hiệu lực 24 giờ), xác nhận và đăng nhập. Có thể gửi lại liên kết từ trang xác minh; yêu cầu gửi lại giới hạn một lần mỗi phút cho mỗi tài khoản. Nếu SMTP lỗi khi đăng ký, đăng ký được hoàn tác và người dùng có thể thử lại. Tài khoản đã tồn tại trước migration không bị thay đổi và chưa được coi là đã xác minh. Chi tiết: [ADR 0006](adr/0006-f1-email-ownership-verification.md).
 
 VPS cần cấu hình `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` và `DINEVINA_PUBLIC_URL` HTTPS; Compose chuyển các giá trị này vào API. Thiếu SMTP thì đăng ký mới trả lỗi thay vì tạo tài khoản không xác minh. Test tự động dùng hộp thư giả trong ứng dụng E2E riêng, không gửi email thật.
+
+### Gửi email đặt lại mật khẩu, ghi log lỗi SMTP và xử lý lỗi frontend (#235)
+
+- **Bật gửi Gmail đặt lại mật khẩu trên EC2:** Mặc định trong `deployment/compose.prod.yaml` và `deployment/traffic/compose.slot.yaml` vẫn giữ `PASSWORD_RESET_EMAIL_ENABLED=false` để tránh vô tình gửi mail ở môi trường chưa cấu hình. Trên EC2 cần đặt `PASSWORD_RESET_EMAIL_ENABLED=true` trong `~/.dinevina/.env` cùng với `SMTP_*`, sau đó recreate container API của slot đang hoạt động (`dinevina-blue` hoặc `dinevina-green`).
+- **Ghi log lỗi SMTP an toàn:** Khi gửi email xác minh (`issue_verification`) hoặc email đặt lại mật khẩu (`_send_password_reset_email`) thất bại, backend ghi `logger.warning` chỉ gồm loại ngoại lệ và thông tin chẩn đoán an toàn (`smtp_code`, `missing_env`, hoặc `errno` qua helper `describe_email_delivery_error`). Khi `resend_verification` phải rollback do `HTTPException`, backend ghi cảnh báo kèm mã trạng thái. Không bao giờ ghi email người nhận, token, liên kết đặt lại mật khẩu hoặc mật khẩu SMTP. `_send_password_reset_email` cũng bọc cả bước đọc `SMTP_FROM` trong `try/except` để tránh lỗi 500 chưa xử lý khi thiếu cấu hình.
+- **Hiển thị lỗi và tự khôi phục ở frontend:**
+  - `apps/web` và `apps/partner` tách riêng `EMAIL_TAKEN` (gắn lỗi dưới ô Email), `PHONE_TAKEN` (gắn lỗi dưới ô Số điện thoại / SĐT doanh nghiệp; hồ sơ khách trong `ProfileModal.tsx` cũng gắn lỗi trùng SĐT đúng trường), và `VERIFICATION_DELIVERY_FAILED` (`503`, hiển thị thông báo không gửi được email xác minh ở alert cấp form/banner thay vì gắn vào ô nhập lại mật khẩu hoặc báo lỗi lưu trữ).
+  - `apps/web/src/auth/VerifyEmailPage.tsx` lưu tạm token từ `#token=...` trong bộ nhớ module trước khi xóa hash khỏi URL để không mất token khi `React.StrictMode` remount ở chế độ dev; khi mở trực tiếp `/xac-minh-email` không có token, trang hiển thị biểu mẫu gửi lại liên kết thay vì cảnh báo liên kết không hợp lệ.
+  - Màn hình đăng nhập khách hàng (`CustomerLoginPage.tsx`, `PassportForms.tsx`) và đối tác (`PartnerAuthPage.tsx`) đều có liên kết **Gửi lại email xác minh** dẫn tới `/xac-minh-email`.

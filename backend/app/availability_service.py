@@ -4,10 +4,19 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .auth import ActorContext
+from .constants import (
+    DEFAULT_OPERATING_HOURS,
+    DEFAULT_PAGE_SIZE,
+    DEFAULT_SLOT_CAPACITY_LIMIT,
+    DEFAULT_VENUE_CAPACITY,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
+)
 from .event_capacity import (
     active_event_seats_by_date,
     future_active_event_allocations,
@@ -21,6 +30,7 @@ from .models import (
     VenueModel,
     VenueOperatingHoursModel,
 )
+from .reservation_expiry_email import queue_expiry_emails
 from .schemas import (
     AvailabilitySettingsOut,
     AvailabilitySettingsUpdateIn,
@@ -49,7 +59,8 @@ OPEN_EVENT_STATUSES = {
     "Revision requested",
     "Proposal accepted",
 }
-SLOT_STEP = timedelta(minutes=30)
+RESERVATION_EXPIRED_REASON = "Đã hết thời hạn phản hồi của nhà hàng."
+VENUE_CLOSED_REASON = "Nhà hàng đóng cửa vào ngày này."
 
 
 def _api_error(status_code: int, code: str, message: str, **extra):
@@ -119,7 +130,14 @@ def get_venue_or_404(
 
 
 def ensure_partner_access(actor: ActorContext, venue_id: str) -> None:
-    if actor.role != "administrator" and venue_id not in actor.owned_venue_ids:
+    if actor.role != "partner_staff":
+        _api_error(
+            403,
+            "FORBIDDEN_ROLE",
+            "You do not have permission to perform this action.",
+            venue_id=venue_id,
+        )
+    if venue_id not in actor.owned_venue_ids:
         _api_error(
             403,
             "VENUE_ACCESS_DENIED",
@@ -139,7 +157,7 @@ def _ensure_venue_editable(venue: VenueModel) -> None:
         )
 
 
-def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
+def default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
     try:
         first, last = venue.opening_hours.split("-", 1)
         open_time = _parse_time(first.strip(), "opening_hours")
@@ -147,8 +165,12 @@ def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
         if close_time > open_time:
             return open_time, close_time
     except (AttributeError, TypeError, ValueError):
-        return time(10, 0), time(22, 0)
-    return time(10, 0), time(22, 0)
+        return DEFAULT_OPERATING_HOURS
+    return DEFAULT_OPERATING_HOURS
+
+
+def default_slot_capacity(venue: VenueModel) -> int:
+    return max(1, min(venue.max_capacity or DEFAULT_VENUE_CAPACITY, DEFAULT_SLOT_CAPACITY_LIMIT))
 
 
 def get_or_create_settings(
@@ -167,20 +189,34 @@ def get_or_create_settings(
     if settings is not None:
         return settings
 
-    now_vn = _ensure_aware(_now())
-    now_utc = _to_utc(now_vn)
-    capacity = max(1, min(venue.max_capacity or 20, 40))
+    try:
+        # Savepoint: two first-time visitors may create the defaults at the same moment.
+        with db.begin_nested():
+            settings = _add_default_settings(db, venue)
+    except IntegrityError:
+        settings = db.scalars(stmt).first()
+        if settings is None:
+            raise
+        return settings
+    if commit_if_created:
+        db.commit()
+        db.refresh(settings)
+    return settings
+
+
+def _add_default_settings(db: Session, venue: VenueModel) -> VenueAvailabilitySettingsModel:
+    now_utc = _to_utc(_ensure_aware(_now()))
     settings = VenueAvailabilitySettingsModel(
         venue_id=venue.id,
-        default_slot_capacity=capacity,
-        slot_granularity_minutes=30,
+        default_slot_capacity=default_slot_capacity(venue),
+        slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
         revision=1,
         updated_by="system",
         updated_at=now_utc,
     )
     db.add(settings)
     db.flush()
-    open_time, close_time = _default_hours_from_venue(venue)
+    open_time, close_time = default_hours_from_venue(venue)
     for day in range(7):
         db.add(
             VenueOperatingHoursModel(
@@ -194,11 +230,7 @@ def get_or_create_settings(
                 updated_at=now_utc,
             )
         )
-    if commit_if_created:
-        db.commit()
-        db.refresh(settings)
-    else:
-        db.flush()
+    db.flush()
     return settings
 
 
@@ -252,6 +284,34 @@ def serialize_blocked_slot(
     )
 
 
+def expire_reservation_if_due(db: Session, reservation: ReservationModel, now: datetime) -> bool:
+    """Atomically expire a pending reservation so concurrent decisions cannot overwrite it.
+
+    The history entry and notification rows join the caller's transaction.
+    """
+    ref_utc = _to_utc(_ensure_aware(now))
+    result = db.execute(
+        update(ReservationModel)
+        .where(
+            ReservationModel.id == reservation.id,
+            ReservationModel.status == "Pending confirmation",
+            ReservationModel.response_deadline <= ref_utc,
+        )
+        .values(status="Expired", updated_at=ref_utc)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount:
+        db.add(ReservationStatusHistoryModel(
+            id=f"hist-{uuid4().hex}", reservation_id=reservation.id,
+            from_state="Pending confirmation", to_state="Expired",
+            actor_id="system", actor_role="system", reason=RESERVATION_EXPIRED_REASON,
+            created_at=ref_utc,
+        ))
+        queue_expiry_emails(db, reservation, ref_utc)
+    db.refresh(reservation)
+    return bool(result.rowcount)
+
+
 def expire_due_reservations(
     db: Session,
     venue_id: str | None = None,
@@ -260,30 +320,13 @@ def expire_due_reservations(
     now: datetime | None = None,
 ) -> int:
     ref_now = _ensure_aware(now or _now())
-    ref_utc = _to_utc(ref_now)
     stmt = select(ReservationModel).where(
-        ReservationModel.status == "Pending confirmation"
-    )
+        ReservationModel.status == "Pending confirmation",
+        ReservationModel.response_deadline <= _to_utc(ref_now),
+    ).order_by(ReservationModel.id)
     if venue_id:
         stmt = stmt.where(ReservationModel.venue_id == venue_id)
-    expired = 0
-    for reservation in db.scalars(stmt).all():
-        if _ensure_aware(reservation.response_deadline) <= ref_now:
-            reservation.status = "Expired"
-            reservation.updated_at = ref_utc
-            db.add(
-                ReservationStatusHistoryModel(
-                    id=f"hist-{uuid4().hex}",
-                    reservation_id=reservation.id,
-                    from_state="Pending confirmation",
-                    to_state="Expired",
-                    actor_id="system",
-                    actor_role="system",
-                    reason="Partner response deadline elapsed.",
-                    created_at=ref_utc,
-                )
-            )
-            expired += 1
+    expired = sum(expire_reservation_if_due(db, row, ref_now) for row in db.scalars(stmt).all())
     if expired:
         if commit:
             db.commit()
@@ -412,7 +455,7 @@ def save_availability_settings(
                 )
             )
     settings.default_slot_capacity = payload.default_slot_capacity
-    settings.slot_granularity_minutes = 30
+    settings.slot_granularity_minutes = SLOT_GRANULARITY_MINUTES
     settings.revision += 1
     settings.updated_by = actor.user_id
     settings.updated_at = now_utc
@@ -456,11 +499,11 @@ def create_blocked_slot(
             "INVALID_TIME_RANGE",
             "Blocked slot end time must be later than start time.",
         )
-    if _minutes(start_time) % 30 or _minutes(end_time) % 30:
+    if _minutes(start_time) % SLOT_GRANULARITY_MINUTES or _minutes(end_time) % SLOT_GRANULARITY_MINUTES:
         _api_error(
             422,
             "INVALID_SLOT_BOUNDARY",
-            "Blocked slot boundaries must align to 30-minute increments.",
+            f"Blocked slot boundaries must align to {SLOT_GRANULARITY_MINUTES}-minute increments.",
         )
     if blocked_date < now_vn.date():
         _api_error(422, "PAST_DATE", "Blocked date cannot be in the past.")
@@ -496,7 +539,7 @@ def create_blocked_slot(
         res_start = _parse_time(reservation.reserved_time, "reserved_time")
         res_start_m = _minutes(res_start)
         if not _overlaps_minutes(
-            _minutes(start_time), _minutes(end_time), res_start_m, res_start_m + 30
+            _minutes(start_time), _minutes(end_time), res_start_m, res_start_m + SLOT_GRANULARITY_MINUTES
         ):
             continue
         if reservation.status == "Confirmed":
@@ -521,7 +564,7 @@ def create_blocked_slot(
         alloc_start = _parse_time(alloc.slot_time, "slot_time")
         alloc_start_m = _minutes(alloc_start)
         if _overlaps_minutes(
-            _minutes(start_time), _minutes(end_time), alloc_start_m, alloc_start_m + 30
+            _minutes(start_time), _minutes(end_time), alloc_start_m, alloc_start_m + SLOT_GRANULARITY_MINUTES
         ):
             event_conflicts.append(alloc.inquiry_id)
     if event_conflicts:
@@ -617,8 +660,8 @@ def calculate_public_availability(
             venue_id=venue_id,
             date=date_value,
             party_size=party_size,
-            slot_granularity_minutes=30,
-            closed_reason="Venue is closed on this date.",
+            slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
+            closed_reason=VENUE_CLOSED_REASON,
             slots=[],
         )
 
@@ -643,6 +686,9 @@ def calculate_public_availability(
         if row.get("date") == date_value:
             discount_map[row.get("time", "")] = int(row.get("discount_percent") or 0)
 
+    effective_capacity = min(
+        int(venue.max_capacity), int(settings.default_slot_capacity)
+    )
     slots: list[SlotAvailabilityItemOut] = []
     cursor = datetime.combine(target_date, hour_row.open_time)
     close = datetime.combine(target_date, hour_row.close_time)
@@ -657,14 +703,14 @@ def calculate_public_availability(
         is_blocked = any(
             _overlaps_minutes(
                 slot_start_m,
-                slot_start_m + 30,
+                slot_start_m + SLOT_GRANULARITY_MINUTES,
                 _minutes(row.start_time),
                 _minutes(row.end_time),
             )
             for row in active_blocks
         )
         occupied = occupied_by_time.get(slot_key, 0)
-        remaining = max(0, settings.default_slot_capacity - occupied)
+        remaining = max(0, effective_capacity - occupied)
         fits_party = remaining >= party_size
         if is_past:
             status = "Past"
@@ -679,7 +725,7 @@ def calculate_public_availability(
                 time=slot_key,
                 status=status,
                 remaining_capacity=remaining,
-                total_capacity=settings.default_slot_capacity,
+                total_capacity=effective_capacity,
                 is_blocked=is_blocked,
                 discount_percent=discount_map.get(slot_key, 0),
             )
@@ -690,7 +736,7 @@ def calculate_public_availability(
         venue_id=venue_id,
         date=date_value,
         party_size=party_size,
-        slot_granularity_minutes=30,
+        slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
         closed_reason=None,
         slots=slots,
     )
@@ -704,7 +750,9 @@ def get_partner_dashboard(
     date_filter: str | None = None,
     query: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
+    event_page: int = 1,
+    event_page_size: int | None = None,
 ) -> PartnerDashboardOut:
     venue = get_venue_or_404(db, venue_id)
     ensure_partner_access(actor, venue_id)
@@ -777,7 +825,13 @@ def get_partner_dashboard(
         ]
     inquiry_rows.sort(key=lambda row: (_ensure_aware(row.updated_at), row.id), reverse=True)
     event_total = len(inquiry_rows)
-    event_page_rows = inquiry_rows[start : start + page_size]
+    resolved_event_page_size = (
+        event_page_size if event_page_size is not None else page_size
+    )
+    event_start = (event_page - 1) * resolved_event_page_size
+    event_page_rows = inquiry_rows[
+        event_start : event_start + resolved_event_page_size
+    ]
 
     week_end = today_date + timedelta(days=7)
     blocked_next_7 = sum(
@@ -840,8 +894,8 @@ def get_partner_dashboard(
         ),
         event_queue=DashboardEventQueue(
             total=event_total,
-            page=page,
-            page_size=page_size,
+            page=event_page,
+            page_size=resolved_event_page_size,
             items=[
                 DashboardEventOut(
                     id=row.id,

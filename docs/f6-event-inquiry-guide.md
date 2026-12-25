@@ -35,6 +35,13 @@ Mã lỗi xung đột chính (HTTP `409`): `INVALID_TRANSITION`, `STALE_VERSION`
 - **Partner Portal (`apps/partner`):** tab **Yêu cầu tiệc** (`PartnerEvents.tsx`, `PartnerEventDetail.tsx`) xử lý hàng đợi thật, soạn báo giá `start–end` 30 phút và `seats_to_reserve`, xác nhận giữ chỗ F7, yêu cầu/duyệt hủy. Dashboard F7 hiển thị nhãn trạng thái tiếng Việt và cộng thêm ghế tiệc hôm nay.
 - **Admin Portal (`apps/admin`):** tab **Yêu cầu tiệc** (`AdminEvents.tsx`) tra cứu kiểm toán toàn nền tảng và duyệt/từ chối yêu cầu hủy.
 
+### Hoàn thiện giao diện (#194)
+
+- Form **Soạn báo giá** bên đối tác, ô làm rõ và ô lý do hủy dùng chung style F6 cho nhãn và trường nhập.
+- Chi tiết yêu cầu phía khách chỉ hiện mã `EV-...`. Lịch sử F6 của cả ba cổng hiển thị tên vai trò tiếng Việt.
+- Bấm **Chấp nhận báo giá v1** để xem lại tổng giá, ngày, khung giờ và số ghế. Chọn **Quay lại** hoặc nhấn Esc để đóng xác nhận và tiếp tục xem báo giá. Chỉ **Xác nhận chấp nhận** mới gửi thao tác chấp nhận.
+- Kiểm tra bằng `npx playwright test tests-e2e/f6-event-inquiries.spec.ts` (hoặc `bunx playwright test ...`), gồm cả việc quay lại, dùng Esc và xác nhận giữ chỗ trong luồng F6.
+
 ## Lệnh kiểm tra
 
 ```bash
@@ -45,3 +52,12 @@ bun run build
 ./scripts/frontend.sh check:files
 bun run test:e2e
 ```
+
+Trên PostgreSQL, yêu cầu và báo giá được ghi trước bản ghi lịch sử tham chiếu đến chúng trong cùng transaction; nếu thao tác thất bại, toàn bộ thay đổi vẫn được rollback. Các kiểm thử F6 và migration nên chạy với PostgreSQL để kiểm tra ràng buộc khóa ngoại và nâng cấp từ dữ liệu cũ.
+
+## Kiểm tra sức chứa khi gửi báo giá (#189)
+
+- Khách xem số ghế còn trống tại giờ mong muốn, nhưng vẫn có thể gửi yêu cầu để thỏa thuận thời gian và số ghế khác.
+- Đối tác chọn ngày và khoảng `[start_time, end_time)`. Form hiển thị số ghế còn lại nhỏ nhất của tất cả các khung 30 phút, tính cả đặt bàn F5, tiệc F6 đã xác nhận và khung bị khóa F7.
+- API gửi báo giá kiểm tra lại theo từng khung trong cùng transaction. Nếu khung không đủ chỗ, đã qua, đóng cửa hoặc bị khóa, trả HTTP `409 CAPACITY_CONFLICT` với `detail.conflict.slot` và `reason`; không lưu báo giá hoặc đổi trạng thái yêu cầu. Đối tác có thể điều chỉnh và gửi lại.
+- Báo giá chỉ phản ánh chỗ trống lúc kiểm tra. Chỗ được giữ khi đối tác xác nhận tiệc, với kiểm tra lại và phân bổ nguyên tử như trước.

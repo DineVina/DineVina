@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { AuthField, AuthSplitLayout, authIcons, getPortalUrl, hasErrors, validateEmailOrPhone, validatePasswordPresent } from '@dinevina/shared'
+import { RESET_TOKEN_TTL_MINUTES, AuthField, AuthSplitLayout, authIcons, getPortalUrl, hasErrors, validateEmailOrPhone, validatePasswordPresent } from '@dinevina/shared'
 import type { FieldErrors } from '@dinevina/shared'
 import { customerBrand } from './customerBrand'
 import { ForgotForm, RegisterForm, ResetSent } from './PassportForms'
@@ -12,7 +12,7 @@ type View = 'login' | 'register' | 'forgot' | 'sent'
 const HEADINGS: Record<Exclude<View, 'login'>, [string, string]> = {
   register: ['Tạo tài khoản', 'Đặt bàn nhanh hơn với thông tin đã lưu.'],
   forgot: ['Quên mật khẩu?', 'Nhận liên kết đặt lại mật khẩu qua email.'],
-  sent: ['Kiểm tra email của bạn', 'Liên kết có hiệu lực trong 30 phút.'],
+  sent: ['Kiểm tra email của bạn', `Liên kết có hiệu lực trong ${RESET_TOKEN_TTL_MINUTES} phút.`],
 }
 
 const goHome = () => window.location.assign('/')
@@ -59,13 +59,14 @@ function LoginCard({ onRegister, onForgot }: { onRegister: () => void; onForgot:
         <button className="auth-link" type="button" onClick={onForgot}>Quên mật khẩu?</button>
       </div>
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <a className="auth-link" href="/xac-minh-email">Gửi lại email xác minh</a>
       <div className="auth-divider">hoặc</div>
       <button className="auth-secondary" type="button" onClick={goHome}>Tiếp tục khám phá không cần đăng nhập</button>
       <p className="auth-switch">Chưa có tài khoản?<button type="button" onClick={onRegister}>Đăng ký</button></p>
       <div className="auth-partner-hint">
         <img src={authIcons.store} alt="" width={16} height={16} />
         <span>Bạn là nhà hàng?</span>
-        <a href={getPortalUrl('partner')}>Đăng nhập Partner Portal</a>
+        <a href={getPortalUrl('partner')}>Đăng nhập cổng đối tác</a>
       </div>
     </form>
   )

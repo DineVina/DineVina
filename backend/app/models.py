@@ -13,9 +13,14 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .constants import (
+    DEFAULT_VENUE_CAPACITY,
+    SLOT_GRANULARITY_MINUTES,
+)
 from .database import Base
 
 
@@ -34,7 +39,7 @@ class VenueModel(Base):
     price_range: Mapped[str] = mapped_column(String(120), nullable=False)
     min_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=0)
     max_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=0)
-    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=20)
+    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, index=True, default=DEFAULT_VENUE_CAPACITY)
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=4.5)
     review_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cover_image: Mapped[str] = mapped_column(String(500), nullable=False, default="")
@@ -118,7 +123,7 @@ class VenueRevisionModel(Base):
     price_range: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     min_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     max_budget_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    max_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=DEFAULT_VENUE_CAPACITY)
     cover_image: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     gallery_images: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     amenities: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
@@ -229,7 +234,7 @@ class VenueAvailabilitySettingsModel(Base):
     )
     default_slot_capacity: Mapped[int] = mapped_column(Integer, nullable=False)
     slot_granularity_minutes: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=30
+        Integer, nullable=False, default=SLOT_GRANULARITY_MINUTES
     )
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="system")
@@ -563,8 +568,33 @@ class CancellationEmailModel(Base):
         String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
     )
     recipient: Mapped[str] = mapped_column(String(254), nullable=False)
+    recipient_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     partner_name: Mapped[str] = mapped_column(String(120), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReservationExpiryEmailModel(Base):
+    """One queued expiry notice per recipient; the key prevents duplicates."""
+
+    __tablename__ = "reservation_expiry_emails"
+    __table_args__ = (
+        Index("ix_reservation_expiry_emails_due", "status", "next_attempt_at"),
+    )
+
+    reservation_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("reservations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(254), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

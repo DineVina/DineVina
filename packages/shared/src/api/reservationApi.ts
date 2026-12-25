@@ -15,6 +15,7 @@ export type AvailabilitySlot = {
   time: string
   status: string
   is_blocked: boolean
+  remaining_capacity?: number
 }
 
 export type Reservation = {
@@ -132,11 +133,11 @@ export function getReservation(customerId: string, id: string, signal?: AbortSig
   })
 }
 
-export function cancelReservation(customerId: string, id: string, reason: string) {
+export function cancelReservation(customerId: string, id: string, reason: string, expectedStatus: 'Pending confirmation' | 'Confirmed' = 'Confirmed') {
   return request<Reservation>(`/api/reservations/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
     headers: { ...customerHeaders(customerId), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({ reason, expected_status: expectedStatus }),
   })
 }
 

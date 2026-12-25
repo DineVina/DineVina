@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import {
+  DEFAULT_VENUE_CAPACITY,
+  PARTNER_DASHBOARD_PAGE_SIZE,
   StaffApiError,
   cancelPartnerBlockedSlot,
   createPartnerBlockedSlot,
@@ -19,6 +21,8 @@ import type {
 import PartnerAvailabilityTab from './PartnerAvailabilityTab'
 import type { BlockConflictInfo } from './PartnerAvailabilityTab'
 import PartnerDashboardTab from './PartnerDashboardTab'
+import PartnerF7Toolbar from './PartnerF7Toolbar'
+import type { PartnerF7Tab } from './PartnerF7Toolbar'
 
 export default function PartnerF7Panel({
   actor,
@@ -30,13 +34,12 @@ export default function PartnerF7Panel({
   onBackToQueue?: () => void
 }) {
   const managedVenueIds = useMemo(() => actor.venueIds, [actor.venueIds])
-  const venueLabelMap = useMemo(() => new Map(venues.map((v) => [v.id, v.name])), [venues])
 
   const [venueId, setVenueId] = useState(managedVenueIds[0] ?? '')
-  const [tab, setTab] = useState<'dashboard' | 'availability'>('dashboard')
+  const [tab, setTab] = useState<PartnerF7Tab>('dashboard')
   const [settings, setSettings] = useState<AvailabilitySettings | null>(null)
   const [dashboard, setDashboard] = useState<PartnerDashboard | null>(null)
-  const [capacity, setCapacity] = useState(20)
+  const [capacity, setCapacity] = useState(DEFAULT_VENUE_CAPACITY)
   const [hours, setHours] = useState<OperatingHour[]>([])
   const [statusFilter, setStatusFilter] = useState('')
   const [dateFilter, setDateFilter] = useState('')
@@ -108,7 +111,7 @@ export default function PartnerF7Panel({
     getPartnerDashboard(
       actor,
       venueId,
-      { page, pageSize: 8, status: statusFilter, date: dateFilter, query: debouncedQuery },
+      { page, pageSize: PARTNER_DASHBOARD_PAGE_SIZE, status: statusFilter, date: dateFilter, query: debouncedQuery },
       controller.signal,
     )
       .then((dashboardBody) => {
@@ -245,51 +248,18 @@ export default function PartnerF7Panel({
 
   return (
     <section className="staff-panel" aria-labelledby="f7-title">
-      <div className="f7-toolbar">
-        <div className="f7-toolbar-left">
-          {onBackToQueue && (
-            <button type="button" className="outline-button f7-back-button" onClick={onBackToQueue}>
-              ← Quay lại xử lý đặt bàn
-            </button>
-          )}
-          <label>
-            Nhà hàng đang quản lý
-            <select
-              value={venueId}
-              onChange={(event) => {
-                setVenueId(event.target.value)
-                setPage(1)
-              }}
-            >
-              {managedVenueIds.map((id) => (
-                <option key={id} value={id}>
-                  {venueLabelMap.get(id) ?? id}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="detail-tab-row" role="tablist" aria-label="Chế độ xem vận hành">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'dashboard'}
-            className={tab === 'dashboard' ? 'active' : ''}
-            onClick={() => setTab('dashboard')}
-          >
-            Tổng quan
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'availability'}
-            className={tab === 'availability' ? 'active' : ''}
-            onClick={() => setTab('availability')}
-          >
-            Giờ & sức chứa
-          </button>
-        </div>
-      </div>
+      <PartnerF7Toolbar
+        venueId={venueId}
+        venueIds={managedVenueIds}
+        venues={venues}
+        tab={tab}
+        onVenueChange={(id) => {
+          setVenueId(id)
+          setPage(1)
+        }}
+        onTabChange={setTab}
+        onBackToQueue={onBackToQueue}
+      />
 
       <h2 id="f7-title" className="sr-only">
         Lịch mở cửa & Tổng quan

@@ -9,8 +9,21 @@ test.describe('Admin Portal', () => {
 
     await signInAdmin(page, 'admin-001')
 
-    await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Hỗ trợ đặt bàn' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tra cứu hỗ trợ' })).toBeVisible()
+    const sidebar = page.getByRole('complementary', { name: 'Điều hướng trang quản trị' })
+    const adminName = sidebar.locator('.av2-user-text b')
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
+    await expect(adminName).toHaveAttribute('title', 'Quản trị viên DineVina (seed-admin-001)')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(adminName).toHaveText('Quản trị viên DineVina')
+
+    // Admin console navigation must not expose Partner Portal links
+    for (const tab of ['Hỗ trợ đặt bàn', 'Yêu cầu tiệc', 'Duyệt nhà hàng', 'Duyệt khuyến mãi']) {
+      await expect(sidebar.getByRole('tab', { name: tab })).toBeVisible()
+    }
+    await expect(page.getByRole('link', { name: 'Cổng đối tác' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Đối tác', exact: true })).toHaveCount(0)
 
     // Search for seeded F5 reservation and inspect immutable audit timeline
     await page.getByLabel('Tìm theo mã đơn, mã khách hàng hoặc tên khách').fill('DV-F50003')
@@ -20,7 +33,8 @@ test.describe('Admin Portal', () => {
     await targetRow.getByRole('button', { name: 'Xem nhật ký DV-F50003' }).click()
 
     await expect(page.getByRole('heading', { name: 'Đơn DV-F50003' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /Lịch sử trạng thái bất biến/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Lịch sử trạng thái' })).toBeVisible()
+    await expect(page.getByRole('list', { name: /Lịch sử trạng thái bất biến/ })).toBeVisible()
 
     // Verify Admin RBAC probes
     await page.getByText('Kiểm tra phân quyền nâng cao').click()

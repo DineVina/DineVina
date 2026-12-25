@@ -43,7 +43,7 @@ Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` 
 * `special_requests` (`Text`, default `""`).
 * `status` (`String(32)`, indexed): `'Pending confirmation' | 'Confirmed' | 'Declined' | 'Expired' | 'Cancelled by customer' | 'Cancelled by restaurant' | 'Completed' | 'No-show'`.
 * `idempotency_key` (`String(128)`, nullable, unique per `(customer_id, idempotency_key)` for `UC-C09` A6 duplicate retry protection).
-* `response_deadline` (`DateTime(timezone=True)`, `created_at + 30 min`).
+* `response_deadline` (`DateTime(timezone=True)`, `created_at + 60 min`).
 * `cancellation_deadline` (`DateTime(timezone=True)`, `reserved_datetime - 2 hours`).
 * `created_at`, `updated_at` (`DateTime(timezone=True)`).
 * Composite index: `(venue_id, reserved_date, reserved_time, status)` for fast slot capacity aggregation.
@@ -65,7 +65,7 @@ Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` 
 
 1. **Active Capacity Accounting (`FR-7.3`):**
    * Active reservations consuming capacity on `(venue_id, reserved_date, reserved_time)` are strictly those in `status IN ('Pending confirmation', 'Confirmed')` where `Pending confirmation` has not passed `response_deadline`.
-   * On slot check or booking mutation, expired `Pending confirmation` requests (`now > response_deadline`) are lazily finalized to `'Expired'` (appending system audit history) and excluded from occupied seats; similarly `Confirmed` bookings past `reserved_datetime + 30 min` can be transitioned to `'No-show'`.
+   * On slot check or booking mutation, expired `Pending confirmation` requests (`now >= response_deadline`) are lazily finalized to `'Expired'` (appending system audit history) and excluded from occupied seats; similarly `Confirmed` bookings past `reserved_datetime + 30 min` can be transitioned to `'No-show'`.
 2. **Database Locking Strategy:**
    * On PostgreSQL, reservation creation (`POST /api/reservations`) and partner confirmation (`POST /api/partner/reservations/{id}/confirm`) acquire row-level locks (`SELECT ... FOR UPDATE` on the parent `venues` row or dedicated slot lock) before computing remaining capacity and committing state changes.
    * On SQLite (`pytest` local test runs), SQLAlchemy serializes write transactions cleanly while keeping full transactional rollback semantics.
@@ -83,7 +83,7 @@ Two new normalized F5 tables join existing `venues` (`VenueModel`) and `dishes` 
 | `/api/reservations` | `GET` | Customer | `?status=&page=&page_size=` | Paginated list (`default 20`, `max 50`) scoped to signed-in `customer_id`. |
 | `/api/reservations/{id}` | `GET` | Customer | Path `id` | Returns reservation detail, deadlines, and chronological `status_history` (`403`/`404` if not owner). |
 | `/api/reservations/{id}/cancel` | `POST` | Customer | `{reason}` | Cancels `Confirmed` booking if `now <= cancellation_deadline` (`200 OK` -> `Cancelled by customer`); rejects `< 2h` cutoff with `409` + `venue_hotline`. |
-| `/api/partner/reservations/{id}/confirm` | `POST` | Partner | `{}` | Lazy-checks 30-min expiry, rechecks capacity atomically, transitions `Pending confirmation` -> `Confirmed`. |
+| `/api/partner/reservations/{id}/confirm` | `POST` | Partner | `{}` | Lazy-checks response-deadline expiry, rechecks capacity atomically, transitions `Pending confirmation` -> `Confirmed`. |
 | `/api/partner/reservations/{id}/decline` | `POST` | Partner | `{reason}` (required) | Transitions `Pending confirmation` -> `Declined`, releases held capacity. `422` if `reason` blank. |
 | `/api/partner/reservations/{id}/cancel` | `POST` | Partner | `{reason}` (required) | Transitions `Confirmed` -> `Cancelled by restaurant`, releases slot capacity (`UC-P11`). |
 | `/api/partner/reservations/{id}/check-in` | `POST` | Partner | `{}` | Validates arrival window and transitions `Confirmed` -> `Completed` (`UC-P12`). |

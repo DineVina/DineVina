@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  RESERVATION_RESPONSE_MINUTES,
   AuthBanner,
   AuthField,
   AuthSplitLayout,
   ForgotPasswordForm,
+  NewPasswordFields,
   ResetLinkSent,
   authIcons,
   getPortalUrl,
@@ -12,6 +14,7 @@ import {
   validateEmail,
   validateEmailOrPhone,
   validateName,
+  validatePasswordConfirm,
   validatePasswordPresent,
   validatePhone,
   validateRequired,
@@ -24,7 +27,7 @@ import type { PartnerSession } from './partnerAuth'
 type View = 'signin' | 'register' | 'done' | 'forgot' | 'sent'
 
 const PERKS: AuthPerk[] = [
-  { icon: authIcons.clock, iconSize: 16, text: 'Xác nhận yêu cầu trong cửa sổ 30 phút' },
+  { icon: authIcons.clock, iconSize: 16, text: `Xác nhận yêu cầu trong cửa sổ ${RESERVATION_RESPONSE_MINUTES} phút` },
   { icon: authIcons.calendarRange, iconSize: 16, text: 'Tự động kiểm tra sức chứa theo khung giờ' },
   { icon: authIcons.partyPopperSmall, iconSize: 16, text: 'Nhận yêu cầu tiệc và gửi đề xuất có phiên bản' },
   { glyph: '%', text: 'Đăng ưu đãi sau khi DineVina kiểm duyệt' },
@@ -34,7 +37,7 @@ const field = (form: FormData, key: string) => String(form.get(key) ?? '')
 
 function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: PartnerSession) => void; onRegister: () => void; onForgot: () => void }) {
   const [errors, setErrors] = useState<FieldErrors<'identifier' | 'password'>>({})
-  const [customerEmail, setCustomerEmail] = useState('')
+  const [wrongPortal, setWrongPortal] = useState<{ email: string; role?: string } | null>(null)
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -43,14 +46,14 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
     const form = new FormData(event.currentTarget)
     const next = { identifier: validateEmailOrPhone(field(form, 'identifier')), password: validatePasswordPresent(field(form, 'password')) }
     setErrors(next)
-    setCustomerEmail('')
+    setWrongPortal(null)
     setFailure('')
     if (hasErrors(next) || busy) return
     setBusy(true)
     const result = await signInPartner(field(form, 'identifier'), field(form, 'password'), form.get('remember') === 'on')
     setBusy(false)
     if (result.ok) return onSignedIn(result.session)
-    if (result.reason === 'wrong_portal') return setCustomerEmail(result.email)
+    if (result.reason === 'wrong_portal') return setWrongPortal({ email: result.email, role: result.role })
     if (result.reason === 'invalid_credentials') return setErrors({ password: 'Email/số điện thoại hoặc mật khẩu chưa đúng.' })
     setFailure('Không thể kết nối hệ thống đăng nhập, vui lòng thử lại sau ít phút.')
   }
@@ -58,12 +61,22 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
   return (
     <form className="auth-card" onSubmit={submit} noValidate>
       <div className="auth-card-head">
-        <h2>Đăng nhập Partner Portal</h2>
+        <h2>Đăng nhập cổng đối tác</h2>
         <p className="auth-muted">Hệ thống chỉ mở chức năng và dữ liệu thuộc vai trò của bạn.</p>
       </div>
-      {customerEmail && (
+      {wrongPortal?.role === 'customer' && (
         <AuthBanner tone="info" title="Đây là tài khoản khách hàng" action={<a href={`${getPortalUrl('web')}/login/user`}>Đến /login/user</a>}>
-          {customerEmail} có vai trò customer nên không vào được Partner Portal. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
+          {wrongPortal.email} có vai trò khách hàng nên không vào được cổng đối tác. Bạn có thể đăng nhập ở trang khách, hoặc đăng ký tài khoản đối tác.
+        </AuthBanner>
+      )}
+      {wrongPortal?.role === 'administrator' && (
+        <AuthBanner tone="info" title="Đây là tài khoản quản trị" action={<a href={`${getPortalUrl('admin')}/login/admin`}>Đến cổng quản trị</a>}>
+          {wrongPortal.email} có vai trò quản trị nên không vào được cổng đối tác. Bạn có thể đăng nhập ở cổng quản trị.
+        </AuthBanner>
+      )}
+      {wrongPortal && wrongPortal.role !== 'customer' && wrongPortal.role !== 'administrator' && (
+        <AuthBanner tone="info" title="Tài khoản không thuộc cổng đối tác">
+          Tài khoản này không có quyền đăng nhập vào cổng đối tác. Vui lòng sử dụng cổng phù hợp với tài khoản của bạn.
         </AuthBanner>
       )}
       {failure && <AuthBanner tone="error" title="Không thể đăng nhập">{failure}</AuthBanner>}
@@ -74,12 +87,13 @@ function SignInCard({ onSignedIn, onRegister, onForgot }: { onSignedIn: (s: Part
         <button className="auth-link" type="button" onClick={onForgot}>Quên mật khẩu?</button>
       </div>
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <a className="auth-link" href={`${getPortalUrl('web')}/xac-minh-email`}>Gửi lại email xác minh</a>
       <p className="auth-switch is-left">Chưa có tài khoản đối tác?<button type="button" onClick={onRegister}>Đăng ký ngay</button></p>
     </form>
   )
 }
 
-type RegisterKey = 'venueName' | 'contactName' | 'phone' | 'email' | 'password' | 'consent'
+type RegisterKey = 'venueName' | 'contactName' | 'phone' | 'email' | 'password' | 'confirm' | 'consent'
 
 function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => void; onSignIn: () => void }) {
   const [errors, setErrors] = useState<FieldErrors<RegisterKey>>({})
@@ -95,6 +109,7 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
       phone: validatePhone(field(form, 'phone')),
       email: validateEmail(field(form, 'email')),
       password: validateStrongPassword(field(form, 'password')),
+      confirm: validatePasswordConfirm(field(form, 'password'), field(form, 'confirm')),
       consent: form.get('consent') === 'on' ? undefined : 'Cần xác nhận bạn được chủ nhà hàng ủy quyền.',
     }
     setErrors(next)
@@ -111,7 +126,11 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
     setBusy(false)
     if (result.ok) return onDone(field(form, 'contactName').trim())
     if (result.reason === 'email_taken') {
-      setFailure({ title: 'Tài khoản đã tồn tại', text: 'Email hoặc số điện thoại này đã gắn với một tài khoản DineVina. Hãy đăng nhập, hoặc dùng thông tin doanh nghiệp khác.' })
+      setErrors({ email: 'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email doanh nghiệp khác.' })
+    } else if (result.reason === 'phone_taken') {
+      setErrors({ phone: 'Số điện thoại này đã có tài khoản. Hãy đăng nhập hoặc dùng SĐT khác.' })
+    } else if (result.reason === 'verification_delivery_failed') {
+      setFailure({ title: 'Không gửi được email xác minh', text: 'Không gửi được email xác minh. Tài khoản chưa được tạo; thông tin bạn nhập vẫn được giữ nguyên, hãy thử lại sau ít phút.' })
     } else {
       setFailure({ title: 'Chưa tạo được tài khoản', text: 'Hệ thống lưu trữ tạm thời không phản hồi. Thông tin bạn nhập vẫn được giữ nguyên, hãy thử lại.' })
     }
@@ -130,7 +149,13 @@ function RegisterCard({ onDone, onSignIn }: { onDone: (contactName: string) => v
         <AuthField label="SĐT doanh nghiệp *" name="phone" type="tel" autoComplete="tel" placeholder="0909 123 456" error={errors.phone} />
         <AuthField label="Email doanh nghiệp *" name="email" type="email" autoComplete="email" placeholder="ten@nhahang.vn" error={errors.email} />
       </div>
-      <AuthField label="Mật khẩu *" name="password" type="password" autoComplete="new-password" helper="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số." error={errors.password} />
+      <NewPasswordFields
+        required
+        helper="Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số."
+        passwordError={errors.password}
+        confirmError={errors.confirm}
+        onEdit={() => setErrors((current) => ({ ...current, confirm: undefined }))}
+      />
       <div className={`auth-field${errors.consent ? ' has-error' : ''}`}>
         <label className="auth-check is-top">
           <input type="checkbox" name="consent" aria-invalid={errors.consent ? true : undefined} />
@@ -178,7 +203,7 @@ export default function PartnerAuthPage({ onSignedIn }: { onSignedIn: (session: 
       emphasis="Phục vụ đúng gu khách."
       description="Một cổng duy nhất để nhận yêu cầu đặt bàn, trả lời yêu cầu tiệc, cập nhật thực đơn, lịch mở cửa và ưu đãi của nhà hàng."
       perks={PERKS}
-      footer={{ kind: 'tagline', text: 'Dine local. Feel Vietnam.' }}
+      footer={{ kind: 'tagline', text: 'Ăn ngon gần bạn, trọn vị Việt Nam.' }}
     >
       {view === 'signin' && <SignInCard onSignedIn={onSignedIn} onRegister={() => setView('register')} onForgot={() => setView('forgot')} />}
       {view === 'register' && <RegisterCard onSignIn={signIn} onDone={(name) => { setContactName(name); setView('done') }} />}

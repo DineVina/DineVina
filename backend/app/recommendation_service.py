@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time as time_mod
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from threading import BoundedSemaphore
 from typing import Any
 from uuid import uuid4
 
@@ -18,15 +21,28 @@ from sqlalchemy.orm import Session, selectinload
 
 from .availability_service import (
     ACTIVE_HOLD_STATES,
-    SLOT_STEP,
+    VENUE_CLOSED_REASON,
     _overlaps,
+    default_hours_from_venue,
+    default_slot_capacity,
     expire_due_reservations,
-    get_or_create_settings,
+)
+from .constants import (
+    MAX_RESERVATION_PARTY_SIZE,
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
 )
 from .event_capacity import active_event_seats_by_venue_date
+from .filter_taxonomy import (
+    build_amenity_options,
+    build_cuisine_options,
+    build_district_options,
+    district_canonical_term,
+)
 from .models import ReservationModel, VenueAvailabilitySettingsModel, VenueModel
 from .promotions_service import get_active_public_promotions_by_venue
 from .schemas import (
+    FilterOptionItemOut,
     PublicPromotionOut,
     RecommendationAvailabilitySnapshotOut,
     RecommendationF3FallbackOut,
@@ -41,7 +57,30 @@ from .schemas import (
     VenueSummaryOut,
 )
 
+logger = logging.getLogger(__name__)
 VN_TZ = timezone(timedelta(hours=7))
+MAX_LLM_WAIT_SECONDS = 2.0
+_LLM_WORKERS = 4
+_llm_executor = ThreadPoolExecutor(max_workers=_LLM_WORKERS, thread_name_prefix="f9-provider")
+_llm_slots = BoundedSemaphore(_LLM_WORKERS)
+
+# F9 score components, in points. Keep the existing scoring weights independent.
+DISTRICT_MATCH_POINTS = 25.0
+DISTRICT_UNSPECIFIED_POINTS = 15.0
+CUISINE_MATCH_POINTS = 25.0
+CUISINE_UNSPECIFIED_POINTS = 15.0
+BUDGET_MATCH_POINTS = 20.0
+BUDGET_NEAR_MATCH_POINTS = 10.0
+BUDGET_UNSPECIFIED_POINTS = 12.0
+OCCASION_MATCH_POINTS = 8.0
+OCCASION_UNSPECIFIED_POINTS = 4.0
+AMENITY_MATCH_POINTS = 7.0
+AMENITY_UNSPECIFIED_POINTS = 4.0
+DISH_MATCH_POINTS = 5.0
+DISH_UNSPECIFIED_POINTS = 3.0
+MAX_OCCASION_AMENITY_DISH_POINTS = 20.0
+MAX_QUALITY_POINTS = 8.0
+SLOT_DISCOUNT_POINTS = 2.0
 
 DISTRICT_CANONICAL: dict[str, tuple[str, str]] = {
     "quận 1": ("district_1", "Quận 1"),
@@ -167,19 +206,28 @@ def _now_vn() -> datetime:
     return datetime.now(VN_TZ)
 
 
-def _canonical_district(value: str | None) -> tuple[str | None, str | None]:
+def _canonical_district(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[str | None, str | None]:
     if not value:
         return None, None
     low = value.strip().casefold()
     if low in ("", "all", "tat-ca", "tất cả khu vực", "tất cả"):
         return None, None
+    exact = district_canonical_term(value)
+    if exact is not None:
+        return exact.key, exact.label_vi
     for needle, mapped in DISTRICT_CANONICAL.items():
-        if needle in low:
+        if re.search(rf"(?<![\wÀ-ỹ]){re.escape(needle)}(?![\wÀ-ỹ])", low):
             return mapped
+    if not allow_unknown:
+        return None, None
     return low, value.strip()
 
 
-def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
+def _canonical_cuisines(
+    value: str | None, *, allow_unknown: bool = True
+) -> tuple[set[str], str | None]:
     if not value:
         return set(), None
     low = value.strip().casefold()
@@ -188,11 +236,21 @@ def _canonical_cuisines(value: str | None) -> tuple[set[str], str | None]:
     keys: set[str] = set()
     label: str | None = None
     for key, display, terms in CUISINE_ALIASES:
-        if any(term in low for term in terms):
+        matched = (
+            any(term in low for term in terms)
+            if allow_unknown
+            else any(
+                re.search(rf"(?<![\wÀ-ỹ]){re.escape(term)}(?![\wÀ-ỹ])", low)
+                for term in terms
+            )
+        )
+        if matched:
             keys.add(key)
             if label is None:
                 label = display
     if not keys:
+        if not allow_unknown:
+            return set(), None
         keys.add(low)
         label = value.strip()
     return keys, label
@@ -297,7 +355,7 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
         m_party = re.search(r"(?:nhóm|bàn|cho)?\s*(\d{1,2})\s*(?:người|khách|pax)\b", nq_low)
         if m_party:
             parsed_n = int(m_party.group(1))
-            if 1 <= parsed_n <= 50:
+            if 1 <= parsed_n <= MAX_RESERVATION_PARTY_SIZE:
                 party_size = parsed_n
     if party_size is None:
         party_size = 2
@@ -322,11 +380,11 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
 
     _, district_label = _canonical_district(payload.district)
     if district_label is None and nq:
-        _, district_label = _canonical_district(nq)
+        _, district_label = _canonical_district(nq, allow_unknown=False)
 
     _, cuisine_label = _canonical_cuisines(payload.cuisine)
     if cuisine_label is None and nq:
-        _, cuisine_label = _canonical_cuisines(nq)
+        _, cuisine_label = _canonical_cuisines(nq, allow_unknown=False)
 
     min_budget = payload.min_budget_vnd
     max_budget = payload.max_budget_vnd
@@ -432,7 +490,7 @@ def _validate_intent(intent: RecommendationParsedIntentOut) -> None:
 
 def _align_slot_key(reserved_time: str) -> str:
     t = time.fromisoformat(reserved_time)
-    minute = 0 if t.minute < 30 else 30
+    minute = 0 if t.minute < SLOT_GRANULARITY_MINUTES else SLOT_GRANULARITY_MINUTES
     return f"{t.hour:02d}:{minute:02d}"
 
 
@@ -486,9 +544,9 @@ def _score_candidate(
     req_dist_key, req_dist_label = _canonical_district(intent.district)
     venue_dist_key, _ = _canonical_district(venue.district)
     if req_dist_key is None:
-        district_score = 15.0
+        district_score = DISTRICT_UNSPECIFIED_POINTS
     elif req_dist_key == venue_dist_key:
-        district_score = 25.0
+        district_score = DISTRICT_MATCH_POINTS
         matched_attrs.append(f"Khu vực {req_dist_label or venue.district}")
     else:
         district_score = 0.0
@@ -498,9 +556,9 @@ def _score_candidate(
     req_cuisine_keys, _ = _canonical_cuisines(intent.cuisine)
     venue_cuisine_keys, _ = _canonical_cuisines(venue.cuisine)
     if not req_cuisine_keys:
-        cuisine_score = 15.0
+        cuisine_score = CUISINE_UNSPECIFIED_POINTS
     elif req_cuisine_keys & venue_cuisine_keys:
-        cuisine_score = 25.0
+        cuisine_score = CUISINE_MATCH_POINTS
         matched_attrs.append(f"Ẩm thực {venue.cuisine}")
     else:
         cuisine_score = 0.0
@@ -508,15 +566,15 @@ def _score_candidate(
 
     # 3. Budget overlap (20 pts)
     if intent.min_budget_vnd is None and intent.max_budget_vnd is None:
-        budget_score = 12.0
+        budget_score = BUDGET_UNSPECIFIED_POINTS
     else:
         req_min = intent.min_budget_vnd if intent.min_budget_vnd is not None else 0
         req_max = intent.max_budget_vnd if intent.max_budget_vnd is not None else 10_000_000
         if venue.max_budget_vnd >= req_min and venue.min_budget_vnd <= req_max:
-            budget_score = 20.0
+            budget_score = BUDGET_MATCH_POINTS
             matched_attrs.append(f"Ngân sách {venue.price_range}")
         elif venue.max_budget_vnd >= int(req_min * 0.8) and venue.min_budget_vnd <= int(req_max * 1.25):
-            budget_score = 10.0
+            budget_score = BUDGET_NEAR_MATCH_POINTS
             flags["budget"] = False
         else:
             budget_score = 0.0
@@ -550,27 +608,27 @@ def _score_candidate(
         if occ_profile:
             occ_display, occ_ams, occ_terms = occ_profile
             if any(k in venue_amenities for k in occ_ams) or any(t in venue_blob for t in occ_terms):
-                occ_score += 8.0
+                occ_score += OCCASION_MATCH_POINTS
                 occ_matched = True
                 matched_attrs.append(f"Phù hợp dịp {occ_display}")
         elif intent.occasion.casefold() in venue_blob:
-            occ_score += 8.0
+            occ_score += OCCASION_MATCH_POINTS
             occ_matched = True
             matched_attrs.append(f"Phù hợp {intent.occasion}")
         if not occ_matched:
             flags["amenity_occasion"] = False
     else:
-        occ_score += 4.0
+        occ_score += OCCASION_UNSPECIFIED_POINTS
 
     if desired_am_keys:
         am_hits = [(k, lbl) for k, lbl in desired_am_keys if k in venue_amenities]
-        occ_score += 7.0 * (len(am_hits) / len(desired_am_keys))
+        occ_score += AMENITY_MATCH_POINTS * (len(am_hits) / len(desired_am_keys))
         for k, _ in am_hits:
             matched_attrs.append(venue_amenities[k])
         if len(am_hits) < len(desired_am_keys):
             flags["amenity_occasion"] = False
     else:
-        occ_score += 4.0
+        occ_score += AMENITY_UNSPECIFIED_POINTS
 
     matched_dishes: list[str] = []
     if intent.dish_keywords:
@@ -584,19 +642,23 @@ def _score_candidate(
         text_hits = sum(1 for kw in intent.dish_keywords if kw in venue_blob)
         if matched_dishes or text_hits > 0:
             dish_hits = min(1, len(matched_dishes) + text_hits)
-            occ_score += 5.0 * dish_hits
+            occ_score += DISH_MATCH_POINTS * dish_hits
             if matched_dishes:
                 matched_attrs.append(f"Có món {', '.join(matched_dishes[:2])}")
         else:
             flags["query"] = False
     else:
-        occ_score += 3.0
+        occ_score += DISH_UNSPECIFIED_POINTS
 
-    occ_score = round(min(20.0, occ_score), 1)
+    occ_score = round(min(MAX_OCCASION_AMENITY_DISH_POINTS, occ_score), 1)
 
     # 5. Verified quality & slot discount (10 pts)
     discount = _slot_discount(venue, slot)
-    quality_score = round(min(8.0, (float(venue.rating or 4.5) / 5.0) * 8.0) + (2.0 if discount > 0 else 0.0), 1)
+    quality_score = round(
+        min(MAX_QUALITY_POINTS, (float(venue.rating or 4.5) / 5.0) * MAX_QUALITY_POINTS)
+        + (SLOT_DISCOUNT_POINTS if discount > 0 else 0.0),
+        1,
+    )
     if discount > 0:
         matched_attrs.append(f"Ưu đãi {discount}% lúc {slot.time}")
 
@@ -669,6 +731,9 @@ def _allowed_numbers_for_candidate(candidate: _EvaluatedCandidate, party_size: i
         for seg in t_str.split(":"):
             nums.add(seg)
             nums.add(str(int(seg)))
+    for seg in candidate.availability.date.split("-"):
+        nums.add(seg)
+        nums.add(str(int(seg)))
     for text in (v.price_range, v.address, v.district, " ".join(v.amenities or [])):
         for m in re.findall(r"\d+(?:[.,]\d+)?", text or ""):
             nums.add(m.replace(",", "."))
@@ -688,11 +753,47 @@ def _is_grounded_explanation(text: str, candidate: _EvaluatedCandidate, party_si
     return True
 
 
+def _llm_provider_config() -> tuple[str, str, float]:
+    provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
+    try:
+        configured_timeout = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", ""))
+    except ValueError:
+        configured_timeout = MAX_LLM_WAIT_SECONDS
+    timeout_sec = (
+        configured_timeout if 0 < configured_timeout < MAX_LLM_WAIT_SECONDS
+        else MAX_LLM_WAIT_SECONDS
+    )
+    model = (
+        os.getenv("F9_LLM_MODEL", "").strip()
+        or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
+    )
+    return provider, model, timeout_sec
+
+
+def _read_provider_json(req: urllib.request.Request, timeout_sec: float) -> Any:
+    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _request_provider_json(req: urllib.request.Request, timeout_sec: float) -> Any:
+    # The socket timeout is per operation. Bound the caller's total wait as well
+    # and avoid queueing more work while slow provider calls are still draining.
+    if not _llm_slots.acquire(blocking=False):
+        raise RuntimeError("LLM_PROVIDER_BUSY")
+    try:
+        future = _llm_executor.submit(_read_provider_json, req, timeout_sec)
+    except RuntimeError:
+        _llm_slots.release()
+        raise
+    future.add_done_callback(lambda _: _llm_slots.release())
+    return future.result(timeout=timeout_sec)
+
+
 def _call_llm_provider(
     candidates: list[_EvaluatedCandidate],
     intent: RecommendationParsedIntentOut,
 ) -> dict[str, str]:
-    provider = os.getenv("F9_LLM_PROVIDER", "").strip().lower() or "gemini"
+    provider, model, timeout_sec = _llm_provider_config()
     api_key = (
         os.getenv("F9_LLM_API_KEY", "").strip()
         or os.getenv("GEMINI_API_KEY", "").strip()
@@ -700,12 +801,6 @@ def _call_llm_provider(
     )
     if not api_key:
         raise RuntimeError("LLM_API_KEY_MISSING")
-
-    timeout_sec = float(os.getenv("F9_LLM_TIMEOUT_SECONDS", "").strip() or "2.0")
-    model = (
-        os.getenv("F9_LLM_MODEL", "").strip()
-        or ("gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini")
-    )
     facts = [
         {
             "id": c.venue.id,
@@ -748,8 +843,7 @@ def _call_llm_provider(
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        raw = _request_provider_json(req, timeout_sec)
         text_out = raw["candidates"][0]["content"]["parts"][0]["text"]
     else:
         base_url = (
@@ -771,8 +865,7 @@ def _call_llm_provider(
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        raw = _request_provider_json(req, timeout_sec)
         text_out = raw["choices"][0]["message"]["content"]
 
     parsed = json.loads(text_out)
@@ -808,30 +901,36 @@ def get_recommendation_options(db: Session) -> RecommendationOptionsOut:
             cuisines=[],
             amenities=[],
             occasions=["Gia đình", "Sinh nhật", "Hẹn hò", "Tiếp khách", "Đặt tiệc"],
+            district_options=[],
+            cuisine_options=[],
+            amenity_options=[],
             min_budget_vnd=0,
             max_budget_vnd=0,
             max_capacity=0,
             total_approved_venues=0,
         )
-    districts: dict[str, str] = {}
-    cuisines: dict[str, str] = {}
-    amenities: dict[str, str] = {}
-    for v in approved:
-        dk, dl = _canonical_district(v.district)
-        if dk and dl:
-            districts.setdefault(dk, dl)
-        ck, cl = _canonical_cuisines(v.cuisine)
-        for key in ck:
-            if cl:
-                cuisines.setdefault(key, cl)
-        for am in v.amenities or []:
-            ak, al = _canonical_amenity(str(am))
-            amenities.setdefault(ak, al)
+    district_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_district_options([v.district for v in approved if v.district])
+    ]
+    cuisine_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_cuisine_options([v.cuisine for v in approved if v.cuisine])
+    ]
+    amenity_options = [
+        FilterOptionItemOut.model_validate(item)
+        for item in build_amenity_options(
+            [str(am) for v in approved for am in (v.amenities or []) if am]
+        )
+    ]
     return RecommendationOptionsOut(
-        districts=sorted(districts.values()),
-        cuisines=sorted(cuisines.values()),
-        amenities=sorted(amenities.values()),
+        districts=[opt.label_vi for opt in district_options],
+        cuisines=[opt.label_vi for opt in cuisine_options],
+        amenities=[opt.label_vi for opt in amenity_options],
         occasions=["Gia đình", "Sinh nhật", "Hẹn hò", "Tiếp khách", "Đặt tiệc"],
+        district_options=district_options,
+        cuisine_options=cuisine_options,
+        amenity_options=amenity_options,
         min_budget_vnd=min(v.min_budget_vnd for v in approved),
         max_budget_vnd=max(v.max_budget_vnd for v in approved),
         max_capacity=max(v.max_capacity for v in approved),
@@ -852,8 +951,6 @@ def _batch_calculate_availability(
     weekday = target_date.weekday()
     venue_ids = [v.id for v in venues]
 
-    expire_due_reservations(db)
-
     settings_rows = list(
         db.scalars(
             select(VenueAvailabilitySettingsModel)
@@ -865,10 +962,6 @@ def _batch_calculate_availability(
         ).all()
     )
     settings_by_venue = {row.venue_id: row for row in settings_rows}
-    for venue in venues:
-        if venue.id not in settings_by_venue:
-            settings_by_venue[venue.id] = get_or_create_settings(db, venue)
-
     reservation_rows = list(
         db.scalars(
             select(ReservationModel).where(
@@ -886,31 +979,39 @@ def _batch_calculate_availability(
 
     out: dict[str, VenueAvailabilityOut] = {}
     for venue in venues:
-        settings = settings_by_venue[venue.id]
-        hour_row = next(
-            (
-                row
-                for row in settings.operating_hours
-                if row.day_of_week == weekday and row.is_active
-            ),
-            None,
-        )
-        if hour_row is None:
-            out[venue.id] = VenueAvailabilityOut(
-                venue_id=venue.id,
-                date=date_value,
-                party_size=party_size,
-                slot_granularity_minutes=30,
-                closed_reason="Venue is closed on this date.",
-                slots=[],
+        settings = settings_by_venue.get(venue.id)
+        if settings is None:
+            # The catalog read uses the same defaults F7 would persist on first use.
+            open_time, close_time = default_hours_from_venue(venue)
+            capacity = default_slot_capacity(venue)
+            active_blocks = []
+        else:
+            hour_row = next(
+                (
+                    row
+                    for row in settings.operating_hours
+                    if row.day_of_week == weekday and row.is_active
+                ),
+                None,
             )
-            continue
+            if hour_row is None:
+                out[venue.id] = VenueAvailabilityOut(
+                    venue_id=venue.id,
+                    date=date_value,
+                    party_size=party_size,
+                    slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
+                    closed_reason=VENUE_CLOSED_REASON,
+                    slots=[],
+                )
+                continue
+            open_time, close_time = hour_row.open_time, hour_row.close_time
+            capacity = settings.default_slot_capacity
+            active_blocks = [
+                row
+                for row in settings.blocked_slots
+                if row.status == "Active" and row.blocked_date == target_date
+            ]
 
-        active_blocks = [
-            row
-            for row in settings.blocked_slots
-            if row.status == "Active" and row.blocked_date == target_date
-        ]
         discount_map = {
             str(raw.get("time", "")): int(raw.get("discount_percent") or 0)
             for raw in (venue.available_slots or [])
@@ -918,8 +1019,8 @@ def _batch_calculate_availability(
         }
 
         slots: list[SlotAvailabilityItemOut] = []
-        cursor = datetime.combine(target_date, hour_row.open_time)
-        close = datetime.combine(target_date, hour_row.close_time)
+        cursor = datetime.combine(target_date, open_time)
+        close = datetime.combine(target_date, close_time)
         while cursor < close:
             slot_time = cursor.time()
             slot_key = slot_time.strftime("%H:%M")
@@ -933,7 +1034,7 @@ def _batch_calculate_availability(
                 for row in active_blocks
             )
             occupied = occupied_by_venue_time.get((venue.id, slot_key), 0)
-            remaining = max(0, settings.default_slot_capacity - occupied)
+            remaining = max(0, capacity - occupied)
             fits_party = remaining >= party_size
             status = (
                 "blocked"
@@ -947,7 +1048,7 @@ def _batch_calculate_availability(
                     time=slot_key,
                     status=status,
                     remaining_capacity=remaining,
-                    total_capacity=settings.default_slot_capacity,
+                    total_capacity=capacity,
                     is_blocked=is_blocked,
                     discount_percent=discount_map.get(slot_key, 0),
                 )
@@ -958,7 +1059,7 @@ def _batch_calculate_availability(
             venue_id=venue.id,
             date=date_value,
             party_size=party_size,
-            slot_granularity_minutes=30,
+            slot_granularity_minutes=SLOT_GRANULARITY_MINUTES,
             closed_reason=None,
             slots=slots,
         )
@@ -971,12 +1072,15 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
         raise _api_error(
             422,
             "CONSENT_REQUIRED",
-            "Vui lòng xác nhận đồng ý xử lý nhu cầu trong phiên để nhận gợi ý AI, hoặc chuyển sang bộ lọc tìm kiếm F3.",
+            "Vui lòng xác nhận đồng ý xử lý nhu cầu trong phiên để nhận gợi ý AI, hoặc chuyển sang bộ lọc tìm kiếm.",
         )
 
     intent = _parse_intent(payload)
     _validate_intent(intent)
 
+    db_started = time_mod.perf_counter()
+    # Expiry can commit and expire ORM rows. Do it before loading the catalog.
+    expire_due_reservations(db)
     approved_venues = (
         db.query(VenueModel)
         .options(selectinload(VenueModel.dishes))
@@ -994,6 +1098,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     availability_by_venue = _batch_calculate_availability(
         db, candidate_venues, intent.reserved_date, intent.party_size
     )
+    db_latency_ms = round((time_mod.perf_counter() - db_started) * 1000.0, 2)
 
     eligible: list[_EvaluatedCandidate] = []
     nearby_time_pool: set[str] = set()
@@ -1052,31 +1157,64 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     )
     top_candidates = selected_pool[: payload.limit]
 
-    # Explanations: optional external LLM + strict grounding + <500ms rule-based fallback
+    # Explanations are optional and validated against the ranked facts.
     explanation_mode: str = "deterministic"
     fallback_used = False
     fallback_reason: str | None = None
     llm_map: dict[str, str] = {}
 
     llm_enabled = os.getenv("F9_LLM_ENABLED", "false").strip().lower() == "true"
+    llm_latency_ms = 0.0
     if top_candidates and llm_enabled:
+        provider, model, _ = _llm_provider_config()
+        llm_started = time_mod.perf_counter()
         try:
             llm_map = _call_llm_provider(top_candidates, intent)
+            llm_latency_ms = round((time_mod.perf_counter() - llm_started) * 1000.0, 2)
             if all(
                 c.venue.id in llm_map and _is_grounded_explanation(llm_map[c.venue.id], c, intent.party_size)
                 for c in top_candidates
             ):
                 explanation_mode = "llm_grounded"
+                logger.info(
+                    "F9 LLM explanation succeeded provider=%s model=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                    provider,
+                    model,
+                    db_latency_ms,
+                    llm_latency_ms,
+                )
             else:
                 llm_map = {}
                 explanation_mode = "rule_based_fallback"
                 fallback_used = True
                 fallback_reason = "llm_ungrounded_output"
-        except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, RuntimeError, OSError):
+                logger.warning(
+                    "F9 LLM fallback reason=%s provider=%s model=%s error_type=%s http_status=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                    fallback_reason,
+                    provider,
+                    model,
+                    None,
+                    None,
+                    db_latency_ms,
+                    llm_latency_ms,
+                )
+        except (urllib.error.URLError, TimeoutError, ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
+            llm_latency_ms = round((time_mod.perf_counter() - llm_started) * 1000.0, 2)
+            http_status = exc.code if isinstance(exc, urllib.error.HTTPError) else None
             llm_map = {}
             explanation_mode = "rule_based_fallback"
             fallback_used = True
             fallback_reason = "llm_provider_unavailable"
+            logger.warning(
+                "F9 LLM fallback reason=%s provider=%s model=%s error_type=%s http_status=%s db_latency_ms=%.2f llm_latency_ms=%.2f",
+                fallback_reason,
+                provider,
+                model,
+                type(exc).__name__,
+                http_status,
+                db_latency_ms,
+                llm_latency_ms,
+            )
 
     promos_by_venue = get_active_public_promotions_by_venue(
         db, [c.venue.id for c in top_candidates]
@@ -1110,7 +1248,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
                     total_capacity=c.recommended_slot.total_capacity,
                     available_times=c.available_times[:6],
                     discount_percent=c.slot_discount,
-                    snapshot_note="Số chỗ là ảnh chụp tại thời điểm gợi ý; F5 sẽ kiểm tra lại khi bạn gửi đặt bàn.",
+                    snapshot_note="Số chỗ là ảnh chụp tại thời điểm gợi ý; hệ thống sẽ kiểm tra lại khi bạn gửi đặt bàn.",
                 ),
             )
         )
@@ -1122,7 +1260,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
         notice = (
             f"Chưa có nhà hàng đã duyệt nào còn chỗ cho {intent.party_size} khách vào "
             f"{intent.reserved_date}{f' lúc {intent.reserved_time}' if intent.reserved_time else ''}. "
-            "Bạn có thể đổi giờ gợi ý hoặc chuyển sang tìm kiếm F3."
+            "Bạn có thể đổi giờ gợi ý hoặc chuyển sang tìm kiếm bằng bộ lọc."
         )
     elif relaxed_constraints:
         notice = (

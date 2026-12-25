@@ -2,7 +2,7 @@
   "fixture_version": "PA3-F3-2.0",
   "curated_by": "Lương Thiện Nhân & Nguyễn Trung Kiên",
   "reviewed_by": "Nguyễn Trung Kiên & Trương Khánh Duy",
-  "description": "Validated Ho Chi Minh City restaurant discovery fixture for Functional Group F3. Contains 20 administrator-approved venues and 6 unapproved moderation test records synced with Supabase SQL.",
+  "description": "Validated TP. Hồ Chí Minh restaurant discovery fixture for Functional Group F3. Contains 20 administrator-approved venues and 6 unapproved moderation test records synced with Supabase SQL.",
   "venues": [
     {
       "id": "v-hcmc-001",
@@ -59,7 +59,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-001-1",
@@ -165,7 +165,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-002-1",
@@ -175,7 +175,7 @@
           "price_vnd": 380000,
           "image_url": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80",
           "dietary_tags": [
-            "Best Seller"
+            "Bán chạy"
           ],
           "is_signature": true,
           "is_available": true
@@ -257,7 +257,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-003-1",
@@ -347,7 +347,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-004-1",
@@ -358,7 +358,7 @@
           "image_url": "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?auto=format&fit=crop&w=600&q=80",
           "dietary_tags": [
             "Tươi sống",
-            "Chef Choice"
+            "Bếp trưởng gợi ý"
           ],
           "is_signature": true,
           "is_available": true
@@ -426,7 +426,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-005-1",
@@ -520,7 +520,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-006-1",
@@ -530,7 +530,7 @@
           "price_vnd": 620000,
           "image_url": "https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=600&q=80",
           "dietary_tags": [
-            "Signature Steak"
+            "Bít tết đặc trưng"
           ],
           "is_signature": true,
           "is_available": true
@@ -543,7 +543,7 @@
           "price_vnd": 290000,
           "image_url": "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=600&q=80",
           "dietary_tags": [
-            "Chef Choice"
+            "Bếp trưởng gợi ý"
           ],
           "is_signature": true,
           "is_available": true
@@ -599,7 +599,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-007-1",
@@ -675,7 +675,7 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "d-008-1",
@@ -707,10 +707,10 @@
     },
     {
       "id": "v-unapproved-001",
-      "name": "Quán Nướng Đang Chờ Duyệt (Pending Moderation)",
+      "name": "Quán Nướng Đang Chờ Duyệt (Chờ duyệt)",
       "slug": "quan-nuong-dang-cho-duyet-q1",
-      "tagline": "Hồ sơ đối tác mới gửi đang chờ Admin kiểm duyệt",
-      "description": "Bản ghi kiểm thử trạng thái pending — tuyệt đối không được xuất hiện trên giao diện tìm kiếm công khai của khách hàng.",
+      "tagline": "Hồ sơ đối tác mới gửi đang chờ quản trị viên kiểm duyệt",
+      "description": "Bản ghi mẫu đang chờ duyệt, không được xuất hiện trong tìm kiếm công khai.",
       "address": "10 Trần Hưng Đạo",
       "district": "Quận 1",
       "city": "TP. Hồ Chí Minh",
@@ -732,15 +732,15 @@
       "available_slots": [],
       "status": "pending",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": []
     },
     {
       "id": "v-unapproved-002",
-      "name": "Nhà Hàng Cần Bổ Sung Hồ Sơ (Returned for Revision)",
+      "name": "Nhà Hàng Cần Bổ Sung Hồ Sơ (Cần bổ sung)",
       "slug": "nha-hang-can-bo-sung-ho-so-q3",
-      "tagline": "Hồ sơ bị Admin trả về yêu cầu bổ sung bảng giá thực đơn",
-      "description": "Bản ghi kiểm thử trạng thái returned — không được hiển thị trong kết quả F3 công khai.",
+      "tagline": "Hồ sơ bị trả về để bổ sung bảng giá thực đơn",
+      "description": "Bản ghi mẫu cần bổ sung hồ sơ, không được hiển thị trong tìm kiếm công khai.",
       "address": "22 Nguyễn Đình Chiểu",
       "district": "Quận 3",
       "city": "TP. Hồ Chí Minh",
@@ -762,15 +762,15 @@
       "available_slots": [],
       "status": "returned",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": []
     },
     {
       "id": "v-unapproved-003",
-      "name": "Nhà Hàng Đã Tạm Ngưng Hoạt Động (Rejected / Suspended)",
+      "name": "Nhà Hàng Đã Tạm Ngưng Hoạt Động (Từ chối / Tạm ngưng)",
       "slug": "nha-hang-tam-ngung-hoat-dong-q7",
       "tagline": "Hồ sơ không đạt chuẩn kiểm duyệt",
-      "description": "Bản ghi kiểm thử trạng thái rejected — phải trả về 404 khi truy cập chi tiết công khai.",
+      "description": "Bản ghi mẫu bị từ chối, không được hiển thị trong tìm kiếm công khai.",
       "address": "99 Nguyễn Thị Thập",
       "district": "Quận 7",
       "city": "TP. Hồ Chí Minh",
@@ -790,19 +790,19 @@
       "available_slots": [],
       "status": "rejected",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": []
     },
     {
       "id": "rest_01_bep_vina_d1",
       "name": "Bếp Vina Sài Gòn",
       "slug": "bep-vina-sai-gon",
-      "tagline": "Heritage Southern Vietnamese dining in central District 1 with private rooms for",
-      "description": "Heritage Southern Vietnamese dining in central District 1 with private rooms for family and business meals.",
-      "address": "48 Lê Lợi, Bến Nghé, District 1",
-      "district": "District 1",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Vietnamese, Traditional",
+      "tagline": "Ẩm thực Nam Bộ truyền thống giữa trung tâm Quận 1, có phòng riêng cho gia đình và tiếp khách.",
+      "description": "Ẩm thực Nam Bộ truyền thống giữa trung tâm Quận 1, có phòng riêng cho gia đình và tiếp khách.",
+      "address": "48 Lê Lợi, Bến Nghé, Quận 1",
+      "district": "Quận 1",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Ẩm thực Việt, Truyền thống",
       "price_range": "150,000 - 350,000 VND",
       "min_budget_vnd": 150000,
       "max_budget_vnd": 350000,
@@ -814,10 +814,10 @@
         "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Private Room",
-        "Air Conditioning",
+        "Phòng riêng",
+        "Điều hòa",
         "Wi-Fi",
-        "Parking"
+        "Chỗ đậu ô tô"
       ],
       "opening_hours": "10:30 - 22:00",
       "contact_phone": "028 3822 9900",
@@ -851,13 +851,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_01",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Cơm Tấm Sườn Bì Chả",
-          "description": "Grilled pork chop with steamed broken rice and egg meatloaf.",
+          "description": "Sườn heo nướng ăn cùng cơm tấm và chả trứng.",
           "price_vnd": 125000,
           "image_url": "",
           "dietary_tags": [
@@ -868,9 +868,9 @@
         },
         {
           "id": "menu_02",
-          "category_name": "Hotpot",
+          "category_name": "Lẩu",
           "name": "Lẩu Cá Kèo Lá Giang",
-          "description": "Southern sour leaf goby fish hotpot.",
+          "description": "Lẩu cá kèo lá giang chua thanh đậm vị miền Nam.",
           "price_vnd": 320000,
           "image_url": "",
           "dietary_tags": [
@@ -885,12 +885,12 @@
       "id": "rest_02_lau_nam_gia_dinh",
       "name": "Lẩu Nấm Gia Đình",
       "slug": "lau-nam-gia-dinh",
-      "tagline": "Herbal mushroom hotpot with dedicated vegetarian broths and spacious family tabl",
-      "description": "Herbal mushroom hotpot with dedicated vegetarian broths and spacious family tables.",
-      "address": "112 Võ Văn Tần, Phường 6, District 3",
-      "district": "District 3",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Hotpot, Vegetarian",
+      "tagline": "Lẩu nấm thảo mộc với nước dùng chay và bàn ăn rộng rãi cho gia đình.",
+      "description": "Lẩu nấm thảo mộc với nước dùng chay và bàn ăn rộng rãi cho gia đình.",
+      "address": "112 Võ Văn Tần, Phường 6, Quận 3",
+      "district": "Quận 3",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Lẩu, Ẩm thực Chay",
       "price_range": "180,000 - 380,000 VND",
       "min_budget_vnd": 180000,
       "max_budget_vnd": 380000,
@@ -902,9 +902,9 @@
         "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Private Room",
-        "Air Conditioning",
-        "Kid Friendly",
+        "Phòng riêng",
+        "Điều hòa",
+        "Ghế trẻ em",
         "Wi-Fi"
       ],
       "opening_hours": "11:00 - 22:30",
@@ -939,13 +939,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_03",
-          "category_name": "Hotpot",
+          "category_name": "Lẩu",
           "name": "Lẩu Nấm Trường Thọ",
-          "description": "Six-mushroom herbal broth with seasonal greens and tofu.",
+          "description": "Nước lẩu thảo mộc với sáu loại nấm, rau theo mùa và đậu hũ.",
           "price_vnd": 295000,
           "image_url": "",
           "dietary_tags": [
@@ -956,9 +956,9 @@
         },
         {
           "id": "menu_04",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Nấm Đùi Gà Sốt Tiêu Đen",
-          "description": "Seared king oyster mushrooms with black pepper glaze.",
+          "description": "Nấm đùi gà áp chảo sốt tiêu đen.",
           "price_vnd": 95000,
           "image_url": "",
           "dietary_tags": [
@@ -973,12 +973,12 @@
       "id": "rest_03_sumo_yakiniku_bt",
       "name": "Sumo Grill Bình Thạnh",
       "slug": "sumo-grill-binh-thanh",
-      "tagline": "Charcoal tabletop Japanese BBQ with smokeless vents and group seating.",
-      "description": "Charcoal tabletop Japanese BBQ with smokeless vents and group seating.",
-      "address": "245 Xô Viết Nghệ Tĩnh, Binh Thanh",
-      "district": "Binh Thanh",
-      "city": "Ho Chi Minh City",
-      "cuisine": "BBQ, Japanese",
+      "tagline": "Quán nướng Nhật Bản trên than hoa, có hệ thống hút khói và bàn cho nhóm.",
+      "description": "Quán nướng Nhật Bản trên than hoa, có hệ thống hút khói và bàn cho nhóm.",
+      "address": "245 Xô Viết Nghệ Tĩnh, Bình Thạnh",
+      "district": "Bình Thạnh",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Nướng, Nhật Bản",
       "price_range": "290,000 - 550,000 VND",
       "min_budget_vnd": 290000,
       "max_budget_vnd": 550000,
@@ -990,10 +990,10 @@
         "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Air Conditioning",
-        "Parking",
+        "Điều hòa",
+        "Chỗ đậu ô tô",
         "Wi-Fi",
-        "Wheelchair Accessible"
+        "Tiếp cận xe lăn"
       ],
       "opening_hours": "11:00 - 23:00",
       "contact_phone": "028 3512 8899",
@@ -1027,13 +1027,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_05",
-          "category_name": "BBQ",
+          "category_name": "Nướng",
           "name": "Set Bò Wagyu Nướng Than",
-          "description": "250g marbled beef cuts for tabletop charcoal grilling.",
+          "description": "250g thịt bò vân mỡ nướng than tại bàn.",
           "price_vnd": 490000,
           "image_url": "",
           "dietary_tags": [
@@ -1044,9 +1044,9 @@
         },
         {
           "id": "menu_06",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Salad Rong Biển Trứng Tôm",
-          "description": "Chilled seaweed salad with tobiko and sesame dressing.",
+          "description": "Salad rong biển mát lạnh với trứng cá chuồn và sốt mè.",
           "price_vnd": 98000,
           "image_url": "",
           "dietary_tags": [
@@ -1061,12 +1061,12 @@
       "id": "rest_04_thao_dien_garden",
       "name": "Thảo Điền Garden Bistro",
       "slug": "thao-dien-garden-bistro",
-      "tagline": "Courtyard garden restaurant in Thảo Điền suited for casual dinners and private c",
-      "description": "Courtyard garden restaurant in Thảo Điền suited for casual dinners and private celebrations.",
-      "address": "18 Xuân Thủy, Thảo Điền, Thu Duc",
-      "district": "Thu Duc",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Fusion, Vietnamese",
+      "tagline": "Nhà hàng sân vườn tại Thảo Điền, phù hợp cho bữa tối và tiệc riêng.",
+      "description": "Nhà hàng sân vườn tại Thảo Điền, phù hợp cho bữa tối và tiệc riêng.",
+      "address": "18 Xuân Thủy, Thảo Điền, Thủ Đức",
+      "district": "Thủ Đức",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Fusion, Ẩm thực Việt",
       "price_range": "250,000 - 600,000 VND",
       "min_budget_vnd": 250000,
       "max_budget_vnd": 600000,
@@ -1078,10 +1078,10 @@
         "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Outdoor Seating",
-        "Private Room",
-        "Parking",
-        "Kid Friendly",
+        "Bàn ngoài trời",
+        "Phòng riêng",
+        "Chỗ đậu ô tô",
+        "Ghế trẻ em",
         "Wi-Fi"
       ],
       "opening_hours": "10:00 - 22:30",
@@ -1116,13 +1116,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_07",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Cá Chẽm Áp Chảo Sốt Chanh Dây",
-          "description": "Pan-seared sea bass with Saigon passionfruit reduction.",
+          "description": "Cá chẽm áp chảo dùng với sốt chanh dây.",
           "price_vnd": 340000,
           "image_url": "",
           "dietary_tags": [
@@ -1133,9 +1133,9 @@
         },
         {
           "id": "menu_08",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Gỏi Bưởi Tôm Sú",
-          "description": "Pomelo salad with poached tiger prawns and toasted shallots.",
+          "description": "Gỏi bưởi tôm sú luộc và hành phi.",
           "price_vnd": 165000,
           "image_url": "",
           "dietary_tags": [
@@ -1150,12 +1150,12 @@
       "id": "rest_05_hai_san_phu_my",
       "name": "Hải Sản Phú Mỹ",
       "slug": "hai-san-phu-my",
-      "tagline": "Live-tank coastal seafood and hotpot venue with VIP banquet rooms in District 7.",
-      "description": "Live-tank coastal seafood and hotpot venue with VIP banquet rooms in District 7.",
-      "address": "89 Nguyễn Lương Bằng, Phú Mỹ Hưng, District 7",
-      "district": "District 7",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Seafood, Hotpot",
+      "tagline": "Hải sản tươi sống và lẩu tại Quận 7, có phòng tiệc riêng.",
+      "description": "Hải sản tươi sống và lẩu tại Quận 7, có phòng tiệc riêng.",
+      "address": "89 Nguyễn Lương Bằng, Phú Mỹ Hưng, Quận 7",
+      "district": "Quận 7",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Hải sản, Lẩu",
       "price_range": "320,000 - 750,000 VND",
       "min_budget_vnd": 320000,
       "max_budget_vnd": 750000,
@@ -1167,10 +1167,10 @@
         "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Private Room",
-        "Parking",
-        "Air Conditioning",
-        "Wheelchair Accessible"
+        "Phòng riêng",
+        "Chỗ đậu ô tô",
+        "Điều hòa",
+        "Tiếp cận xe lăn"
       ],
       "opening_hours": "10:30 - 23:00",
       "contact_phone": "028 5411 7788",
@@ -1204,13 +1204,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_09",
-          "category_name": "Hotpot",
+          "category_name": "Lẩu",
           "name": "Lẩu Hải Sản Thập Cẩm",
-          "description": "Tiger prawns, squid, clams, and red snapper in spicy tamarind broth.",
+          "description": "Tôm sú, mực, nghêu và cá hồng trong nước lẩu me cay.",
           "price_vnd": 520000,
           "image_url": "",
           "dietary_tags": [
@@ -1221,9 +1221,9 @@
         },
         {
           "id": "menu_10",
-          "category_name": "BBQ",
+          "category_name": "Nướng",
           "name": "Sò Điệp Nướng Mỡ Hành",
-          "description": "Chargrilled scallops with scallion oil and roasted peanuts.",
+          "description": "Sò điệp nướng than với mỡ hành và đậu phộng rang.",
           "price_vnd": 210000,
           "image_url": "",
           "dietary_tags": [
@@ -1238,12 +1238,12 @@
       "id": "rest_06_chay_an_lac_pn",
       "name": "Chay An Lạc",
       "slug": "chay-an-lac",
-      "tagline": "Calm plant-based Vietnamese kitchen offering seasonal tasting sets and à la cart",
-      "description": "Calm plant-based Vietnamese kitchen offering seasonal tasting sets and à la carte dishes.",
-      "address": "64 Phan Xích Long, Phu Nhuan",
-      "district": "Phu Nhuan",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Vegetarian, Vietnamese",
+      "tagline": "Nhà hàng chay thanh tịnh với thực đơn theo mùa và món gọi riêng.",
+      "description": "Nhà hàng chay thanh tịnh với thực đơn theo mùa và món gọi riêng.",
+      "address": "64 Phan Xích Long, Phú Nhuận",
+      "district": "Phú Nhuận",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Ẩm thực Chay, Ẩm thực Việt",
       "price_range": "90,000 - 220,000 VND",
       "min_budget_vnd": 90000,
       "max_budget_vnd": 220000,
@@ -1255,9 +1255,9 @@
         "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Air Conditioning",
+        "Điều hòa",
         "Wi-Fi",
-        "Wheelchair Accessible"
+        "Tiếp cận xe lăn"
       ],
       "opening_hours": "09:30 - 21:30",
       "contact_phone": "028 3995 1122",
@@ -1291,13 +1291,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_11",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Cơm Sen Hấp Lá",
-          "description": "Steamed lotus seed rice wrapped in fresh lotus leaf.",
+          "description": "Cơm hạt sen hấp trong lá sen tươi.",
           "price_vnd": 115000,
           "image_url": "",
           "dietary_tags": [
@@ -1308,9 +1308,9 @@
         },
         {
           "id": "menu_12",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Chả Giò Chay Khoai Môn",
-          "description": "Crispy taro and wood-ear mushroom spring rolls.",
+          "description": "Chả giò khoai môn và nấm mèo chiên giòn.",
           "price_vnd": 75000,
           "image_url": "",
           "dietary_tags": [
@@ -1325,12 +1325,12 @@
       "id": "rest_07_pho_xua_cho_lon",
       "name": "Phở & Dimsum Chợ Lớn",
       "slug": "pho-dimsum-cho-lon",
-      "tagline": "Traditional slow-simmered beef phở and handmade Cantonese-style dimsum in Distri",
-      "description": "Traditional slow-simmered beef phở and handmade Cantonese-style dimsum in District 5.",
-      "address": "210 Trần Hưng Đạo B, District 5",
-      "district": "District 5",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Traditional, Street Food",
+      "tagline": "Phở bò ninh truyền thống và dimsum thủ công kiểu Quảng Đông tại Quận 5.",
+      "description": "Phở bò ninh truyền thống và dimsum thủ công kiểu Quảng Đông tại Quận 5.",
+      "address": "210 Trần Hưng Đạo B, Quận 5",
+      "district": "Quận 5",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Truyền thống, Ẩm thực đường phố",
       "price_range": "70,000 - 190,000 VND",
       "min_budget_vnd": 70000,
       "max_budget_vnd": 190000,
@@ -1342,8 +1342,8 @@
         "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Air Conditioning",
-        "Kid Friendly",
+        "Điều hòa",
+        "Ghế trẻ em",
         "Wi-Fi"
       ],
       "opening_hours": "07:00 - 21:30",
@@ -1378,13 +1378,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_13",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Phở Bò Đặc Biệt",
-          "description": "12-hour bone broth with rare beef, brisket, and tendon.",
+          "description": "Nước dùng ninh xương 12 giờ với thịt bò tái, nạm và gân.",
           "price_vnd": 85000,
           "image_url": "",
           "dietary_tags": [
@@ -1395,9 +1395,9 @@
         },
         {
           "id": "menu_14",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Há Cảo Tôm Tươi",
-          "description": "Steamed crystal prawn dumplings (4 pieces).",
+          "description": "Há cảo tôm hấp trong suốt, gồm bốn viên.",
           "price_vnd": 68000,
           "image_url": "",
           "dietary_tags": [
@@ -1412,12 +1412,12 @@
       "id": "rest_08_sakura_izakaya_d1",
       "name": "Sakura Izakaya",
       "slug": "sakura-izakaya",
-      "tagline": "Intimate Japanese izakaya with sashimi platters, yakitori, and tatami private bo",
-      "description": "Intimate Japanese izakaya with sashimi platters, yakitori, and tatami private booths.",
-      "address": "15 Thái Văn Lung, Bến Nghé, District 1",
-      "district": "District 1",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Japanese, Seafood",
+      "tagline": "Quán Nhật ấm cúng với sashimi, xiên nướng và phòng riêng trải chiếu tatami.",
+      "description": "Quán Nhật ấm cúng với sashimi, xiên nướng và phòng riêng trải chiếu tatami.",
+      "address": "15 Thái Văn Lung, Bến Nghé, Quận 1",
+      "district": "Quận 1",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Nhật Bản, Hải sản",
       "price_range": "280,000 - 650,000 VND",
       "min_budget_vnd": 280000,
       "max_budget_vnd": 650000,
@@ -1429,8 +1429,8 @@
         "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Private Room",
-        "Air Conditioning",
+        "Phòng riêng",
+        "Điều hòa",
         "Wi-Fi"
       ],
       "opening_hours": "17:00 - 23:30",
@@ -1465,13 +1465,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_15",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Sashimi Tổng Hợp 15 Miếng",
-          "description": "Salmon, tuna, hamachi, and sweet shrimp sashimi platter.",
+          "description": "Sashimi cá hồi, cá ngừ, cá cam và tôm ngọt.",
           "price_vnd": 460000,
           "image_url": "",
           "dietary_tags": [
@@ -1482,9 +1482,9 @@
         },
         {
           "id": "menu_16",
-          "category_name": "Beverage",
+          "category_name": "Đồ uống",
           "name": "Trà Matcha Đá Tuyết",
-          "description": "Uji matcha over shaved ice.",
+          "description": "Trà matcha Uji dùng cùng đá bào.",
           "price_vnd": 65000,
           "image_url": "",
           "dietary_tags": [
@@ -1499,12 +1499,12 @@
       "id": "rest_09_nuong_san_vuon_tb",
       "name": "Nướng Sân Vườn Tân Bình",
       "slug": "nuong-san-vuon-tan-binh",
-      "tagline": "Open-air charcoal grill and hotpot garden popular for team gatherings in Tan Bin",
-      "description": "Open-air charcoal grill and hotpot garden popular for team gatherings in Tan Binh.",
-      "address": "302 Cộng Hòa, Tan Binh",
-      "district": "Tan Binh",
-      "city": "Ho Chi Minh City",
-      "cuisine": "BBQ, Hotpot, Vietnamese",
+      "tagline": "Quán nướng than và lẩu ngoài trời tại Tân Bình, phù hợp họp mặt nhóm.",
+      "description": "Quán nướng than và lẩu ngoài trời tại Tân Bình, phù hợp họp mặt nhóm.",
+      "address": "302 Cộng Hòa, Tân Bình",
+      "district": "Tân Bình",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Nướng, Lẩu, Ẩm thực Việt",
       "price_range": "160,000 - 340,000 VND",
       "min_budget_vnd": 160000,
       "max_budget_vnd": 340000,
@@ -1516,9 +1516,9 @@
         "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Outdoor Seating",
-        "Parking",
-        "Kid Friendly",
+        "Bàn ngoài trời",
+        "Chỗ đậu ô tô",
+        "Ghế trẻ em",
         "Wi-Fi"
       ],
       "opening_hours": "16:00 - 23:30",
@@ -1553,13 +1553,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_17",
-          "category_name": "BBQ",
+          "category_name": "Nướng",
           "name": "Combo Nướng Sân Vườn 4 Người",
-          "description": "Marinated pork belly, beef ribs, prawns, and grilled okra.",
+          "description": "Ba chỉ heo, sườn bò, tôm và đậu bắp nướng.",
           "price_vnd": 580000,
           "image_url": "",
           "dietary_tags": [
@@ -1570,9 +1570,9 @@
         },
         {
           "id": "menu_18",
-          "category_name": "Hotpot",
+          "category_name": "Lẩu",
           "name": "Lẩu Thái Tomyum",
-          "description": "Zesty lemongrass seafood hotpot.",
+          "description": "Lẩu hải sản vị sả chua cay.",
           "price_vnd": 290000,
           "image_url": "",
           "dietary_tags": [
@@ -1587,12 +1587,12 @@
       "id": "rest_10_com_que_d3",
       "name": "Cơm Quê Ba Miền",
       "slug": "com-que-ba-mien",
-      "tagline": "Regional Vietnamese homestyle family meals served in a restored District 3 villa",
-      "description": "Regional Vietnamese homestyle family meals served in a restored District 3 villa.",
-      "address": "42 Tú Xương, Võ Thị Sáu, District 3",
-      "district": "District 3",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Vietnamese, Traditional",
+      "tagline": "Bữa cơm gia đình ba miền trong không gian biệt thự tại Quận 3.",
+      "description": "Bữa cơm gia đình ba miền trong không gian biệt thự tại Quận 3.",
+      "address": "42 Tú Xương, Võ Thị Sáu, Quận 3",
+      "district": "Quận 3",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Ẩm thực Việt, Truyền thống",
       "price_range": "130,000 - 290,000 VND",
       "min_budget_vnd": 130000,
       "max_budget_vnd": 290000,
@@ -1604,10 +1604,10 @@
         "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Private Room",
-        "Air Conditioning",
-        "Parking",
-        "Kid Friendly"
+        "Phòng riêng",
+        "Điều hòa",
+        "Chỗ đậu ô tô",
+        "Ghế trẻ em"
       ],
       "opening_hours": "10:00 - 22:00",
       "contact_phone": "028 3932 9090",
@@ -1641,13 +1641,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_19",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Cá Kho Tộ & Canh Chua",
-          "description": "Caramelized claypot catfish paired with sweet-sour tamarind soup.",
+          "description": "Cá kho tộ dùng cùng canh chua me.",
           "price_vnd": 195000,
           "image_url": "",
           "dietary_tags": [
@@ -1658,9 +1658,9 @@
         },
         {
           "id": "menu_20",
-          "category_name": "Dessert",
+          "category_name": "Tráng miệng",
           "name": "Chè Hạt Sen Long Nhãn",
-          "description": "Chilled lotus seed and longan sweet soup.",
+          "description": "Chè hạt sen long nhãn dùng lạnh.",
           "price_vnd": 55000,
           "image_url": "",
           "dietary_tags": [
@@ -1675,12 +1675,12 @@
       "id": "rest_11_fusion_river_bt",
       "name": "Sông Xanh Riverside",
       "slug": "song-xanh-riverside",
-      "tagline": "Breezy Saigon River dining deck with event lawns and seafood specialties.",
-      "description": "Breezy Saigon River dining deck with event lawns and seafood specialties.",
-      "address": "77 Bình Quới, Binh Thanh",
-      "district": "Binh Thanh",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Seafood, Fusion",
+      "tagline": "Không gian ăn uống thoáng mát bên sông Sài Gòn với sân tiệc và hải sản.",
+      "description": "Không gian ăn uống thoáng mát bên sông Sài Gòn với sân tiệc và hải sản.",
+      "address": "77 Bình Quới, Bình Thạnh",
+      "district": "Bình Thạnh",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Hải sản, Fusion",
       "price_range": "260,000 - 580,000 VND",
       "min_budget_vnd": 260000,
       "max_budget_vnd": 580000,
@@ -1692,11 +1692,11 @@
         "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Outdoor Seating",
-        "Private Room",
-        "Parking",
-        "Kid Friendly",
-        "Wheelchair Accessible"
+        "Bàn ngoài trời",
+        "Phòng riêng",
+        "Chỗ đậu ô tô",
+        "Ghế trẻ em",
+        "Tiếp cận xe lăn"
       ],
       "opening_hours": "10:00 - 22:30",
       "contact_phone": "028 3556 7878",
@@ -1730,13 +1730,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_21",
-          "category_name": "BBQ",
+          "category_name": "Nướng",
           "name": "Tôm Càng Xanh Nướng Phô Mai",
-          "description": "Giant river prawns baked with garlic herb cheese.",
+          "description": "Tôm càng xanh nướng phô mai tỏi và thảo mộc.",
           "price_vnd": 390000,
           "image_url": "",
           "dietary_tags": [
@@ -1747,9 +1747,9 @@
         },
         {
           "id": "menu_22",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Mực Sữa Chiên Nước Mắm",
-          "description": "Crispy baby squid glazed in Phu Quoc fish sauce.",
+          "description": "Mực sữa chiên giòn sốt nước mắm Phú Quốc.",
           "price_vnd": 175000,
           "image_url": "",
           "dietary_tags": [
@@ -1764,12 +1764,12 @@
       "id": "rest_12_saigon_street_d1",
       "name": "Quán Ngon Phố Cổ",
       "slug": "quan-ngon-pho-co",
-      "tagline": "Curated Vietnamese street classics in an air-conditioned District 1 dining hall.",
-      "description": "Curated Vietnamese street classics in an air-conditioned District 1 dining hall.",
-      "address": "135 Pasteur, Bến Nghé, District 1",
-      "district": "District 1",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Street Food, Vietnamese",
+      "tagline": "Các món ăn đường phố Việt Nam trong không gian máy lạnh tại Quận 1.",
+      "description": "Các món ăn đường phố Việt Nam trong không gian máy lạnh tại Quận 1.",
+      "address": "135 Pasteur, Bến Nghé, Quận 1",
+      "district": "Quận 1",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Ẩm thực đường phố, Ẩm thực Việt",
       "price_range": "80,000 - 210,000 VND",
       "min_budget_vnd": 80000,
       "max_budget_vnd": 210000,
@@ -1781,9 +1781,9 @@
         "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Air Conditioning",
+        "Điều hòa",
         "Wi-Fi",
-        "Kid Friendly"
+        "Ghế trẻ em"
       ],
       "opening_hours": "09:00 - 22:00",
       "contact_phone": "028 3824 1212",
@@ -1817,13 +1817,13 @@
       ],
       "status": "approved",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_23",
-          "category_name": "Main Course",
+          "category_name": "Món chính",
           "name": "Bánh Xèo Miền Tây",
-          "description": "Crispy turmeric crepe with shrimp, pork, and fresh herbs.",
+          "description": "Bánh xèo nghệ giòn với tôm, thịt và rau thơm.",
           "price_vnd": 110000,
           "image_url": "",
           "dietary_tags": [
@@ -1834,9 +1834,9 @@
         },
         {
           "id": "menu_24",
-          "category_name": "Appetizer",
+          "category_name": "Khai vị",
           "name": "Gỏi Cuốn Tôm Thịt",
-          "description": "Fresh rice paper rolls with peanut hoisin dip.",
+          "description": "Gỏi cuốn tôm thịt với nước chấm tương đậu phộng.",
           "price_vnd": 75000,
           "image_url": "",
           "dietary_tags": [
@@ -1849,14 +1849,14 @@
     },
     {
       "id": "rest_13_unapproved_pending_d1",
-      "name": "[UNAPPROVED-PENDING] Bếp Mới Sài Gòn",
+      "name": "[CHỜ DUYỆT] Bếp Mới Sài Gòn",
       "slug": "bep-moi-sai-gon-pending",
-      "tagline": "Fixture record in pending_review state; must be excluded from public F3 discover",
-      "description": "Fixture record in pending_review state; must be excluded from public F3 discovery.",
-      "address": "90 Nguyễn Huệ, District 1",
-      "district": "District 1",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Vietnamese",
+      "tagline": "Dữ liệu mẫu đang chờ duyệt; không hiển thị trên trang tìm kiếm công khai.",
+      "description": "Dữ liệu mẫu đang chờ duyệt; không hiển thị trên trang tìm kiếm công khai.",
+      "address": "90 Nguyễn Huệ, Quận 1",
+      "district": "Quận 1",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Ẩm thực Việt",
       "price_range": "120,000 - 280,000 VND",
       "min_budget_vnd": 120000,
       "max_budget_vnd": 280000,
@@ -1866,7 +1866,7 @@
       "cover_image": "",
       "gallery_images": [],
       "amenities": [
-        "Air Conditioning",
+        "Điều hòa",
         "Wi-Fi"
       ],
       "opening_hours": "10:00 - 22:00",
@@ -1901,13 +1901,13 @@
       ],
       "status": "pending",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_25",
-          "category_name": "Main Course",
-          "name": "Phở Gà Ta (Pending)",
-          "description": "Sample dish on pending venue.",
+          "category_name": "Món chính",
+          "name": "Phở Gà Ta (chờ duyệt)",
+          "description": "Món ăn mẫu của nhà hàng đang chờ duyệt.",
           "price_vnd": 80000,
           "image_url": "",
           "dietary_tags": [
@@ -1918,9 +1918,9 @@
         },
         {
           "id": "menu_26",
-          "category_name": "Beverage",
-          "name": "Trà Đá Chanh (Pending)",
-          "description": "Sample beverage on pending venue.",
+          "category_name": "Đồ uống",
+          "name": "Trà Đá Chanh (chờ duyệt)",
+          "description": "Đồ uống mẫu của nhà hàng đang chờ duyệt.",
           "price_vnd": 25000,
           "image_url": "",
           "dietary_tags": [
@@ -1933,14 +1933,14 @@
     },
     {
       "id": "rest_14_unapproved_returned_d3",
-      "name": "[UNAPPROVED-RETURNED] Quán Nhỏ Võ Văn Tần",
+      "name": "[CẦN BỔ SUNG] Quán Nhỏ Võ Văn Tần",
       "slug": "quan-nho-vvt-returned",
-      "tagline": "Fixture record in returned state; must be excluded from public F3 discovery.",
-      "description": "Fixture record in returned state; must be excluded from public F3 discovery.",
-      "address": "15 Võ Văn Tần, District 3",
-      "district": "District 3",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Hotpot",
+      "tagline": "Dữ liệu mẫu được trả lại để bổ sung; không hiển thị trên trang tìm kiếm công khai.",
+      "description": "Dữ liệu mẫu được trả lại để bổ sung; không hiển thị trên trang tìm kiếm công khai.",
+      "address": "15 Võ Văn Tần, Quận 3",
+      "district": "Quận 3",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Lẩu",
       "price_range": "140,000 - 300,000 VND",
       "min_budget_vnd": 140000,
       "max_budget_vnd": 300000,
@@ -1950,7 +1950,7 @@
       "cover_image": "",
       "gallery_images": [],
       "amenities": [
-        "Air Conditioning"
+        "Điều hòa"
       ],
       "opening_hours": "11:00 - 22:00",
       "contact_phone": "028 3930 0002",
@@ -1984,13 +1984,13 @@
       ],
       "status": "returned",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_27",
-          "category_name": "Hotpot",
-          "name": "Lẩu Bò Nhúng Dấm (Returned)",
-          "description": "Sample dish on returned venue.",
+          "category_name": "Lẩu",
+          "name": "Lẩu Bò Nhúng Dấm (cần bổ sung)",
+          "description": "Món ăn mẫu của nhà hàng cần bổ sung hồ sơ.",
           "price_vnd": 260000,
           "image_url": "",
           "dietary_tags": [
@@ -2001,9 +2001,9 @@
         },
         {
           "id": "menu_28",
-          "category_name": "BBQ",
-          "name": "Bò Cuốn Lá Lốt (Returned)",
-          "description": "Sample dish on returned venue.",
+          "category_name": "Nướng",
+          "name": "Bò Cuốn Lá Lốt (cần bổ sung)",
+          "description": "Món ăn mẫu của nhà hàng cần bổ sung hồ sơ.",
           "price_vnd": 110000,
           "image_url": "",
           "dietary_tags": [
@@ -2016,14 +2016,14 @@
     },
     {
       "id": "rest_15_unapproved_suspended_td",
-      "name": "[UNAPPROVED-SUSPENDED] Lẩu Thủ Đức Cũ",
+      "name": "[TẠM NGƯNG] Lẩu Thủ Đức Cũ",
       "slug": "lau-thu-duc-cu-suspended",
-      "tagline": "Fixture record in suspended state; must be excluded from public F3 discovery.",
-      "description": "Fixture record in suspended state; must be excluded from public F3 discovery.",
-      "address": "22 Võ Văn Ngân, Thu Duc",
-      "district": "Thu Duc",
-      "city": "Ho Chi Minh City",
-      "cuisine": "Hotpot, BBQ",
+      "tagline": "Dữ liệu mẫu đã tạm ngưng; không hiển thị trên trang tìm kiếm công khai.",
+      "description": "Dữ liệu mẫu đã tạm ngưng; không hiển thị trên trang tìm kiếm công khai.",
+      "address": "22 Võ Văn Ngân, Thủ Đức",
+      "district": "Thủ Đức",
+      "city": "TP. Hồ Chí Minh",
+      "cuisine": "Lẩu, Nướng",
       "price_range": "150,000 - 320,000 VND",
       "min_budget_vnd": 150000,
       "max_budget_vnd": 320000,
@@ -2033,7 +2033,7 @@
       "cover_image": "",
       "gallery_images": [],
       "amenities": [
-        "Parking",
+        "Chỗ đậu ô tô",
         "Wi-Fi"
       ],
       "opening_hours": "11:00 - 22:00",
@@ -2068,13 +2068,13 @@
       ],
       "status": "rejected",
       "is_sample": true,
-      "sample_label": "Sample Data — PA3 Validated Fixture",
+      "sample_label": "Dữ liệu mẫu — PA3",
       "dishes": [
         {
           "id": "menu_29",
-          "category_name": "Hotpot",
-          "name": "Lẩu Gà Lá É (Suspended)",
-          "description": "Sample dish on suspended venue.",
+          "category_name": "Lẩu",
+          "name": "Lẩu Gà Lá É (tạm ngưng)",
+          "description": "Món ăn mẫu của nhà hàng đã tạm ngưng.",
           "price_vnd": 250000,
           "image_url": "",
           "dietary_tags": [
@@ -2085,9 +2085,9 @@
         },
         {
           "id": "menu_30",
-          "category_name": "BBQ",
-          "name": "Chân Gà Nướng (Suspended)",
-          "description": "Sample dish on suspended venue.",
+          "category_name": "Nướng",
+          "name": "Chân Gà Nướng (tạm ngưng)",
+          "description": "Món ăn mẫu của nhà hàng đã tạm ngưng.",
           "price_vnd": 90000,
           "image_url": "",
           "dietary_tags": [

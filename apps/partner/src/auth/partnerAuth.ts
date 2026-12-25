@@ -10,8 +10,10 @@ export type PartnerSession = { userId: string; displayName: string; venueIds: st
 
 export type PartnerAuthFailure =
   | { ok: false; reason: 'invalid_credentials' }
-  | { ok: false; reason: 'wrong_portal'; email: string }
+  | { ok: false; reason: 'wrong_portal'; email: string; role?: string }
   | { ok: false; reason: 'email_taken' }
+  | { ok: false; reason: 'phone_taken' }
+  | { ok: false; reason: 'verification_delivery_failed' }
   | { ok: false; reason: 'unavailable' }
 
 export async function signInPartner(
@@ -37,7 +39,7 @@ export async function signInPartner(
   } catch (error) {
     if (error instanceof AuthApiError) {
       if (error.code === 'WRONG_PORTAL') {
-        return { ok: false, reason: 'wrong_portal', email: error.email || identifier.trim() }
+        return { ok: false, reason: 'wrong_portal', email: error.email || identifier.trim(), role: error.role }
       }
       if (error.code === 'INVALID_CREDENTIALS' || error.code === 'ACCOUNT_LOCKED') {
         return { ok: false, reason: 'invalid_credentials' }
@@ -66,8 +68,10 @@ export async function registerPartner(input: PartnerRegistration): Promise<{ ok:
     })
     return { ok: true }
   } catch (error) {
-    if (error instanceof AuthApiError && (error.code === 'EMAIL_TAKEN' || error.code === 'PHONE_TAKEN')) {
-      return { ok: false, reason: 'email_taken' }
+    if (error instanceof AuthApiError) {
+      if (error.code === 'EMAIL_TAKEN') return { ok: false, reason: 'email_taken' }
+      if (error.code === 'PHONE_TAKEN') return { ok: false, reason: 'phone_taken' }
+      if (error.code === 'VERIFICATION_DELIVERY_FAILED') return { ok: false, reason: 'verification_delivery_failed' }
     }
     return { ok: false, reason: 'unavailable' }
   }

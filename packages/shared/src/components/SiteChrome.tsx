@@ -1,5 +1,6 @@
 import { getPortalUrl } from '../api/client'
 import type { PortalKind } from '../api/client'
+import ThemeToggle from './ThemeToggle'
 
 export function Logo({ href = '/' }: { href?: string }) {
   return (
@@ -18,6 +19,7 @@ export function SiteHeader({
   onNotifications,
   userName,
   unreadCount = 0,
+  restoring = false,
 }: {
   isAbout?: boolean
   onAssistant?: () => void
@@ -26,9 +28,9 @@ export function SiteHeader({
   onNotifications?: () => void
   userName?: string
   unreadCount?: number
+  /** Đang kiểm tra phiên: chưa biết khách đã đăng nhập hay chưa. */
+  restoring?: boolean
 }) {
-  const partnerPortal = getPortalUrl('partner')
-
   return (
     <>
       <header className="site-header">
@@ -38,7 +40,6 @@ export function SiteHeader({
           <a href="/#deals">Ưu đãi</a>
           <a href="/#events">Đặt tiệc</a>
           <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-          <a href={partnerPortal}>Dành cho nhà hàng</a>
         </nav>
         <div className="header-actions">
           {!isAbout && (
@@ -46,6 +47,7 @@ export function SiteHeader({
               ✦ Trợ lý AI
             </button>
           )}
+          <ThemeToggle />
           {userName && (
             <button
               type="button"
@@ -65,8 +67,8 @@ export function SiteHeader({
               Lịch của tôi
             </button>
           )}
-          <button type="button" className="account-button" onClick={onAccount}>
-            {userName || 'Đăng nhập'}
+          <button type="button" className="account-button" onClick={onAccount} disabled={restoring} aria-busy={restoring}>
+            {restoring ? 'Tài khoản' : userName || 'Đăng nhập'}
           </button>
         </div>
       </header>
@@ -75,7 +77,6 @@ export function SiteHeader({
         <a href="/#deals">Ưu đãi</a>
         <a href="/#events">Đặt tiệc</a>
         <a className={isAbout ? 'active' : ''} href="/gioi-thieu">Giới thiệu</a>
-        <a href={partnerPortal}>Dành cho nhà hàng</a>
       </nav>
     </>
   )
@@ -101,12 +102,16 @@ export function PortalHeader({
       </div>
       <nav aria-label="Liên kết cổng">
         <a href={webUrl}>Trang thực khách</a>
-        <a className={portal === 'partner' ? 'active' : ''} href={getPortalUrl('partner')}>
-          Cổng đối tác
-        </a>
-        <a className={portal === 'admin' ? 'active' : ''} href={getPortalUrl('admin')}>
-          Cổng quản trị
-        </a>
+        {portal === 'partner' && (
+          <a className="active" href={getPortalUrl('partner')}>
+            Cổng đối tác
+          </a>
+        )}
+        {portal === 'admin' && (
+          <a className="active" href={getPortalUrl('admin')}>
+            Cổng quản trị
+          </a>
+        )}
       </nav>
       <div className="header-actions">
         {userLabel && <span className="portal-user-chip">{userLabel}</span>}
@@ -120,7 +125,7 @@ export function PortalHeader({
   )
 }
 
-export function SiteFooter() {
+export function SiteFooter({ portal }: { portal?: PortalKind } = {}) {
   const webUrl = getPortalUrl('web')
   const partnerUrl = getPortalUrl('partner')
 
@@ -132,7 +137,7 @@ export function SiteFooter() {
           <a href={`${webUrl}/#restaurants`}>Khám phá</a>
           <a href={`${webUrl}/#events`}>Đặt tiệc</a>
           <a href={`${webUrl}/gioi-thieu`}>Giới thiệu</a>
-          <a href={partnerUrl}>Đối tác</a>
+          {portal !== 'admin' && <a href={partnerUrl}>Đối tác</a>}
         </div>
         <span>© 2026 DineVina</span>
       </div>
@@ -143,7 +148,7 @@ export function SiteFooter() {
           <h2 id="business-info-title">THÔNG TIN DOANH NGHIỆP</h2>
           <address className="business-contact-list">
             <p><b>Địa chỉ:</b> 227 Nguyễn Văn Cừ, phường Chợ Quán, TP Hồ Chí Minh</p>
-            <p><b>Email:</b> <a href="mailto:hoangcaophong.works@gmail.com">hoangcaophong.works@gmail.com</a></p>
+            <p><b>Email:</b> <a href="mailto:hoangcaophong.work@gmail.com">hoangcaophong.work@gmail.com</a></p>
           </address>
         </div>
       </section>

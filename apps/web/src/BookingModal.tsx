@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  MAX_RESERVATION_PARTY_SIZE,
+  RESERVATION_RESPONSE_MINUTES,
   ReservationApiError, ReservationDialog, bookingDateLabel, deadlineLabel, loadAvailability,
   reservationError, reservationKey, statusLabel, submitReservation, todayInVietnam,
 } from '@dinevina/shared'
 import type { AvailabilitySlot, BookingLocation, Reservation, ReservationRequest } from '@dinevina/shared'
 import BookingCriteriaFields from './BookingCriteriaFields'
+import BookingSlotPicker, { isBookable } from './BookingSlotPicker'
+import { venueCover } from './venueCover'
 
 export type BookingCriteria = { date: string; partySize: number; preferredTime: string }
 
@@ -15,15 +19,6 @@ type Availability =
   | { status: 'error'; message: string }
 
 const steps = ['Thông tin buổi ăn', 'Chọn khung giờ', 'Thông tin đặt bàn']
-
-function isBookable(slot: AvailabilitySlot) {
-  return slot.status.toLowerCase() === 'available' && !slot.is_blocked
-}
-
-function minutesAt(time: string) {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
-}
 
 function BookingSummary({ criteria, time }: { criteria: BookingCriteria; time?: string }) {
   return (
@@ -51,7 +46,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   onChangeBranch?: (criteria: BookingCriteria) => void
 }) {
   const today = todayInVietnam()
-  const maximumPartySize = Math.min(venue.maxCapacity ?? 50, 50)
+  const maximumPartySize = Math.min(venue.maxCapacity ?? MAX_RESERVATION_PARTY_SIZE, MAX_RESERVATION_PARTY_SIZE)
   const initialPartySize = Math.min(maximumPartySize, Math.max(1, initialCriteria?.partySize ?? Math.min(2, maximumPartySize)))
   const [date, setDate] = useState(initialCriteria?.date && initialCriteria.date >= today ? initialCriteria.date : today)
   const [guests, setGuests] = useState(String(initialPartySize))
@@ -77,14 +72,6 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const slots = availability.status === 'ready' ? availability.slots : []
   const bookable = slots.filter(isBookable)
   const unavailablePreference = Boolean(query?.preferredTime && !bookable.some((slot) => slot.time === query.preferredTime))
-  const orderedSlots = query?.preferredTime
-    ? [...slots].sort((left, right) => {
-        const preferred = minutesAt(query.preferredTime)
-        return Number(isBookable(right)) - Number(isBookable(left))
-          || Math.abs(minutesAt(left.time) - preferred) - Math.abs(minutesAt(right.time) - preferred)
-      })
-    : slots
-  const displayedSlots = orderedSlots.filter((slot) => !suggestions.includes(slot.time))
 
   useEffect(() => {
     if (visible && step > 1) stepHeading.current?.focus()
@@ -217,7 +204,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
       <div className="booking-layout">
         <aside className="booking-venue-panel" aria-label="Nhà hàng đang chọn">
           <div className="booking-venue-photo">
-            {venue.image && <img src={venue.image} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}
+            <img src={venueCover(venue)} alt="" onError={(event) => { event.currentTarget.hidden = true }} />
           </div>
           <div>
             <p className="eyebrow">{isDemo ? 'Mô phỏng đặt bàn' : 'Đặt bàn'}</p>
@@ -280,41 +267,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                   {availability.status === 'error' && <p className="reservation-error" role="alert">{availability.message}</p>}
                   {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
                   {availability.status === 'ready' && (
-                    <>
-                      {suggestions.length > 0 && (
-                        <div className="reservation-options" role="group" aria-label="Giờ thay thế">
-                          <span>Khung giờ gần nhất còn chỗ:</span>
-                          {suggestions.map((slot) => <button type="button" className="outline-button" key={slot} onClick={() => chooseTime(slot)}>{slot}</button>)}
-                        </div>
-                      )}
-                      {unavailablePreference && bookable.length > 0 && (
-                        <p role="status">Khung {query.preferredTime} không khả dụng. Các giờ còn chỗ gần nhất được đưa lên đầu.</p>
-                      )}
-                      {displayedSlots.length > 0 && (
-                        <div className="reservation-slots" role="group" aria-label="Chọn giờ đến">
-                          {displayedSlots.map((slot) => (
-                            <button type="button" key={slot.time} disabled={!isBookable(slot)}
-                              data-preferred={slot.time === query.preferredTime && isBookable(slot) ? 'true' : undefined}
-                              onClick={() => chooseTime(slot.time)}>
-                              <b>{slot.time}</b>
-                              {!isBookable(slot) && (
-                                <span>
-                                  {slot.status === 'Blocked' || slot.is_blocked
-                                    ? 'Không khả dụng · Tạm khóa'
-                                    : slot.status === 'Past'
-                                      ? 'Không khả dụng · Đã qua'
-                                      : slot.status === 'Sold out'
-                                        ? 'Không khả dụng · Hết chỗ'
-                                        : 'Không khả dụng'}
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {bookable.length === 0 && suggestions.length === 0 && <p role="status">Quán chưa có khung giờ phù hợp cho {query.partySize} khách vào ngày này.</p>}
-                      {bookable.length > 0 && <p className="booking-availability-note">{isDemo ? 'Các khung giờ là dữ liệu mô phỏng.' : 'Giờ Việt Nam. Quán sẽ kiểm tra lại chỗ trống khi bạn gửi yêu cầu.'}</p>}
-                    </>
+                    <BookingSlotPicker criteria={query} slots={slots} suggestions={suggestions} isDemo={isDemo} onChoose={chooseTime} />
                   )}
                   <div className="reservation-options booking-step-actions">
                     <button type="button" className="outline-button" onClick={editCriteria}>Đổi ngày, giờ hoặc số khách</button>
@@ -346,15 +299,16 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
                         <div className="form-grid">
                           <label>Họ và tên<input required autoComplete="name" maxLength={120} value={contactName ?? customer.name} onChange={(event) => setContactName(event.target.value)} /></label>
                           <label>Số điện thoại
-                            <input required type="tel" autoComplete="tel" maxLength={32} aria-invalid={phoneError} aria-describedby={phoneError ? 'booking-phone-error' : undefined} value={phone} onChange={(event) => { setPhone(event.target.value); setPhoneError(false) }} />
-                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).</span>}
+                            <input required type="tel" autoComplete="tel" maxLength={32} aria-invalid={phoneError} aria-describedby={phoneError ? 'booking-phone-error' : undefined} value={phone} onInvalid={(event) => { event.preventDefault(); setErrorMessage(''); setPhoneError(true); event.currentTarget.focus() }} onChange={(event) => { setPhone(event.target.value); setPhoneError(false) }} />
+                            {phoneError && <span id="booking-phone-error" className="reservation-error" role="alert">{phone.trim() ? 'Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).' : 'Vui lòng nhập số điện thoại.'}</span>}
                           </label>
                         </div>
-                        <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+                        <label>Email nhận thông báo (không bắt buộc)<input type="email" autoComplete="email" maxLength={254} aria-describedby="booking-email-hint" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+                        <p id="booking-email-hint" className="demo-note">Thông báo hết hạn gửi tới email tài khoản đã xác minh. Để nhận email khi nhà hàng hủy bàn, nhập email tài khoản tại đây.</p>
                         <label>Ghi chú cho quán (không bắt buộc)
                           <textarea placeholder="Ví dụ: cần ghế trẻ em hoặc muốn ngồi ngoài trời" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
                         </label>
-                        <p className="demo-note">Bạn có thể ghi vị trí ngồi mong muốn để quán xem xét. Nhà hàng có 30 phút để phản hồi yêu cầu đặt bàn.</p>
+                        <p className="demo-note">Bạn có thể ghi vị trí ngồi mong muốn để quán xem xét. Nhà hàng có {RESERVATION_RESPONSE_MINUTES} phút để phản hồi yêu cầu đặt bàn.</p>
                         <button type="submit" className="primary-button full">{submitting ? 'Đang gửi…' : 'Gửi yêu cầu đặt bàn'}</button>
                       </fieldset>
                     </form>

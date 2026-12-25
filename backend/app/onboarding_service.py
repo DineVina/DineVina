@@ -7,10 +7,13 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+)
 from .models import (
     UserVenueMembershipModel,
     VenueModel,
@@ -144,10 +147,7 @@ def compute_missing_required_fields(
 
 
 def can_partner_access_venue(actor: ActorContext, venue: VenueModel) -> bool:
-    if venue.id in actor.owned_venue_ids:
-        return True
-    owner = (venue.owner_user_id or "").strip()
-    return bool(owner and owner not in ("seed", "system") and owner == actor.user_id)
+    return venue.id in actor.owned_venue_ids
 
 
 def ensure_strict_partner_venue_access(actor: ActorContext, venue: VenueModel) -> None:
@@ -402,9 +402,6 @@ def list_partner_venues(
             "Chỉ tài khoản đối tác mới có quyền xem danh sách hồ sơ nhà hàng.",
         )
 
-    filters = [VenueModel.owner_user_id == actor.user_id]
-    if actor.owned_venue_ids:
-        filters.append(VenueModel.id.in_(sorted(actor.owned_venue_ids)))
 
     stmt = (
         select(VenueModel)
@@ -412,12 +409,10 @@ def list_partner_venues(
             selectinload(VenueModel.revisions),
             selectinload(VenueModel.onboarding_audits),
         )
-        .where(or_(*filters))
+        .where(VenueModel.id.in_(sorted(actor.owned_venue_ids)))
         .order_by(VenueModel.updated_at.desc(), VenueModel.id.asc())
     )
     venues = list(db.scalars(stmt).all())
-    # Guard against seed/system sentinel matching if actor.user_id somehow equals it
-    venues = [v for v in venues if can_partner_access_venue(actor, v)]
 
     items = [_serialize_staff_venue(db, v) for v in venues]
     if status_filter and status_filter not in ("all", ""):
@@ -517,7 +512,7 @@ def create_partner_venue_draft(
     db.flush()
     db.add(
         UserVenueMembershipModel(
-            id=f"uvm-{actor.user_id}-{venue_id}"[:64],
+            id=f"uvm-{uuid4().hex}",
             user_id=actor.user_id,
             venue_id=venue_id,
             role="owner",
@@ -782,7 +777,7 @@ def admin_list_venues(
     district: str | None = None,
     q: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
 ) -> AdminVenueListResponse:
     stmt = (
         select(VenueModel)
@@ -855,6 +850,14 @@ def _resolve_target_pending_revision(
     revision_id: str | None,
     expected_revision: int | None,
 ) -> VenueRevisionModel:
+    if venue.status in ("suspended", "rejected"):
+        _api_error(
+            409,
+            "REVISION_CONFLICT",
+            "Nhà hàng đã bị tạm ngưng hoặc từ chối; không thể duyệt/trả lại hồ sơ này.",
+            venue_id=venue.id,
+            status=venue.status,
+        )
     revisions = sorted(venue.revisions, key=lambda r: r.revision_number)
     latest = revisions[-1]
 
@@ -1054,6 +1057,8 @@ def admin_suspend_venue(
     venue.updated_by = actor.user_id
     venue.updated_at = now_utc
 
+    if latest.status in ("draft", "pending"):
+        latest.status = "superseded"
     latest.reviewed_by = actor.user_id
     latest.reviewed_at = now_utc
     latest.decision_reason = payload.reason

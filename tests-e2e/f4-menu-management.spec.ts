@@ -21,7 +21,7 @@ test.describe('F4 Menu Management & Customer Viewing', () => {
     // Create new signature dish
     await page.getByRole('button', { name: '+ Thêm món mới' }).click()
     const form = page.locator('.partner-menu-form')
-    await form.locator('select').selectOption('Món lẩu')
+    await form.getByRole('radio', { name: 'Món lẩu' }).check()
     await form.getByLabel('Tên món').fill(dishName)
     await form.getByLabel('Giá niêm yết (VNĐ)').fill('299000')
     await form.getByLabel('Mô tả món ăn').fill('Nước lẩu thanh ngọt dùng thử E2E')
@@ -47,7 +47,7 @@ test.describe('F4 Menu Management & Customer Viewing', () => {
     await dishRow.getByRole('button', { name: 'Hủy' }).click()
     await expect(dishRow).toBeVisible()
 
-    // Customer inspects F3 Venue Detail modal on Web Portal
+    // Customer inspects F3 Venue Detail page on Web Portal
     const customerContext = await browser.newContext()
     const customerPage = await customerContext.newPage()
     try {
@@ -69,7 +69,7 @@ test.describe('F4 Menu Management & Customer Viewing', () => {
       await rowToDelete.getByRole('button', { name: 'Xác nhận xóa' }).click()
       await expect(rowToDelete).toHaveCount(0)
 
-      await customerPage.reload({ waitUntil: 'domcontentloaded' })
+      await customerPage.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
       const reloadedCard = customerPage.locator('.venue-card', { hasText: 'Nhà Hàng Việt Xưa Sài Gòn' })
       await reloadedCard.getByRole('button', { name: 'Chi tiết' }).click()
       await customerPage.getByRole('tab', { name: /Thực đơn/ }).click()

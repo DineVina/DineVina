@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fetchPublicPromotions } from '@dinevina/shared'
+import { HOME_PROMOTIONS_PAGE_SIZE, fetchPublicPromotions, requestErrorMessage } from '@dinevina/shared'
 import type { PublicPromotion } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 
 export default function LivePromotionsSection({
   onSelectPromotion,
@@ -10,26 +11,27 @@ export default function LivePromotionsSection({
   const [items, setItems] = useState<PublicPromotion[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    fetchPublicPromotions({ pageSize: 6 }, controller.signal)
+    fetchPublicPromotions({ pageSize: HOME_PROMOTIONS_PAGE_SIZE }, controller.signal)
       .then((res) => {
         if (!controller.signal.aborted) setItems(res.items)
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
           setItems([])
-          setError(err instanceof Error ? err.message : 'Không tải được ưu đãi đang áp dụng.')
+          setError(requestErrorMessage(err, 'Không tải được ưu đãi đang áp dụng.'))
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [reloadTick])
 
   return (
     <section className="live-promos-section content-width" aria-labelledby="live-promos-heading">
@@ -45,7 +47,10 @@ export default function LivePromotionsSection({
       {loading ? (
         <div className="empty-inline" role="status">Đang tải danh sách ưu đãi…</div>
       ) : error ? (
-        <div className="empty-inline" role="alert">{error}</div>
+        <div className="empty-inline" role="alert">
+          <p>{error}</p>
+          <button type="button" className="outline-button" onClick={() => setReloadTick((value) => value + 1)}>Thử lại</button>
+        </div>
       ) : items.length === 0 ? (
         <div className="empty-inline" role="status">Hiện chưa có chương trình ưu đãi nào đang trong thời gian hiệu lực.</div>
       ) : (
@@ -54,7 +59,7 @@ export default function LivePromotionsSection({
             <article className="live-promo-card" key={promo.id}>
               <div className="live-promo-media">
                 <img
-                  src={promo.image_url || promo.venue_cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=80'}
+                  src={promo.image_url || venueCover({ id: promo.venue_id, image: promo.venue_cover_image, cuisine: promo.venue_cuisine, name: promo.venue_name })}
                   alt={`Ưu đãi ${promo.title} tại ${promo.venue_name}`}
                   loading="lazy"
                 />
@@ -65,10 +70,6 @@ export default function LivePromotionsSection({
               <div className="live-promo-body">
                 <p className="live-promo-venue">{promo.venue_name} · {promo.venue_district}</p>
                 <h3>{promo.title}</h3>
-                {promo.description && <p className="live-promo-desc">{promo.description}</p>}
-                {promo.conditions && (
-                  <p className="live-promo-conditions"><b>Điều kiện:</b> {promo.conditions}</p>
-                )}
                 <div className="live-promo-footer">
                   <span>Hạn dùng: {promo.ends_at_vn}</span>
                   <button

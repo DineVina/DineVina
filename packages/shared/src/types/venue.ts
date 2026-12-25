@@ -70,6 +70,37 @@ export type ApiVenueSummary = {
   sample_label: string
   signature_dishes_preview: string[]
   active_promotions?: PublicPromotion[]
+  has_deal?: boolean
+  deal_label?: string
+  max_discount_percent?: number
+}
+
+export type FilterOptionItem = {
+  value: string
+  label_vi: string
+  label_en: string
+  aliases: string[]
+}
+
+export type AvailableFilters = {
+  districts: string[]
+  cuisines: string[]
+  amenities: string[]
+  district_options: FilterOptionItem[]
+  cuisine_options: FilterOptionItem[]
+  amenity_options: FilterOptionItem[]
+  min_budget_vnd: number
+  max_budget_vnd: number
+  max_capacity: number
+  total_approved_venues: number
+}
+
+export type ApiVenueListResponse = {
+  total: number
+  page: number
+  page_size: number
+  items: ApiVenueSummary[]
+  available_filters?: AvailableFilters
 }
 
 export type ApiVenueDetail = ApiVenueSummary & {
@@ -109,6 +140,9 @@ export const fallbackVenues: Venue[] = [
   { id: 6, name: 'Mộc Chay Garden', area: 'Phú Nhuận', cuisine: 'Món chay', price: '120K – 280K', minBudgetVnd: 120000, maxBudgetVnd: 280000, maxCapacity: 70, rating: 4.7, reviews: 298, deal: 'Giảm 12%', image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=85', tags: ['Yên tĩnh', 'Healthy'], reason: 'Thực đơn nhẹ nhàng, nhiều lựa chọn thuần chay.', address: '54 Hoa Lan, Phường 2, Phú Nhuận', hours: '07:00 – 21:30', phone: '028 3517 9090', amenities: ['Thuần chay', 'Sân vườn', 'Yên tĩnh', 'Take-away'], description: 'Không gian xanh yên tĩnh với thực đơn thuần chay cân bằng và nguyên liệu hữu cơ.' },
 ]
 
+/** Ảnh dùng khi quán chưa có cover_image; web khách thay bằng ảnh theo ẩm thực (apps/web/src/venueCover.ts). */
+export const DEFAULT_VENUE_COVER = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85'
+
 export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
   return {
     id: item.id,
@@ -122,8 +156,11 @@ export function mapSummaryToVenue(item: ApiVenueSummary): Venue {
     maxCapacity: item.max_capacity,
     rating: item.rating,
     reviews: item.review_count,
-    deal: item.active_promotions?.[0]?.discount_label || '',
-    image: item.cover_image || 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=900&q=85',
+    deal:
+      item.deal_label
+      || item.active_promotions?.find((p) => p.kind === 'promotion' && p.discount_label)?.discount_label
+      || '',
+    image: item.cover_image || DEFAULT_VENUE_COVER,
     tags: [
       ...item.amenities.slice(0, 2),
       item.max_capacity ? `Sức chứa ${item.max_capacity} khách` : '',
@@ -144,9 +181,9 @@ export const categories: Array<[string, string]> = [
 ]
 
 export const teamMembers = [
-  { initials: 'HP', name: 'Hoàng Cao Phong', role: 'Group Leader · AI & Integration', studentId: '24127486' },
-  { initials: 'MN', name: 'Võ Mỹ Ngọc', role: 'Product · UX & Frontend', studentId: '24127294' },
-  { initials: 'TN', name: 'Lương Thiện Nhân', role: 'Restaurant Data & Research', studentId: '24127475' },
-  { initials: 'TK', name: 'Nguyễn Trung Kiên', role: 'Backend · API & Database', studentId: '24127068' },
-  { initials: 'KD', name: 'Trương Khánh Duy', role: 'Recommendation & Evaluation', studentId: '24127160' },
+  { initials: 'HP', name: 'Hoàng Cao Phong', role: 'Scrum Master · MLOps Engineer', studentId: '24127486', leader: true },
+  { initials: 'MN', name: 'Võ Mỹ Ngọc', role: 'Product Owner · Frontend Engineer', studentId: '24127294', leader: false },
+  { initials: 'TN', name: 'Lương Thiện Nhân', role: 'Data Engineer', studentId: '24127475', leader: false },
+  { initials: 'TK', name: 'Nguyễn Trung Kiên', role: 'Backend Engineer', studentId: '24127068', leader: false },
+  { initials: 'KD', name: 'Trương Khánh Duy', role: 'AI Engineer', studentId: '24127160', leader: false },
 ]

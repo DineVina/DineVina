@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   AuthField,
   ForgotPasswordForm,
+  NewPasswordFields,
   ResetLinkSent,
   getPortalUrl,
   hasErrors,
@@ -37,6 +38,8 @@ function failureMessage(failure: AuthFailure): string {
       : `Email hoặc mật khẩu chưa đúng. Bạn còn ${left} lần thử trước khi bị khóa 15 phút.`
   }
   if (failure.reason === 'email_taken') return 'Email này đã có tài khoản. Hãy đăng nhập hoặc dùng email khác.'
+  if (failure.reason === 'phone_taken') return 'Số điện thoại này đã có tài khoản. Hãy đăng nhập hoặc dùng số khác.'
+  if (failure.reason === 'verification_delivery_failed') return 'Không gửi được email xác minh. Vui lòng thử lại sau ít phút.'
   return 'Hệ thống đang bận, vui lòng thử lại sau ít phút.'
 }
 
@@ -67,6 +70,7 @@ export function LoginForm({ onSuccess, onForgot }: { onSuccess: (account: Custom
       <AuthField label="Mật khẩu" name="password" type="password" autoComplete="current-password" error={errors.password} />
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
       <button className="auth-link" type="button" onClick={onForgot}>Quên mật khẩu? Nhận liên kết qua email</button>
+      <a className="auth-link" href="/xac-minh-email">Gửi lại email xác minh</a>
       {!wrongPortal && <a className="auth-link" href={getPortalUrl('partner')}>Bạn là nhà hàng đối tác? Vào cổng Đối tác →</a>}
     </form>
   )
@@ -76,6 +80,7 @@ type RegisterKey = 'name' | 'email' | 'phone' | 'password' | 'confirm'
 
 export function RegisterForm() {
   const [errors, setErrors] = useState<FieldErrors<RegisterKey>>({})
+  const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
 
@@ -91,22 +96,37 @@ export function RegisterForm() {
       confirm: validatePasswordConfirm(password, value(form, 'confirm')),
     }
     setErrors(next)
+    setFormError('')
     if (hasErrors(next) || busy) return
     setBusy(true)
     const result = await registerCustomer({ name: value(form, 'name'), email: value(form, 'email'), phone: value(form, 'phone'), password })
     setBusy(false)
     if (result.ok) return setSent(true)
-    setErrors(result.reason === 'email_taken' ? { email: failureMessage(result) } : { confirm: failureMessage(result) })
+    if (result.reason === 'email_taken') return setErrors({ email: failureMessage(result) })
+    if (result.reason === 'phone_taken') return setErrors({ phone: failureMessage(result) })
+    setFormError(failureMessage(result))
   }
 
-  if (sent) return <div role="status"><p>Hãy kiểm tra email và mở liên kết xác minh trước khi đăng nhập.</p><a href="/xac-minh-email">Gửi lại liên kết xác minh</a></div>
+  if (sent) {
+    return (
+      <div className="passport-body" role="status">
+        <p className="auth-muted">Hãy kiểm tra email và mở liên kết xác minh trước khi đăng nhập.</p>
+        <a className="auth-link" href="/xac-minh-email">Gửi lại liên kết xác minh</a>
+      </div>
+    )
+  }
   return (
     <form className="passport-body" onSubmit={submit} noValidate>
+      {formError && <p className="auth-alert is-error" role="alert">{formError}</p>}
       <AuthField label="Họ và tên" name="name" autoComplete="name" placeholder="Nguyễn Minh Anh" error={errors.name} />
       <AuthField label="Email" name="email" type="email" autoComplete="email" placeholder="ten@email.vn" error={errors.email} />
       <AuthField label="Số điện thoại" name="phone" type="tel" autoComplete="tel" placeholder="0901 234 567" error={errors.phone} />
-      <AuthField label="Mật khẩu" name="password" type="password" autoComplete="new-password" helper="Tối thiểu 8 ký tự, gồm chữ và số" error={errors.password} />
-      <AuthField label="Nhập lại mật khẩu" name="confirm" type="password" autoComplete="new-password" error={errors.confirm} />
+      <NewPasswordFields
+        helper="Tối thiểu 8 ký tự, gồm chữ và số"
+        passwordError={errors.password}
+        confirmError={errors.confirm}
+        onEdit={() => setErrors((current) => ({ ...current, confirm: undefined }))}
+      />
       <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}</button>
     </form>
   )

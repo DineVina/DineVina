@@ -52,6 +52,8 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
+          cache-from: type=gha,scope=deploy-dev-${{ matrix.name }}
+          cache-to: type=gha,scope=deploy-dev-${{ matrix.name }},mode=max,ignore-error=true
           tags: ghcr.io/${{ steps.repo.outputs.name }}-${{ matrix.name }}:${{ github.sha }}
 
   deploy:
@@ -98,5 +100,5 @@ jobs:
           [[ "$repo" =~ ^[a-z0-9_.-]+/[a-z0-9_.-]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GHCR_USER" =~ ^[a-zA-Z0-9-]+(\[bot\])?$ ]]
           target="$VPS_USER@$VPS_HOST"
           ssh_opts=(-p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
-          tar -C deployment -cf - compose.prod.yaml rollout.sh | ssh "${ssh_opts[@]}" "$target" "mkdir -p ~/.dinevina/incoming/$GITHUB_SHA && tar -xf - -C ~/.dinevina/incoming/$GITHUB_SHA"
+          tar -C deployment -cf - --transform="s@traffic/compose.slot.yaml@compose.slot.yaml@" traffic/compose.slot.yaml rollout.sh | ssh "${ssh_opts[@]}" "$target" "mkdir -p ~/.dinevina/incoming/$GITHUB_SHA && tar -xf - -C ~/.dinevina/incoming/$GITHUB_SHA"
           printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$target" "bash ~/.dinevina/incoming/$GITHUB_SHA/rollout.sh $repo $GITHUB_SHA '$GHCR_USER'"

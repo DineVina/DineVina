@@ -12,7 +12,7 @@ F2 mở rộng `venues` và bổ sung 2 bảng lịch sử trong PostgreSQL (`ba
 
 ### Luồng trạng thái & Quy tắc
 
-1. **Bản nháp (`draft`) → Gửi duyệt (`pending`):** Đối tác tạo hồ sơ (`POST /api/partner/venues`) ở trạng thái `draft`. Khi bấm **Gửi duyệt** (`POST /api/partner/venues/{id}/submit`), backend kiểm tra bắt buộc đủ 10 trường: tên, mô tả, địa chỉ, quận, loại ẩm thực, khoảng giá (`min_budget_vnd > 0`, `max_budget_vnd >= min_budget_vnd`), sức chứa (`> 0`), giờ mở cửa, số điện thoại hợp lệ và ảnh bìa (`http(s)://` hoặc `/...`). Thiếu trường bắt buộc trả `422 INCOMPLETE_VENUE_PROFILE` kèm danh sách `missing_fields` và giữ nguyên trạng thái `draft`.
+1. **Bản nháp (`draft`) → Gửi duyệt (`pending`):** Đối tác tạo hồ sơ (`POST /api/partner/venues`) ở trạng thái `draft`. Khi `min_budget_vnd` và `max_budget_vnd` đều bằng `0` nhưng có `price_range` hợp lệ (VD: `350.000đ - 480.000đ`, `200K – 400K`, `1,5tr - 2tr`), `VenueWriteIn` tự suy ra cặp ngân sách VNĐ bằng `parse_price_range()`. Khi bấm **Gửi duyệt** (`POST /api/partner/venues/{id}/submit`), backend kiểm tra bắt buộc đủ 10 trường: tên, mô tả, địa chỉ, quận, loại ẩm thực, khoảng giá (`min_budget_vnd > 0`, `max_budget_vnd >= min_budget_vnd`), sức chứa (`> 0`), giờ mở cửa, số điện thoại hợp lệ và ảnh bìa (`http(s)://` hoặc `/...`). Thiếu trường bắt buộc trả `422 INCOMPLETE_VENUE_PROFILE` kèm danh sách `missing_fields` và giữ nguyên trạng thái `draft`. Migration `backend/migrations/versions/0008_backfill_venue_budgets.sql` backfill dữ liệu `0/0` cho 3 quán chi nhánh `v1`, `v2`, `v3` (`#149`).
 2. **Admin duyệt (`approved`) hoặc Trả sửa (`returned`):**
    - **Duyệt:** Atomically đánh dấu revision đang `pending` là `approved`, cập nhật snapshot lên `venues` (`status = "approved"`, `published_revision_id`). Ngay lập tức nhà hàng xuất hiện trong tìm kiếm và trang chi tiết F3.
    - **Trả sửa:** Bắt buộc nhập `reason` không rỗng (`422` nếu rỗng). Hồ sơ chuyển `returned`, đối tác thấy lý do trực tiếp trên giao diện, chỉnh sửa (tạo bản nháp mới `rev #n+1`) và gửi duyệt lại.
@@ -40,7 +40,7 @@ F2 mở rộng `venues` và bổ sung 2 bảng lịch sử trong PostgreSQL (`ba
 ## 3. Migration & Seed tương thích
 
 - Migration forward-only: `backend/migrations/versions/0004_f2_venue_onboarding.sql` (thêm cột mới trên `venues` và tạo `venue_revisions`, `venue_moderation_audits` với `IF NOT EXISTS`).
-- `seed_f2_onboarding()` trong `backend/app/seed.py` backfill revision #1 và audit lịch sử idempotent cho các nhà hàng fixture F3 (giữ nguyên số lượng 26 bản ghi / 20 bản ghi `approved`).
+- `seed_f2_onboarding()` trong `backend/app/seed.py` backfill revision #1 và audit lịch sử idempotent cho các nhà hàng fixture F3 (giữ nguyên số lượng 26 bản ghi / 20 bản ghi `approved`). Hàm chỉ query các venue còn thiếu `latest_revision_id` (`WHERE latest_revision_id IS NULL`) và commit theo batch 500 bản ghi, nên startup không còn load/insert toàn bộ bảng venues mỗi lần deploy — chi tiết xem [ADR 0008](adr/0008-startup-seed-backfill-batching.md). Regression test: `backend/tests/test_seed_backfill.py`.
 
 ## 4. Lệnh kiểm tra
 

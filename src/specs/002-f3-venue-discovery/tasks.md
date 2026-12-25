@@ -48,10 +48,13 @@
 
 ## Remaining Open & Unverified Items (Reconciled 2026-12-18, #98)
 
-- [ ] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
-  * **Files**: `frontend/src/App.tsx`, `frontend/src/DiscoveryFilters.tsx`, `backend/app/schemas.py`
-  * **Gap**: Frontend hardcodes filter options instead of reading `available_filters`, and `offer` / `serviceType` dropdowns are no-ops against `VenueSummaryOut`.
-- [ ] **TASK-F3-09: Verify `PERF-01` Load Target & Add F3 Playwright E2E (`#82`)**
-  * **Gap**: `PERF-01` (`p95 <= 300 ms` at 50 req/s on 1,000 venues over 5 minutes) is unverified, and no dedicated Playwright E2E test exists for F3 discovery/filter/detail flows.
+- [x] **TASK-F3-08: Align Frontend Discovery Filter Bar with `/api/venues` & `/api/venues/filters` (`#59`, `#53`, `#82`)**
+  * **Files**: `apps/web/src/App.tsx`, `apps/web/src/DiscoveryFilters.tsx`, `apps/web/src/HeroSection.tsx`, `backend/app/schemas.py`, `backend/app/main.py`
+  * **Resolution**: Resolved by PR #152, #153 (canonical VI/EN taxonomy), and #178 (deduplicated 5-control filter bar, dynamic `available_filters`, all 5 UI sort modes, and derived F8 promotion deal metadata).
+- [x] **TASK-F3-09a: Add Dedicated F3 UC-C04 Playwright E2E Suite (`#82`)**
+  * **Files**: `tests-e2e/f3-venue-discovery.spec.ts`
+  * **Verification**: Covers all 14 UC-C04 cases (`TC-F3-01`..`TC-F3-14`) against live FastAPI backend and `apps/web`.
+- [x] **TASK-F3-09b: Verify `PERF-01` Load Target (`#148`)**
+  * **Verification**: On disposable local PostgreSQL 17 with 1,000 labeled venues at 50 req/s for five minutes, the optimized baseline achieved p95 20.93 ms and 0% errors. See the [reproduction steps and before/after results](../../../docs/test-cases/f3-perf-01.md) for #148.
 - [ ] **TASK-F3-10: Verify Optional Supabase Rollout Sync Tests**
   * **Gap**: `test_supabase_rollout_venues_and_approval_status_guardrail` and `test_supabase_rollout_menu_categories_and_dishes_integrity` remain `SKIPPED` in offline/CI environments without Supabase credentials.

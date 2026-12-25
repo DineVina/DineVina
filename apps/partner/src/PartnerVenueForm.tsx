@@ -93,7 +93,7 @@ export default function PartnerVenueForm({
 
       {returnReason && (
         <div className="promo-reason-alert" role="note">
-          <b>Ghi chú cần sửa từ Admin:</b> {returnReason}
+          <b>Ghi chú cần sửa từ quản trị viên:</b> {returnReason}
         </div>
       )}
 
@@ -253,7 +253,7 @@ export default function PartnerVenueForm({
               src={safePreviewUrl}
               alt={form.name ? `Ảnh bìa ${form.name}` : 'Xem trước ảnh bìa nhà hàng'}
             />
-            <span className="staff-subtitle">Xem trước ảnh bìa sẽ hiển thị trên F3.</span>
+            <span className="staff-subtitle">Xem trước ảnh bìa sẽ hiển thị với khách.</span>
           </div>
         )}
 

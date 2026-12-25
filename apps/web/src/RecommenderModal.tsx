@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
+  MAX_RESERVATION_PARTY_SIZE,
   RecommendationApiError,
   ReservationDialog,
   fetchRecommendationOptions,
@@ -14,6 +15,7 @@ import type {
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
+import GuideAssistant from './GuideAssistant'
 import RecommenderResults from './RecommenderResults'
 import {
   BUDGET_PRESETS,
@@ -33,7 +35,10 @@ export default function RecommenderModal({
   onClose: () => void
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
-  onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
+  onApplyF3Fallback: (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => void
 }) {
   const today = todayInVietnam()
   const [options, setOptions] = useState<RecommendationOptions | null>(null)
@@ -78,8 +83,8 @@ export default function RecommenderModal({
   async function runRecommendation(overrideTime?: string) {
     if (loading) return
     const parsedParty = Number(partySize)
-    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > 50) {
-      setErrorMessage('Số khách phải nằm trong khoảng từ 1 đến 50 người.')
+    if (!Number.isInteger(parsedParty) || parsedParty < 1 || parsedParty > MAX_RESERVATION_PARTY_SIZE) {
+      setErrorMessage(`Số khách phải nằm trong khoảng từ 1 đến ${MAX_RESERVATION_PARTY_SIZE} người.`)
       return
     }
     if (!reservedDate || reservedDate < today) {
@@ -88,7 +93,7 @@ export default function RecommenderModal({
     }
     if (!consentGranted) {
       setErrorMessage(
-        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm F3.',
+        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm.',
       )
       return
     }
@@ -124,7 +129,7 @@ export default function RecommenderModal({
         setErrorMessage(error.message)
       } else {
         setErrorMessage(
-          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm F3 bằng bộ lọc thủ công.',
+          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm bằng bộ lọc thủ công.',
         )
       }
     } finally {
@@ -144,20 +149,21 @@ export default function RecommenderModal({
 
   return (
     <ReservationDialog
-      label="Gợi ý nhà hàng thông minh F9"
+      label="Gợi ý nhà hàng thông minh"
       className="feature-modal recommender-modal"
       busy={loading}
       onClose={onClose}
     >
       <header className="feature-modal-header">
-        <p className="eyebrow">Dine AI · UC-AI01</p>
+        <p className="eyebrow">Dine AI</p>
         <h2>Gợi ý nhà hàng đúng gu &amp; còn chỗ</h2>
         <p>
-          Xếp hạng dựa trên dữ liệu nhà hàng đã duyệt, thực đơn F4 và chỗ trống F7 tại thời điểm tra cứu.
+          Xếp hạng dựa trên dữ liệu nhà hàng đã duyệt, thực đơn và chỗ trống tại thời điểm tra cứu.
         </p>
       </header>
 
       <div className="feature-modal-body recommender-body">
+        <GuideAssistant />
         <form className="recommender-form" onSubmit={handleSubmit}>
           <div className="recommender-quick-chips" role="group" aria-label="Gợi ý mẫu">
             {QUICK_PROMPTS.map((sample) => (
@@ -208,7 +214,7 @@ export default function RecommenderModal({
                 type="number"
                 required
                 min={1}
-                max={50}
+                max={MAX_RESERVATION_PARTY_SIZE}
                 value={partySize}
                 onChange={(event) => setPartySize(event.target.value)}
               />
@@ -314,10 +320,10 @@ export default function RecommenderModal({
                   max_budget: BUDGET_PRESETS.find((p) => p.id === budgetPreset)?.max ?? null,
                   party_size: Number(partySize) || 2,
                   amenity: selectedAmenities[0] ?? null,
-                })
+                }, { date: reservedDate || undefined, preferredTime: reservedTime || '' })
               }
             >
-              Dùng bộ lọc F3 thông thường
+              Dùng bộ lọc thông thường
             </button>
           </div>
         </form>

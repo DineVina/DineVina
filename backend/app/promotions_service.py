@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from .auth import ActorContext
 from .availability_service import get_venue_or_404
+from .constants import (
+    DEFAULT_PAGE_SIZE,
+)
 from .models import (
     PromotionModel,
     PromotionModerationAuditModel,
@@ -636,6 +639,14 @@ def withdraw_partner_promotion(
             "Khuyến mãi đã được rút trước đó.",
             promotion_id=promotion_id,
         )
+    if promo.lifecycle_status == "suspended":
+        _api_error(
+            409,
+            "INVALID_STATE_TRANSITION",
+            "Khuyến mãi đang bị quản trị viên tạm ngưng; đối tác không thể rút.",
+            promotion_id=promotion_id,
+            current_status=promo.lifecycle_status,
+        )
 
     revisions = sorted(promo.revisions, key=lambda r: r.revision_number)
     latest = revisions[-1]
@@ -672,7 +683,7 @@ def admin_list_promotions(
     kind: str | None = None,
     q: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
 ) -> AdminPromotionListResponse:
     stmt = (
         select(PromotionModel)
@@ -939,7 +950,7 @@ def list_public_promotions(
     venue_id: str | None = None,
     kind: str | None = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: int = DEFAULT_PAGE_SIZE,
     now_utc: datetime | None = None,
 ) -> PublicPromotionListResponse:
     now = now_utc or datetime.now(UTC)

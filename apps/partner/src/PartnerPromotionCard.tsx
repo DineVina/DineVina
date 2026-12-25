@@ -1,4 +1,4 @@
-import { getPromotionStatusMeta } from '@dinevina/shared'
+import { getPromotionAuditActionLabel, getPromotionStatusMeta } from '@dinevina/shared'
 import type { StaffPromotion } from '@dinevina/shared'
 
 export default function PartnerPromotionCard({
@@ -10,8 +10,12 @@ export default function PartnerPromotionCard({
   onRequestWithdraw,
   onConfirmWithdraw,
   onCancelWithdraw,
+  selected = false,
+  onSelect,
 }: {
   promo: StaffPromotion
+  selected?: boolean
+  onSelect?: (promo: StaffPromotion) => void
   saving: boolean
   confirmWithdrawId: string | null
   onEdit: (promo: StaffPromotion) => void
@@ -25,11 +29,16 @@ export default function PartnerPromotionCard({
   const isTerminal = promo.lifecycle_status === 'withdrawn' || promo.lifecycle_status === 'suspended'
 
   return (
-    <article className="promo-staff-card">
+    <article className={`promo-staff-card pv2-list-row${selected ? ' is-selected' : ''}`}>
+      <span className="pv2-row-thumb" aria-hidden="true">%</span>
       <div className="staff-card-top">
         <div>
           <div className="staff-card-title-row">
-            <h4>{rev.title}</h4>
+            <h4>
+              <button type="button" className="pv2-row-select" aria-pressed={selected} onClick={() => onSelect?.(promo)}>
+                {rev.title}
+              </button>
+            </h4>
             <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
             {rev.discount_label && <span className="promo-discount-pill">{rev.discount_label}</span>}
             {promo.is_public_active && <span className="status-chip confirmed">Đang hiển thị công khai</span>}
@@ -79,7 +88,7 @@ export default function PartnerPromotionCard({
 
       {promo.has_published_version && promo.published_revision && promo.published_revision.id !== rev.id && (
         <div className="promo-live-note">
-          <b>Phiên bản đang hiển thị cho khách (Rev #{promo.published_revision.revision_number}):</b> {promo.published_revision.title}
+          <b>Bản đang hiển thị cho khách (Phiên bản #{promo.published_revision.revision_number}):</b> {promo.published_revision.title}
         </div>
       )}
 
@@ -89,7 +98,7 @@ export default function PartnerPromotionCard({
           <ul className="promo-audit-list">
             {promo.audits.map((audit) => (
               <li key={audit.id}>
-                Rev #{audit.revision_number} · <b>{audit.action}</b> ({audit.to_status}) bởi {audit.actor_id}
+                Phiên bản #{audit.revision_number} · <b>{getPromotionAuditActionLabel(audit.action)}</b>
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}

@@ -15,6 +15,10 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | 24127068 | Nguyễn Trung Kiên | Backend Engineer | ntkien2418@clc.fitus.edu.vn |
 | 24127160 | Trương Khánh Duy | AI Engineer | tkduy2414@clc.fitus.edu.vn |
 
+## Architecture
+
+See the [PA5 C4 architecture diagrams](docs/architecture.md) for system context, containers, portal and backend components, and documented deployment topology.
+
 ## Role-separated web portals
 
 | Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |
@@ -24,6 +28,12 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 | Admin (`administrator`) | <https://dinevina-admin.duckdns.org> | <http://127.0.0.1:5175> | `apps/admin` | Cross-venue support lookup, immutable audit logs, RBAC probe (`/api/admin/*`) |
 
 See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
+
+## Ngôn ngữ sản phẩm và dữ liệu demo
+
+Giao diện khách hàng, đối tác và quản trị sử dụng tiếng Việt; dữ liệu nhà hàng và thực đơn demo được seed mới cũng dùng tiếng Việt. Tên thương hiệu và nội dung do đối tác nhập được giữ nguyên, không tự động dịch.
+
+Seed thông thường chỉ thêm bản ghi demo còn thiếu và không cập nhật bản ghi đã tồn tại. Để xem bộ demo mới, dùng database thử nghiệm mới; không chạy tùy chọn `force_refresh` trên database chứa dữ liệu thật vì tùy chọn này xóa dữ liệu nhà hàng và món ăn. Các nhãn tiếng Anh cũ vẫn được ánh xạ khi lọc để tránh bỏ sót dữ liệu hiện có. Chi tiết và cách kiểm tra: [ADR 0007](docs/adr/0007-f3-bilingual-filter-taxonomy.md).
 
 ## Account authentication & local seed accounts (F1)
 
@@ -35,7 +45,7 @@ Seeded accounts created automatically in local/dev (override via `SEED_CUSTOMER_
 | --- | --- | --- |
 | `customer` | `minhanh@dinevina.vn` | — |
 | `partner_staff` | `partner@dinevina.vn` | `v-hcmc-001`, `v-hcmc-002` |
-| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-002` |
+| `partner_staff` | `partner2@dinevina.vn` | `v-hcmc-003` |
 | `administrator` | `admin@dinevina.vn` | — |
 
 In non-production environments, the local dev seed password defaults to `Demo12345` unless overridden via the `SEED_*_PASSWORD` environment variables. Never use this default in production.

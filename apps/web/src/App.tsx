@@ -2,60 +2,55 @@
 
 import { FormEvent, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
-  SiteFooter,
   SiteHeader,
-  apiFetch,
-  bookingDateLabel,
-  clearAuthSession,
   getPortalUrl,
   mapSummaryToVenue,
   todayInVietnam,
 } from '@dinevina/shared'
 import type {
-  ApiVenueSummary, NotificationItem, PublicPromotion,
+  NotificationItem, PublicPromotion,
   RecommendationF3Fallback, RecommendationItem, Venue,
 } from '@dinevina/shared'
 import AboutContent from './AboutContent'
 import type { BookingCriteria } from './BookingModal'
 import DiscoveryFilters from './DiscoveryFilters'
 import HeroSection from './HeroSection'
-import { DealsPromoSection, EventCtaSection, PartnerCtaSection } from './PromoAndCtaSections'
+import LivePromotionsSection from './LivePromotionsSection'
+import { CustomerFooter } from './CustomerFooter'
+import { EventCtaSection, PartnerCtaSection, PromoCardsSection } from './PromoAndCtaSections'
 import { NotificationPanel } from './QuickPanels'
-import VenueCard from './VenueCard'
+import RestaurantResults from './RestaurantResults'
+import type { BookingDiscovery } from './RestaurantResults'
+import { useCustomerSession } from './useCustomerSession'
+import { useVenueSearch } from './useVenueSearch'
+import { useVenueRoute } from './venueRoute'
 import { demoLocations } from './branchBookingDemo'
 import {
   initialNotifications, promoToVenue, useRevealOnScroll,
 } from './demoInitialData'
-import { buildF3FallbackState } from './recommenderFallback'
-import { CUISINE_CATEGORIES, buildActiveFilterChips, filterDiscoveryVenues } from './venueFilters'
+import {
+  DEFAULT_AMENITIES, DEFAULT_DISTRICTS, buildF3FallbackState,
+} from './recommenderFallback'
+import {
+  DEFAULT_AMENITY, DEFAULT_AREA, DEFAULT_CUISINE, DEFAULT_OFFER,
+  DEFAULT_PRICE_RANGE, DEFAULT_SORT, buildActiveFilterChips,
+} from './venueFilters'
 
 const AccountModal = lazy(() => import('./AccountModal'))
 const BookingFlow = lazy(() => import('./BookingFlow'))
 const EventBookingModal = lazy(() => import('./EventBookingModal'))
 const RecommenderModal = lazy(() => import('./RecommenderModal'))
-const VenueDetailModal = lazy(() => import('./VenueDetailModal'))
+const VenueDetailPage = lazy(() => import('./VenueDetailPage'))
 const WorkspaceModal = lazy(() => import('./WorkspaceModal'))
 
 function App() {
   const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [area, setArea] = useState('Tất cả khu vực')
-  const [category, setCategory] = useState('Tất cả')
-  const [amenity, setAmenity] = useState('Tất cả tiện ích')
-  const [sort, setSort] = useState('Phù hợp nhất')
-  const [priceRange, setPriceRange] = useState('Giá trung bình')
-  const [purpose, setPurpose] = useState('Phù hợp')
-  const [offer, setOffer] = useState('Ưu đãi')
-  const [privateRoom, setPrivateRoom] = useState('Phòng riêng')
-  const [meal, setMeal] = useState('Bữa ăn hàng ngày')
-  const [businessType, setBusinessType] = useState('Loại hình kinh doanh')
-  const [serviceType, setServiceType] = useState('Kiểu phục vụ')
-  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
-
-  const [venuesData, setVenuesData] = useState<Venue[]>([])
-  const [apiConnected, setApiConnected] = useState(false)
-  const [loadingVenues, setLoadingVenues] = useState(true)
-  const [venueReloadTick, setVenueReloadTick] = useState(0)
+  const [area, setArea] = useState(DEFAULT_AREA)
+  const [cuisine, setCuisine] = useState(DEFAULT_CUISINE)
+  const [amenity, setAmenity] = useState(DEFAULT_AMENITY)
+  const [sort, setSort] = useState(DEFAULT_SORT)
+  const [priceRange, setPriceRange] = useState(DEFAULT_PRICE_RANGE)
+  const [offer, setOffer] = useState(DEFAULT_OFFER)
 
   const [selectedVenue, setSelectedVenue] = useState<(Venue & { id: string }) | null>(null)
   const [branchDemoOpen, setBranchDemoOpen] = useState(
@@ -64,23 +59,25 @@ function App() {
   const activeBranchDemo = import.meta.env.DEV && branchDemoOpen
   const bookingVenue = activeBranchDemo ? demoLocations[0] : selectedVenue
   const [heroTime, setHeroTime] = useState('')
-  const [bookingDiscovery, setBookingDiscovery] = useState<{ criteria: BookingCriteria; excludeVenueId?: string } | null>(null)
-  const [detailVenue, setDetailVenue] = useState<Venue | null>(null)
+  const [bookingDiscovery, setBookingDiscovery] = useState<BookingDiscovery | null>(null)
+  const { venueRoute, openVenue, leaveVenue } = useVenueRoute()
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [eventOpen, setEventOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
   const [workspaceReservationId, setWorkspaceReservationId] = useState<string | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [userName, setUserName] = useState('')
-  const [customerId, setCustomerId] = useState('')
+  const { userName, customerId, restoring: restoringSession, signIn, signOut } = useCustomerSession()
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications)
   const isAboutPage = window.location.pathname.replace(/\/$/, '') === '/gioi-thieu'
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query), 200)
-    return () => window.clearTimeout(timer)
-  }, [query])
+    if (restoringSession || !pendingAction) return
+    setPendingAction(null)
+    if (userName) pendingAction()
+    else setAccountOpen(true)
+  }, [pendingAction, restoringSession, userName])
 
   useEffect(() => {
     if (!notificationsOpen) return
@@ -91,67 +88,40 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [notificationsOpen])
 
-  useEffect(() => {
-    if (isAboutPage) {
-      setLoadingVenues(false)
-      return
-    }
-    const controller = new AbortController()
-    const params = new URLSearchParams()
-
-    const effectiveQ = debouncedQuery.trim() || (category === 'Đặt tiệc' ? 'tiệc' : category === 'Gia đình' ? 'gia đình' : '')
-    if (effectiveQ) params.set('q', effectiveQ)
-    if (area !== 'Tất cả khu vực') params.set('district', area)
-    if (CUISINE_CATEGORIES.includes(category)) params.set('cuisine', category)
-
-    if (priceRange === 'Dưới 200K') params.set('max_budget', '200000')
-    else if (priceRange === '200K – 400K') {
-      params.set('min_budget', '200000')
-      params.set('max_budget', '400000')
-    } else if (priceRange === 'Trên 400K') params.set('min_budget', '400000')
-
-    if (amenity !== 'Tất cả tiện ích') params.set('amenity', amenity)
-    else if (privateRoom === 'Có phòng riêng') params.set('amenity', 'Phòng riêng')
-
-    params.set('sort', sort === 'Giá thấp trước' ? 'price_asc' : 'rating')
-    params.set('page_size', '50')
-
-    setLoadingVenues(true)
-    apiFetch(`/api/venues?${params.toString()}`, { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        return response.json() as Promise<{ total: number; items: ApiVenueSummary[] }>
-      })
-      .then((data) => {
-        if (controller.signal.aborted) return
-        setVenuesData(data.items.filter((item) => item.sample_label !== 'F5 branch selection demo').map(mapSummaryToVenue))
-        setApiConnected(true)
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return
-        setVenuesData([])
-        setApiConnected(false)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingVenues(false)
-      })
-
-    return () => controller.abort()
-  }, [amenity, area, category, debouncedQuery, isAboutPage, priceRange, privateRoom, sort, venueReloadTick])
+  const {
+    venues: venuesData, total: totalVenues, page, setPage, availableFilters,
+    connected: apiConnected, loading: loadingVenues, reload: reloadVenues,
+  } = useVenueSearch({
+    query, area, cuisine, priceRange, offer, amenity, sort, enabled: !isAboutPage,
+    partySize: bookingDiscovery?.criteria.partySize, excludeVenueId: bookingDiscovery?.excludeVenueId,
+  })
 
   const filterState = useMemo(
-    () => ({ area, category, priceRange, purpose, offer, privateRoom, meal, businessType, serviceType, amenity }),
-    [amenity, area, businessType, category, meal, offer, priceRange, privateRoom, purpose, serviceType],
+    () => ({ area, cuisine, priceRange, offer, amenity }),
+    [amenity, area, cuisine, offer, priceRange],
   )
-  const filteredVenues = useMemo(() => filterDiscoveryVenues(venuesData, filterState), [filterState, venuesData])
+  const filteredVenues = venuesData
 
-  useRevealOnScroll(filteredVenues)
+  // Chạy lại khi quay về từ trang /nha-hang/:id để các phần tử trang chủ vừa dựng lại được hiện ra.
+  useRevealOnScroll(venueRoute ? null : filteredVenues)
 
   const activeFilters = useMemo(() => buildActiveFilterChips(filterState), [filterState])
-  const clearFilters = () => { setArea('Tất cả khu vực'); setCategory('Tất cả'); setAmenity('Tất cả tiện ích'); setPriceRange('Giá trung bình'); setPurpose('Phù hợp'); setOffer('Ưu đãi'); setPrivateRoom('Phòng riêng'); setMeal('Bữa ăn hàng ngày'); setBusinessType('Loại hình kinh doanh'); setServiceType('Kiểu phục vụ') }
+  const clearFilters = () => {
+    setArea(DEFAULT_AREA)
+    setCuisine(DEFAULT_CUISINE)
+    setAmenity(DEFAULT_AMENITY)
+    setPriceRange(DEFAULT_PRICE_RANGE)
+    setOffer(DEFAULT_OFFER)
+    setSort(DEFAULT_SORT)
+  }
 
   const unreadCount = notifications.filter((item) => !item.read).length
-  const requireAccount = (action: () => void) => (userName ? action() : setAccountOpen(true))
+  // Trang hiện ngay khi còn đang kiểm tra phiên; thao tác cần đăng nhập được giữ lại đến khi biết kết quả.
+  const requireAccount = (action: () => void) => {
+    if (restoringSession) setPendingAction(() => action)
+    else if (userName) action()
+    else setAccountOpen(true)
+  }
   const addNotification = (title: string, message: string) => setNotifications((items) => [{ id: Date.now(), title, message, read: false }, ...items])
   const bookingVenues = bookingDiscovery?.excludeVenueId
     ? filteredVenues.filter((venue) => venue.id !== bookingDiscovery.excludeVenueId
@@ -187,21 +157,30 @@ function App() {
     setBookingDiscovery({ criteria: { date, partySize, preferredTime: item.recommended_slot } })
     openBooking(mapSummaryToVenue(item.venue))
   }
-  const applyF3Fallback = (filters: RecommendationF3Fallback) => {
-    const next = buildF3FallbackState(filters)
+  const applyF3Fallback = (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => {
+    const next = buildF3FallbackState(filters, availableFilters)
     setAssistantOpen(false)
     clearFilters()
     setQuery(next.q)
     setArea(next.area)
-    setCategory(next.category)
+    setCuisine(next.cuisine)
     setPriceRange(next.priceRange)
     setAmenity(next.amenity)
-    setBookingDiscovery({ criteria: { date: todayInVietnam(), partySize: next.partySize, preferredTime: '' } })
+    setBookingDiscovery({
+      criteria: {
+        date: criteria?.date || todayInVietnam(),
+        partySize: next.partySize,
+        preferredTime: criteria?.preferredTime ?? '',
+      },
+    })
     showRestaurants()
   }
   const openPromoVenue = (promo: PublicPromotion) => {
     const matched = venuesData.find((v) => v.id === promo.venue_id)
-    setDetailVenue(matched ?? promoToVenue(promo))
+    openVenue(matched ?? promoToVenue(promo), 'offers')
   }
   const openWorkspace = (reservationId: string | null = null) => {
     setWorkspaceReservationId(reservationId)
@@ -214,14 +193,11 @@ function App() {
         user={userName}
         onClose={() => setAccountOpen(false)}
         onLogin={(name, _email, resolvedId) => {
-          setUserName(name)
-          setCustomerId(resolvedId)
+          signIn(name, resolvedId)
           addNotification('Chào mừng đến DineVina', 'Hồ sơ thực khách đã sẵn sàng để đặt bàn.')
         }}
         onLogout={() => {
-          void clearAuthSession()
-          setUserName('')
-          setCustomerId('')
+          signOut()
           setAccountOpen(false)
           setWorkspaceOpen(false)
           setNotificationsOpen(false)
@@ -259,9 +235,10 @@ function App() {
           onNotifications={() => setNotificationsOpen((value) => !value)}
           userName={userName}
           unreadCount={unreadCount}
+          restoring={restoringSession}
         />
         <main><AboutContent /></main>
-        <SiteFooter />
+        <CustomerFooter onWorkspace={() => requireAccount(() => openWorkspace())} />
         {panelNotifications}
         {modalAccount}
         {modalWorkspace}
@@ -271,63 +248,52 @@ function App() {
 
   return (
     <div id="top" className="app-shell">
-      <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} />
+      <SiteHeader onAssistant={() => setAssistantOpen(true)} onAccount={() => setAccountOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} onNotifications={() => setNotificationsOpen((value) => !value)} userName={userName} unreadCount={unreadCount} restoring={restoringSession} />
 
+      {venueRoute ? (
+        <Suspense fallback={<main className="venue-page"><p className="staff-empty" role="status">Đang tải thông tin nhà hàng…</p></main>}>
+          <VenueDetailPage venueId={venueRoute.id} venue={venueRoute.venue} initialTab={venueRoute.tab} onBack={leaveVenue} onBook={openBooking} />
+        </Suspense>
+      ) : (
       <main>
         <HeroSection
-          query={query} area={area} heroTime={heroTime} loadingVenues={loadingVenues}
-          apiConnected={apiConnected} resultCount={filteredVenues.length}
+          query={query} area={area} districtOptions={availableFilters?.districts ?? DEFAULT_DISTRICTS}
+          heroTime={heroTime} loadingVenues={loadingVenues}
+          apiConnected={apiConnected} resultCount={totalVenues}
           onQueryChange={setQuery} onAreaChange={setArea} onHeroTimeChange={setHeroTime} onSubmit={findTable}
-        />
+        >
+          <DiscoveryFilters
+            priceRange={priceRange}
+            offer={offer} amenity={amenity}
+            amenityOptions={availableFilters?.amenities ?? DEFAULT_AMENITIES}
+            sort={sort} activeFilters={activeFilters}
+            onPriceRangeChange={setPriceRange}
+            onOfferChange={setOffer} onAmenityChange={setAmenity}
+            onSortChange={setSort} onClearFilters={clearFilters}
+          />
+        </HeroSection>
 
-        <DiscoveryFilters
-          area={area} priceRange={priceRange} category={category} purpose={purpose} offer={offer}
-          privateRoom={privateRoom} meal={meal} businessType={businessType} serviceType={serviceType}
-          amenity={amenity} sort={sort} advancedFiltersOpen={advancedFiltersOpen} activeFilters={activeFilters}
-          onAreaChange={setArea} onPriceRangeChange={setPriceRange} onCategoryChange={setCategory}
-          onPurposeChange={setPurpose} onOfferChange={setOffer} onPrivateRoomChange={setPrivateRoom}
-          onMealChange={setMeal} onBusinessTypeChange={setBusinessType} onServiceTypeChange={setServiceType}
-          onAmenityChange={setAmenity} onSortChange={setSort}
-          onToggleAdvanced={() => setAdvancedFiltersOpen((value) => !value)} onClearFilters={clearFilters}
-        />
-
-        <DealsPromoSection
-          onSelectParty={() => { setOffer('Có ưu đãi'); showRestaurants() }}
+        <PromoCardsSection
+          onSelectParty={() => { setOffer('Ưu đãi'); showRestaurants() }}
           onOpenAssistant={() => setAssistantOpen(true)}
-          onSelectPromotion={openPromoVenue}
         />
 
-        <section id="restaurants" className="restaurants-section content-width" tabIndex={-1} aria-labelledby="restaurant-results-heading">
-          <div className="section-heading" data-reveal><div><p className="eyebrow">Tuyển chọn cho bạn</p><h2 id="restaurant-results-heading">{bookingDiscovery?.excludeVenueId ? 'Tìm quán khác' : 'Nhà hàng nổi bật tại Sài Gòn'}</h2><p>Không gian đẹp, thông tin rõ ràng và khung giờ còn trống theo thời gian thực.</p></div><span className="result-count">{loadingVenues ? 'Đang tải…' : `${bookingVenues.length} kết quả`}</span></div>
-          {bookingDiscovery && (
-            <div className="booking-discovery-context">
-              <p><b>{bookingDateLabel(bookingDiscovery.criteria.date)} · {bookingDiscovery.criteria.partySize} khách{bookingDiscovery.criteria.preferredTime && ' · ' + bookingDiscovery.criteria.preferredTime}</b> <span>Chọn một quán để kiểm tra giờ còn chỗ.</span></p>
-              <button type="button" className="outline-button" onClick={() => setBookingDiscovery(null)}>Bỏ tiêu chí đặt bàn</button>
-            </div>
-          )}
-          {loadingVenues ? (
-            <div className="empty-state" role="status"><span>◷</span><h3>Đang tải danh sách nhà hàng…</h3><p>Vui lòng chờ trong giây lát.</p></div>
-          ) : bookingVenues.length > 0 ? (
-            <div className="venue-grid">{bookingVenues.map((venue) => <VenueCard key={venue.id} venue={venue} onBook={openBooking} onDetail={setDetailVenue} />)}</div>
-          ) : (
-            <div className="empty-state" role={apiConnected ? 'status' : 'alert'}>
-              <span>⌕</span>
-              <h3>{!apiConnected ? 'Không kết nối được dữ liệu nhà hàng' : 'Chưa tìm thấy lựa chọn phù hợp'}</h3>
-              <p>{!apiConnected ? 'Vui lòng kiểm tra kết nối máy chủ rồi thử tải lại.' : 'Thử nới lỏng một vài tiêu chí trong bộ lọc hoặc xóa từ khóa tìm kiếm.'}</p>
-              {!apiConnected ? (
-                <button type="button" className="outline-button" onClick={() => setVenueReloadTick((v) => v + 1)}>Thử lại</button>
-              ) : (
-                <button type="button" className="ghost-button" onClick={() => { setQuery(''); clearFilters() }}>Xóa bộ lọc</button>
-              )}
-            </div>
-          )}
-        </section>
+        <LivePromotionsSection onSelectPromotion={openPromoVenue} />
+
+        <RestaurantResults
+          discovery={bookingDiscovery} venues={bookingVenues} total={totalVenues} page={page}
+          loading={loadingVenues} connected={apiConnected}
+          onClearDiscovery={() => setBookingDiscovery(null)} onPageChange={setPage}
+          onRetry={reloadVenues} onClearSearch={() => { setQuery(''); clearFilters() }}
+          onBook={openBooking} onDetail={(venue) => openVenue(venue)}
+        />
 
         <EventCtaSection onRequestEvent={() => requireAccount(() => setEventOpen(true))} />
         <PartnerCtaSection partnerUrl={getPortalUrl('partner')} />
       </main>
+      )}
 
-      <SiteFooter />
+      <CustomerFooter onAssistant={() => setAssistantOpen(true)} onWorkspace={() => requireAccount(() => openWorkspace())} />
       <button type="button" className="ai-fab" onClick={() => setAssistantOpen((value) => !value)} aria-label="Mở trợ lý AI">✦</button>
       {panelNotifications}
       {assistantOpen && (
@@ -335,7 +301,7 @@ function App() {
           <RecommenderModal
             onClose={() => setAssistantOpen(false)}
             onBookItem={bookFromRecommendation}
-            onInspectVenue={(venue) => { setAssistantOpen(false); setDetailVenue(venue) }}
+            onInspectVenue={(venue) => { setAssistantOpen(false); openVenue(venue) }}
             onApplyF3Fallback={applyF3Fallback}
           />
         </Suspense>
@@ -345,12 +311,11 @@ function App() {
           <BookingFlow
             key={bookingVenue.id} venue={bookingVenue} demoLocations={activeBranchDemo ? demoLocations : undefined}
             initialCriteria={bookingDiscovery?.criteria} customer={customer} signedIn={Boolean(userName)} visible={!accountOpen}
-            onClose={() => { setSelectedVenue(null); setBranchDemoOpen(false) }} onSignIn={() => setAccountOpen(true)}
+            onClose={() => { setSelectedVenue(null); setBranchDemoOpen(false) }} onSignIn={() => (restoringSession ? requireAccount(() => {}) : setAccountOpen(true))}
             onFindOther={findOtherVenue} onTrack={(id) => { setSelectedVenue(null); openWorkspace(id) }}
           />
         </Suspense>
       )}
-      {detailVenue && <Suspense fallback={null}><VenueDetailModal venue={detailVenue} onClose={() => setDetailVenue(null)} onBook={openBooking} /></Suspense>}
       {eventOpen && (
         <Suspense fallback={null}>
           <EventBookingModal

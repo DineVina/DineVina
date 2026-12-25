@@ -1,15 +1,18 @@
 """Shared 30-minute slot interval helpers and F6 event allocation ledger queries."""
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .constants import (
+    SLOT_GRANULARITY_MINUTES,
+    SLOT_STEP,
+)
 from .models import EventAllocationModel
 
 ALLOCATION_ACTIVE = "Active"
 ALLOCATION_RELEASED = "Released"
-SLOT_STEP = timedelta(minutes=30)
 
 
 def parse_hhmm(raw: str) -> time:
@@ -17,8 +20,8 @@ def parse_hhmm(raw: str) -> time:
     if len(parts) != 2:
         raise ValueError("Time must use HH:MM format.")
     hour, minute = int(parts[0]), int(parts[1])
-    if not (0 <= hour <= 23 and minute in (0, 30)):
-        raise ValueError("Time must align to 30-minute boundaries (HH:00 or HH:30).")
+    if not (0 <= hour <= 23 and minute in (0, SLOT_GRANULARITY_MINUTES)):
+        raise ValueError(f"Time must align to {SLOT_GRANULARITY_MINUTES}-minute boundaries (HH:00 or HH:{SLOT_GRANULARITY_MINUTES:02d}).")
     return time(hour=hour, minute=minute)
 
 

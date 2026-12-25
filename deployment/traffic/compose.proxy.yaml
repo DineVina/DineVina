@@ -1,0 +1,7 @@
+services:
+  proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${PROXY_CONFIG_DIR:?PROXY_CONFIG_DIR is required}:/etc/nginx/conf.d:ro

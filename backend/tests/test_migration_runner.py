@@ -150,6 +150,23 @@ def test_cancellation_email_migration_applies_to_frozen_baseline(db):
         assert inspector.has_table("cancellation_emails")
 
 
+def test_expiry_email_migration_matches_model(db):
+    from app.models import ReservationExpiryEmailModel
+
+    table = ReservationExpiryEmailModel.__table__
+    with db.connect() as conn:
+        apply_migrations(conn, VERSIONS)
+        inspector = inspect(conn)
+        columns = {col["name"]: col["nullable"] for col in inspector.get_columns(table.name)}
+        assert columns == {col.name: col.nullable for col in table.columns}
+        assert inspector.get_pk_constraint(table.name)["constrained_columns"] == [
+            "reservation_id", "user_id",
+        ]
+        assert {fk["referred_table"] for fk in inspector.get_foreign_keys(table.name)} == {
+            "reservations", "users",
+        }
+
+
 def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tables(db):
     with db.begin() as conn:
         conn.execute(text(
@@ -170,6 +187,9 @@ def test_real_versions_apply_from_baseline_and_preserve_dishes_and_create_f8_tab
         applied = apply_migrations(conn, VERSIONS)
         assert applied >= 4
         assert apply_migrations(conn, VERSIONS) == 0
+        assert "recipient_verified" in {
+            col["name"] for col in inspect(conn).get_columns("cancellation_emails")
+        }
         dish_cols = {col["name"] for col in inspect(conn).get_columns("dishes")}
         assert {"revision", "deleted_at", "created_at", "updated_at", "updated_by"} <= dish_cols
         venue_cols = {col["name"] for col in inspect(conn).get_columns("venues")}
@@ -232,7 +252,7 @@ def test_verification_upgrade_keeps_existing_accounts_active(db, tmp_path):
     with db.begin() as conn:
         conn.execute(text("INSERT INTO users (id, email, full_name, password_hash) VALUES ('legacy-user', 'legacy@example.test', 'Legacy User', 'hash')"))
     with db.connect() as conn:
-        assert apply_migrations(conn, VERSIONS) == 1
+        assert apply_migrations(conn, VERSIONS) == len(list(VERSIONS.glob('*.sql'))) - 5
         assert apply_migrations(conn, VERSIONS) == 0
         assert inspect(conn).has_table('email_verification_tokens')
         assert conn.execute(text("SELECT status FROM users WHERE id = 'legacy-user'")).scalar_one() == 'active'

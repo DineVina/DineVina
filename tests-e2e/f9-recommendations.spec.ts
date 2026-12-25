@@ -11,6 +11,28 @@ function futureNonMondayIso(daysAhead = 5): string {
 }
 
 test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
+  test('keeps the assistant open when interacting with its scrollbar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
+    const bounds = await dialog.boundingBox()
+    if (!bounds) throw new Error('Assistant dialog is not visible')
+
+    await dialog.getByLabel(/Mô tả nhu cầu bằng một câu/).fill('Bữa tối gia đình')
+    // Browsers can target the dialog itself when its scrollbar is pressed.
+    await dialog.dispatchEvent('mousedown', {
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+      bubbles: true,
+    })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByLabel(/Mô tả nhu cầu bằng một câu/)).toHaveValue('Bữa tối gia đình')
+
+    await page.mouse.click(bounds.x - 10, bounds.y + bounds.height / 2)
+    await expect(dialog).toHaveCount(0)
+  })
+
   test('ranks approved venues from natural query, enforces consent, hands off to F5, and falls back to F3', async ({
     page,
   }) => {
@@ -21,7 +43,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
 
     // Open F9 AI Recommender from FAB
     await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh F9' })
+    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
     await expect(dialog.getByRole('heading', { name: /Gợi ý nhà hàng đúng gu/ })).toBeVisible()
 
     // 1. Declining consent blocks recommendation request with clear inline alert
@@ -45,6 +67,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
     await expect(cards.first()).toContainText('Nhà Hàng Việt Xưa Sài Gòn')
     await expect(cards.first().locator('.recommender-explanation')).toContainText('Lý do gợi ý:')
     await expect(cards.first()).toContainText('Đã duyệt')
+    await expect(dialog.locator('.recommender-relaxed-list')).toHaveCount(0)
     await expect(dialog).not.toContainText('v-unapproved')
 
     // 3. Handoff to F5 BookingFlow with pre-filled criteria
@@ -58,7 +81,7 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
 
     // 4. Zero-match fallback (50 guests exceeds F7 per-slot cap) -> F3 manual filter handoff
     await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
-    const dialogRetry = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh F9' })
+    const dialogRetry = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
     await dialogRetry.getByLabel(/Mô tả nhu cầu bằng một câu/).fill('')
     await dialogRetry.getByLabel('Ngày dự kiến').fill(targetDate)
     await dialogRetry.getByLabel('Giờ mong muốn').fill('19:00')
@@ -67,13 +90,14 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
     await dialogRetry.getByRole('button', { name: 'Nhận gợi ý ngay' }).click()
 
     await expect(
-      dialogRetry.getByRole('button', { name: 'Chuyển sang tìm kiếm F3 với bộ lọc gần nhất' }),
+      dialogRetry.getByRole('button', { name: 'Chuyển sang tìm kiếm với bộ lọc gần nhất' }),
     ).toBeVisible()
     await dialogRetry
-      .getByRole('button', { name: 'Chuyển sang tìm kiếm F3 với bộ lọc gần nhất' })
+      .getByRole('button', { name: 'Chuyển sang tìm kiếm với bộ lọc gần nhất' })
       .click()
 
+    const expectedDateLabel = targetDate.split('-').reverse().join('/')
     await expect(dialogRetry).toHaveCount(0)
-    await expect(page.locator('#restaurants')).toContainText('50 khách')
+    await expect(page.locator('#restaurants')).toContainText(`${expectedDateLabel} · 50 khách · 19:00`)
   })
 })

@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Literal
 
@@ -9,6 +10,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+from .constants import MAX_RESERVATION_PARTY_SIZE, SLOT_GRANULARITY_MINUTES
 
 
 class TimeSlotInfo(BaseModel):
@@ -171,6 +174,9 @@ class VenueSummaryOut(BaseModel):
     sample_label: str
     signature_dishes_preview: list[str] = Field(default_factory=list)
     active_promotions: list[PublicPromotionOut] = Field(default_factory=list)
+    has_deal: bool = False
+    deal_label: str = ""
+    max_discount_percent: int = 0
 
 
 class VenueDetailOut(VenueSummaryOut):
@@ -190,13 +196,25 @@ class AppliedFiltersOut(BaseModel):
     max_budget: int | None = None
     party_size: int | None = None
     amenity: str | None = None
+    offer: str | None = None
+    private_room: bool = False
     sort: str = "rating"
+
+
+class FilterOptionItemOut(BaseModel):
+    value: str
+    label_vi: str
+    label_en: str
+    aliases: list[str] = Field(default_factory=list)
 
 
 class FilterOptionsOut(BaseModel):
     districts: list[str]
     cuisines: list[str]
     amenities: list[str]
+    district_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    cuisine_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    amenity_options: list[FilterOptionItemOut] = Field(default_factory=list)
     min_budget_vnd: int
     max_budget_vnd: int
     max_capacity: int
@@ -279,7 +297,7 @@ class VenueAvailabilityOut(BaseModel):
     venue_id: str
     date: str
     party_size: int
-    slot_granularity_minutes: int = 30
+    slot_granularity_minutes: int = SLOT_GRANULARITY_MINUTES
     closed_reason: str | None = None
     slots: list[SlotAvailabilityItemOut]
 
@@ -288,7 +306,7 @@ class ReservationCreateIn(BaseModel):
     venue_id: str = Field(min_length=1, max_length=64)
     reserved_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     reserved_time: str = Field(pattern=r"^\d{2}:\d{2}$")
-    party_size: int = Field(ge=1, le=50)
+    party_size: int = Field(ge=1, le=MAX_RESERVATION_PARTY_SIZE)
     customer_name: str = Field(min_length=1, max_length=120)
     customer_phone: str = Field(min_length=6, max_length=32)
     customer_email: str | None = Field(default=None, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -314,6 +332,10 @@ class ReservationReasonIn(BaseModel):
         if not cleaned:
             raise ValueError("Reason is required and cannot be blank.")
         return cleaned
+
+
+class CustomerCancelIn(ReservationReasonIn):
+    expected_status: Literal["Pending confirmation", "Confirmed"] = "Confirmed"
 
 
 class PartnerCancelIn(ReservationReasonIn):
@@ -508,7 +530,7 @@ class UserProfileUpdateIn(BaseModel):
 
 class RecommendationRequestIn(BaseModel):
     consent_granted: bool = False
-    party_size: StrictInt | None = Field(default=None, ge=1, le=50)
+    party_size: StrictInt | None = Field(default=None, ge=1, le=MAX_RESERVATION_PARTY_SIZE)
     reserved_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     reserved_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     district: str | None = Field(default=None, max_length=100)
@@ -632,6 +654,9 @@ class RecommendationOptionsOut(BaseModel):
     cuisines: list[str]
     amenities: list[str]
     occasions: list[str]
+    district_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    cuisine_options: list[FilterOptionItemOut] = Field(default_factory=list)
+    amenity_options: list[FilterOptionItemOut] = Field(default_factory=list)
     min_budget_vnd: int
     max_budget_vnd: int
     max_capacity: int
@@ -830,6 +855,49 @@ def _validate_safe_url(value: str, field_label: str) -> str:
     return cleaned
 
 
+_PRICE_NUM_PATTERN = r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu|đ|d|vnd)?"
+_PRICE_RANGE_RE = re.compile(
+    rf"{_PRICE_NUM_PATTERN}\s*(?:-|–|—|đến|tới)\s*{_PRICE_NUM_PATTERN}",
+    re.IGNORECASE,
+)
+_PRICE_SINGLE_RE = re.compile(_PRICE_NUM_PATTERN, re.IGNORECASE)
+
+
+def _scale_price_token(num_raw: str, unit_raw: str | None) -> int:
+    unit = (unit_raw or "").casefold()
+    if unit in ("k", "nghìn", "ngàn"):
+        return round(float(num_raw.replace(",", ".")) * 1_000)
+    if unit in ("tr", "triệu"):
+        return round(float(num_raw.replace(",", ".")) * 1_000_000)
+    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", num_raw):
+        return int(num_raw.replace(".", "").replace(",", ""))
+    val = round(float(num_raw.replace(",", ".")))
+    return val if val >= 1_000 else 0
+
+
+def parse_price_range(price_range: str) -> tuple[int, int]:
+    """Derive (min_budget_vnd, max_budget_vnd) from a display price range string."""
+    text = price_range.strip()
+    if not text:
+        return 0, 0
+    range_match = _PRICE_RANGE_RE.search(text)
+    if range_match:
+        u1 = range_match.group(2) or range_match.group(4)
+        u2 = range_match.group(4) or range_match.group(2)
+        lo = _scale_price_token(range_match.group(1), u1)
+        hi = _scale_price_token(range_match.group(3), u2)
+        if lo > 0 and hi > 0:
+            return min(lo, hi), max(lo, hi)
+    single_match = _PRICE_SINGLE_RE.search(text)
+    if single_match:
+        val = _scale_price_token(single_match.group(1), single_match.group(2))
+        if val > 0:
+            if "dưới" in text.casefold() or "under" in text.casefold():
+                return 0, val
+            return val, val
+    return 0, 0
+
+
 class VenueWriteIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     tagline: str = Field(default="", max_length=300)
@@ -911,6 +979,11 @@ class VenueWriteIn(BaseModel):
             raise ValueError(
                 "Giá tối đa (max_budget_vnd) phải lớn hơn hoặc bằng giá tối thiểu (min_budget_vnd)."
             )
+        if self.min_budget_vnd == 0 and self.max_budget_vnd == 0 and self.price_range:
+            parsed_min, parsed_max = parse_price_range(self.price_range)
+            if parsed_min > 0 or parsed_max > 0:
+                self.min_budget_vnd = parsed_min
+                self.max_budget_vnd = parsed_max
         if not self.city:
             self.city = "TP. Hồ Chí Minh"
         if not self.cancellation_policy:

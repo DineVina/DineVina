@@ -33,7 +33,7 @@ In CI, `.github/workflows/deploy-gcp-frontend.yml` runs on pushes to `dev` touch
 
 ## 3. Nginx Setup on GCP VM
 
-The customer portal canonical domain is `dinevina.duckdns.org`. The checked-in `nginx-sites.conf` and backend default origins still reference the former `dinevina-demo.duckdns.org`; reconcile them with the live Nginx, TLS certificate, backend portal-origin configuration and deployment environment before applying this template. Do not assume this documentation change updates the running service.
+The customer portal canonical domain is `dinevina.duckdns.org`. The site template routes all three portals’ API requests to the EC2 traffic proxy on port `8082`. Before installing the template, complete the [traffic proxy bootstrap and cutover](../traffic/README.md#one-time-setup-for-a-new-installation) and confirm the GCP VM can reach port 8082. The legacy API on port 8080 is stopped after the first slot switch. Reconcile the public origins and TLS certificates with the live portal configuration.
 
 1. Point DuckDNS A records for `dinevina.duckdns.org`, `dinevina-partner.duckdns.org`, and `dinevina-admin.duckdns.org` to `8.231.251.62`.
 2. Obtain TLS certificates for the two new domains (while port 80 is reachable):
@@ -49,6 +49,33 @@ The customer portal canonical domain is `dinevina.duckdns.org`. The checked-in `
    ```
 4. If the previous `dinevina-frontend-failover` snippet was enabled on `dinevina-demo.duckdns.org`, replace its include with `dinevina-portals` after verifying the initial build is deployed to `/var/www/dinevina-web`, and disable `dinevina-frontend-sync.timer`.
 
+### Frontend assets during a release
+
+The deploy helper keeps one previous bundle per portal in its `.prev` directory.
+Nginx checks the active bundle first for `/assets/` and then the previous bundle
+for the same portal. This lets a tab opened before a rollout load hashed chunks
+from the preceding release. Missing assets return HTTP 404. The HTML entry point
+requires revalidation on each navigation, while resolved hashed assets stay
+cacheable. The next deployment replaces the previous bundle.
+
+Apply the Nginx template with `nginx -t` and reload it on the VM. The frontend
+upload workflow swaps bundle directories and does not install Nginx configuration.
+After two distinct rollout builds, request a hashed chunk unique to the preceding
+build using the same portal hostname and confirm HTTP 200. Verify that a nonexistent
+chunk returns HTTP 404 and a fresh navigation gets the current HTML. Check the space
+used by the active and previous bundles with `du -sh /var/www/dinevina-*`.
+
+This protects requests for assets from one earlier release. The brief directory
+swap and failures of GCP, DNS, EC2 or PostgreSQL remain separate recovery cases;
+see [ADR 0010](../../docs/adr/0010-availability-scope-and-recovery.md).
+
+`test_nginx_assets.py` runs this template in an Nginx container and checks these
+rules for all three portals. It needs Docker and OpenSSL:
+
+```bash
+python3 -m unittest discover -s deployment/gcp-frontend -p 'test_*.py' -v
+```
+
 ## 4. Backend Cross-Origin & Auth Environment
 
 Update the backend `.env` (see `.env.example`) when enforcing strict production auth:
@@ -63,6 +90,8 @@ DINEVINA_PUBLIC_URL=https://dinevina.duckdns.org
 ```
 
 ## 5. Verification
+
+- After installing or reloading the site, verify that `/api/health` on each HTTPS portal returns HTTP 200 and reports the active slot in `X-DineVina-Upstream`. Check `/api/venues` and `/api/venues/filters` on the customer portal to confirm discovery reaches the backend.
 
 - Selective build logic: `python3 -m unittest discover -s deployment/gcp-frontend -p 'test_*.py' -v`
 - Backend CORS, signed session, & origin-isolation tests: `PYTHONPATH=backend .venv/bin/pytest backend/tests/test_auth_cross_origin.py -q`

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Venue } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 
 export default function VenueCard({
   venue,
@@ -17,11 +18,14 @@ export default function VenueCard({
       <div className="venue-image-wrap">
         <img
           className="venue-image"
-          src={venue.image}
+          src={venueCover(venue)}
           alt={`Không gian ${venue.name}`}
           loading="lazy"
         />
         {venue.deal && <span className="deal-badge">{venue.deal}</span>}
+        <span className="rating">
+          ★ {venue.rating} <small>({venue.reviews})</small>
+        </span>
         <button
           type="button"
           className={`save-button ${saved ? 'saved' : ''}`}
@@ -33,29 +37,22 @@ export default function VenueCard({
         </button>
       </div>
       <div className="venue-content">
-        <div className="venue-heading">
-          <div>
-            <p className="venue-type">{venue.cuisine}</p>
-            <h3>{venue.name}</h3>
-          </div>
-          <span className="rating">★ {venue.rating}</span>
+        <h3>{venue.name}</h3>
+        <div className="venue-meta">
+          <p className="venue-type">{venue.cuisine}, {venue.area}</p>
+          <strong className="venue-price">{venue.price}</strong>
         </div>
-        <p className="venue-address">⌖ {venue.area}, TP. Hồ Chí Minh</p>
         <div className="tag-row">
           {venue.tags.map((tag) => <span key={tag}>{tag}</span>)}
         </div>
-        <div className="ai-reason">
-          <b>✦ Phù hợp trải nghiệm</b>
-          <span>{venue.reason}</span>
-        </div>
-        <button type="button" className="detail-link" onClick={() => onDetail(venue)}>
-          Xem chi tiết · Thực đơn · Đánh giá →
-        </button>
+        <p className="ai-reason">
+          <span aria-hidden="true">✦</span>
+          <span><b>Phù hợp trải nghiệm:</b> {venue.reason}</span>
+        </p>
         <div className="venue-footer">
-          <div>
-            <strong>{venue.price}</strong>
-            <span>{venue.reviews} đánh giá</span>
-          </div>
+          <button type="button" className="detail-link" onClick={() => onDetail(venue)}>
+            Xem chi tiết, thực đơn và đánh giá
+          </button>
           <button type="button" className="primary-button small" onClick={() => onBook(venue)}>
             Đặt chỗ
           </button>

@@ -1,4 +1,5 @@
 import { mapSummaryToVenue } from '@dinevina/shared'
+import { venueCover } from './venueCover'
 import type {
   RecommendationF3Fallback,
   RecommendationItem,
@@ -25,7 +26,10 @@ export default function RecommenderResults({
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
   onSelectSuggestedTime: (slotTime: string) => void
-  onApplyF3Fallback: (filters: RecommendationF3Fallback) => void
+  onApplyF3Fallback: (
+    filters: RecommendationF3Fallback,
+    criteria?: { date?: string; preferredTime?: string },
+  ) => void
 }) {
   const { items, parsed_intent: intent } = response
 
@@ -47,7 +51,7 @@ export default function RecommenderResults({
           <p>{response.notice}</p>
           {response.relaxed_constraints.length > 0 && (
             <p className="recommender-relaxed-list">
-              Tiêu chí đã nới: <b>{response.relaxed_constraints.join(', ')}</b> (giữ nguyên điều kiện đã duyệt &amp; chỗ trống F7).
+              Tiêu chí đã nới: <b>{response.relaxed_constraints.join(', ')}</b> (giữ nguyên điều kiện đã duyệt &amp; chỗ trống).
             </p>
           )}
         </div>
@@ -61,7 +65,7 @@ export default function RecommenderResults({
               <article className="recommender-card" key={item.venue.id}>
                 <div className="recommender-card-media">
                   <img
-                    src={venueModel.image}
+                    src={venueCover(venueModel)}
                     alt={`Không gian ${item.venue.name}`}
                     loading="lazy"
                   />
@@ -135,9 +139,14 @@ export default function RecommenderResults({
           <button
             type="button"
             className="primary-button"
-            onClick={() => onApplyF3Fallback(response.f3_fallback_filters)}
+            onClick={() =>
+              onApplyF3Fallback(response.f3_fallback_filters, {
+                date: intent.reserved_date,
+                preferredTime: intent.reserved_time ?? '',
+              })
+            }
           >
-            Chuyển sang tìm kiếm F3 với bộ lọc gần nhất
+            Chuyển sang tìm kiếm với bộ lọc gần nhất
           </button>
         </div>
       )}

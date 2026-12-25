@@ -2,15 +2,21 @@
 
 import logging
 import os
-import smtplib
-import ssl
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.message import EmailMessage
-from urllib.parse import urlparse
 
 from .database import SessionLocal
+from .email_verification import verified_customer_email
 from .models import CancellationEmailModel, ReservationModel
+from .reservation_expiry_email import process_one_expiry_email
+from .smtp_delivery import (
+    DELIVERY_ERRORS,
+    delivery_enabled,
+    public_base_url,
+    schedule_retry,
+    send_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +24,7 @@ logger = logging.getLogger(__name__)
 def build_message(
     item: CancellationEmailModel, reservation: ReservationModel
 ) -> EmailMessage:
-    base_url = os.environ["DINEVINA_PUBLIC_URL"].rstrip("/")
-    parsed = urlparse(base_url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError("DINEVINA_PUBLIC_URL must be an HTTPS URL")
+    base_url = public_base_url()
     sender = os.environ["SMTP_FROM"]
     msg = EmailMessage()
     msg["Subject"] = f"DineVina: Đặt bàn {reservation.reservation_code} đã bị hủy"
@@ -38,18 +41,9 @@ def build_message(
     return msg
 
 
-def send_message(message: EmailMessage) -> None:
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as smtp:
-        smtp.ehlo()
-        smtp.starttls(context=ssl.create_default_context())
-        smtp.ehlo()
-        smtp.login(os.environ["SMTP_USERNAME"], os.environ["SMTP_PASSWORD"])
-        smtp.send_message(message)
-
-
 def process_one() -> bool:
     """Lock one queued email through send and update; caller schedules repeated polls."""
-    if os.getenv("CANCELLATION_EMAIL_ENABLED", "").lower() != "true":
+    if not delivery_enabled():
         return False
     with SessionLocal() as db:
         item = (
@@ -65,24 +59,24 @@ def process_one() -> bool:
         if item is None:
             return False
         reservation = db.get(ReservationModel, item.reservation_id)
-        if reservation is None:
+        if (
+            not item.recipient_verified
+            or reservation is None
+            or verified_customer_email(db, reservation.customer_id, reservation.customer_email)
+            != item.recipient
+        ):
             item.status = "failed"
             db.commit()
             return True
         item.attempts += 1
         try:
             send_message(build_message(item, reservation))
-        except (OSError, smtplib.SMTPException, ValueError, KeyError):
+        except DELIVERY_ERRORS:
             # Do not log recipient addresses, message contents, or SMTP credentials.
             logger.warning(
                 "Cancellation email delivery failed; attempt %s", item.attempts
             )
-            if item.attempts >= 5:
-                item.status = "failed"
-            else:
-                item.next_attempt_at = datetime.now(UTC) + timedelta(
-                    minutes=2**item.attempts
-                )
+            schedule_retry(item)
         else:
             item.status = "sent"
             item.sent_at = datetime.now(UTC)
@@ -90,14 +84,21 @@ def process_one() -> bool:
         return True
 
 
+def process_queues() -> bool:
+    """Take one email from each queue so neither waits for the other to drain."""
+    cancellation = process_one()
+    expiry = process_one_expiry_email()
+    return cancellation or expiry
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    if os.getenv("CANCELLATION_EMAIL_ENABLED", "").lower() != "true":
+    if not delivery_enabled():
         raise SystemExit(
             "Email delivery disabled; set CANCELLATION_EMAIL_ENABLED=true to run"
         )
     while True:
-        if not process_one():
+        if not process_queues():
             time.sleep(10)
 
 

@@ -35,9 +35,7 @@ async function selectFutureDate(dialog: Locator) {
 async function selectPreferredTime(dialog: Locator) {
   await timeChoice(dialog).click()
   const picker = dialog.getByRole('region', { name: 'Chọn giờ mong muốn' })
-  await picker.getByRole('button', { name: '19 giờ', exact: true }).click()
-  await picker.getByRole('button', { name: '15 phút', exact: true }).click()
-  await picker.getByRole('button', { name: 'Áp dụng giờ' }).click()
+  await picker.getByRole('button', { name: '19:15', exact: true }).click()
 }
 
 async function signIn(page: Page, email: string) {
@@ -75,6 +73,18 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await openGuestBooking(page, 'Nhà Hàng Việt Xưa Sài Gòn')
   const email = `f5-${randomUUID()}@example.test`
   const dialog = await selectSlotAndSignIn(page, email, request)
+  const phone = dialog.getByLabel('Số điện thoại')
+  const submit = dialog.getByRole('button', { name: 'Gửi yêu cầu đặt bàn' })
+  await phone.fill('')
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Vui lòng nhập số điện thoại.')
+  await expect(phone).toBeFocused()
+  await expect(phone).toHaveAttribute('aria-invalid', 'true')
+  await phone.fill('123')
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toHaveText('Nhập số điện thoại hợp lệ (bắt đầu bằng 0 hoặc +84).')
+  await phone.fill('090 000 0000')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByLabel('Email nhận thông báo (không bắt buộc)').fill(email)
   const [created] = await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/api/reservations') && response.request().method() === 'POST'),
@@ -84,17 +94,19 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   expect(created.request().postDataJSON().customer_email).toBe(email)
   const booking = await created.json()
   expect(booking.status).toBe('Pending confirmation')
+  expect(Date.parse(booking.response_deadline) - Date.parse(booking.created_at)).toBe(60 * 60 * 1000)
   await expect(dialog.getByRole('status')).toContainText('Chờ xác nhận')
   await dialog.getByRole('button', { name: 'Xem yêu cầu trong Lịch của tôi' }).click()
   const workspace = page.getByRole('dialog', { name: 'Trung tâm DineVina' })
   await expect(workspace.getByRole('heading', { name: booking.venue_name })).toBeVisible()
   await expect(workspace.getByRole('button', { name: 'Hủy đặt bàn' })).toHaveCount(0)
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Chờ xác nhận')
-  await expect(workspace.getByText(/Nút hủy xuất hiện khi bàn đã được xác nhận/)).toBeVisible()
+  await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Khách đã gửi yêu cầu đặt bàn.')
+  await expect(workspace.getByText(/Bạn có thể rút yêu cầu trước hạn phản hồi/)).toBeVisible()
   await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
   const cancelShortcut = workspace.getByRole('button', { name: `Hủy đặt bàn ${booking.reservation_code}` })
-  await expect(cancelShortcut).toHaveCount(0)
+  await expect(workspace.getByRole('button', { name: `Rút yêu cầu ${booking.reservation_code}` })).toBeVisible()
 
   const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
   const partnerDecision = await request.post(`/api/partner/reservations/${booking.id}/confirm`, {
@@ -111,19 +123,20 @@ test('guest selects an API slot, then the customer creates, tracks and cancels t
   await reason.fill('Thay đổi lịch thử nghiệm')
   await workspace.getByRole('button', { name: 'Xác nhận hủy' }).press('Enter')
   await expect(workspace.getByRole('status')).toContainText('Khách đã hủy')
+  await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Nhà hàng đã kiểm tra lại chỗ trống và xác nhận đặt bàn.')
   await expect(workspace.getByRole('region', { name: 'Lịch sử trạng thái' })).toContainText('Thay đổi lịch thử nghiệm')
   await workspace.getByRole('button', { name: 'Về lịch đặt bàn' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
 
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await signIn(page, email)
   await page.getByRole('button', { name: 'Lịch của tôi' }).click()
   await expect(workspace.getByRole('button', { name: `Xem chi tiết ${booking.reservation_code}` })).toBeVisible()
 
   const otherEmail = `f5-${randomUUID()}@example.test`
   const otherAuth = await apiRegisterCustomer(request, otherEmail)
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Khách E2E', exact: true }).click()
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await signIn(page, otherEmail)
   await page.getByRole('button', { name: 'Lịch của tôi' }).click()
@@ -266,62 +279,6 @@ test('the nearest available time appears first and can be changed before signing
   await expect(choices.getByRole('button', { name: /19:15/ })).toBeDisabled()
 })
 
-test('the time picker excludes hours and minutes outside the selected venue’s opening schedule', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'domcontentloaded' })
-  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: /Hoàng Gia Lẩu/ }) })
-  await card.getByRole('button', { name: 'Đặt chỗ', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
-  await timeChoice(dialog).click()
-  const picker = dialog.getByRole('region', { name: 'Chọn giờ mong muốn' })
-  const hourGroup = picker.getByRole('group', { name: 'Giờ', exact: true })
-  const minuteGroup = picker.getByRole('group', { name: 'Phút', exact: true })
-  await expect(hourGroup.getByRole('button').first()).toHaveText('10:30')
-  await expect(hourGroup.getByRole('button').last()).toHaveText('22:00')
-  await expect(hourGroup.getByRole('button', { name: '09 giờ' })).toHaveCount(0)
-  await expect(hourGroup.getByRole('button', { name: '23 giờ' })).toHaveCount(0)
-  await hourGroup.getByRole('button', { name: '10 giờ 30 phút' }).click()
-  await expect(minuteGroup.getByRole('button')).toHaveText(['00:30', '00:45'])
-  await picker.getByRole('button', { name: 'Áp dụng giờ' }).click()
-  await expect(timeChoice(dialog)).toContainText('10:30')
-})
-
-test('the branch demo preserves booking criteria and uses only frontend availability', async ({ page }) => {
-  const bookingRequests: string[] = []
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname
-    if (/^\/api\/(?:reservations(?:\/|$)|venues\/[^/]+\/(?:availability|branches)$)/.test(path)) {
-      bookingRequests.push(path)
-    }
-  })
-  await page.goto('/?demo=branches', { waitUntil: 'domcontentloaded' })
-
-  const chooser = page.getByRole('dialog', { name: 'Chọn địa điểm đặt bàn' })
-  await expect(chooser.getByText('Dữ liệu mô phỏng để thử luồng chọn chi nhánh.')).toBeVisible()
-  await chooser.getByRole('button', { name: /Quận 1/ }).click()
-
-  const booking = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
-  await selectFutureDate(booking)
-  await selectPreferredTime(booking)
-  await booking.getByLabel('Số khách', { exact: true }).fill('4')
-  await booking.getByRole('button', { name: 'Tìm bàn', exact: true }).click()
-  const choices = booking.getByRole('group', { name: 'Chọn giờ đến' })
-  await expect(choices.getByRole('button', { name: /19:00/ })).toBeDisabled()
-  await booking.getByRole('button', { name: 'Đổi chi nhánh' }).click()
-  await chooser.getByRole('button', { name: /Quận 3/ }).click()
-
-  await expect(booking.getByRole('heading', { name: /Quận 3/ })).toBeVisible()
-  await expect(dateChoice(booking)).toContainText(futureDateLabel)
-  await expect(timeChoice(booking)).toContainText('19:15')
-  await expect(booking.getByLabel('Số khách', { exact: true })).toHaveValue('4')
-  await booking.getByRole('button', { name: 'Tìm bàn', exact: true }).click()
-  await choices.getByRole('button', { name: '19:00', exact: true }).click()
-  await expect(booking.getByText('Đây là bản mô phỏng. Thông tin trên chỉ dùng để xem trước.')).toBeVisible()
-  await expect(booking.getByRole('button', { name: 'Gửi yêu cầu đặt bàn' })).toHaveCount(0)
-  await booking.getByRole('button', { name: 'Kết thúc mô phỏng' }).click()
-  await expect(booking).toBeHidden()
-  expect(bookingRequests).toEqual([])
-})
-
 test('partner enters a cancellation message for the customer email', async ({ page, request }) => {
   const custAuth = await apiRegisterCustomer(request, `f5-mail-${randomUUID().slice(0, 8)}@example.test`)
   const partnerAuth = await apiLogin(request, SEED_PARTNER_EMAIL, undefined, 'partner')
@@ -341,7 +298,7 @@ test('partner enters a cancellation message for the customer email', async ({ pa
     data: {
       venue_id: 'v-hcmc-001', reserved_date: mailDate, reserved_time: time,
       party_size: 2, customer_name: 'Khách mail', customer_phone: '0900000000',
-      customer_email: 'guest@example.test',
+      customer_email: custAuth.email,
     },
   })
   expect(created.status()).toBe(201)

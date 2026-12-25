@@ -10,9 +10,13 @@ export default function PartnerVenueCard({
   saving,
   onEdit,
   onSubmitReview,
+  selected = false,
+  onSelect,
 }: {
   venue: StaffVenueItem
   saving: boolean
+  selected?: boolean
+  onSelect?: (venue: StaffVenueItem) => void
   onEdit: (venue: StaffVenueItem) => void
   onSubmitReview: (venue: StaffVenueItem) => void
 }) {
@@ -21,17 +25,24 @@ export default function PartnerVenueCard({
   const isTerminal = venue.lifecycle_status === 'rejected' || venue.lifecycle_status === 'suspended'
 
   return (
-    <article className="onboard-card">
+    <article className={`onboard-card pv2-list-row${selected ? ' is-selected' : ''}`}>
+      <span className="pv2-row-thumb" aria-hidden="true">
+        {rev.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+      </span>
       <div className="staff-card-top">
         <div>
           <div className="staff-card-title-row">
-            <h4>{rev.name}</h4>
+            <h4>
+              <button type="button" className="pv2-row-select" aria-pressed={selected} onClick={() => onSelect?.(venue)}>
+                {rev.name}
+              </button>
+            </h4>
             <span className={`staff-badge ${meta.tone}`}>{meta.label}</span>
-            {venue.is_public && <span className="status-chip confirmed">Đang công khai trên F3</span>}
+            {venue.is_public && <span className="status-chip confirmed">Đang công khai với khách</span>}
             {venue.is_sample && <span className="status-chip neutral">Dữ liệu mẫu</span>}
           </div>
           <p className="staff-meta-line">
-            Mã: <code>{venue.id}</code> · Phiên bản #{rev.revision_number} · Chủ sở hữu: <b>{venue.owner_user_id}</b>
+            Phiên bản #{rev.revision_number}
           </p>
         </div>
 
@@ -92,7 +103,7 @@ export default function PartnerVenueCard({
 
       {venue.has_published_version && venue.published_revision && venue.published_revision.id !== rev.id && (
         <div className="promo-live-note">
-          <b>Bản đang công khai cho khách (Rev #{venue.published_revision.revision_number}):</b> {venue.published_revision.name}
+          <b>Bản đang công khai cho khách (Phiên bản #{venue.published_revision.revision_number}):</b> {venue.published_revision.name}
         </div>
       )}
 
@@ -102,7 +113,7 @@ export default function PartnerVenueCard({
           <ul className="promo-audit-list">
             {venue.audits.map((audit) => (
               <li key={audit.id}>
-                <b>{audit.created_at_vn}</b> · Rev #{audit.revision_number} · <b>{getVenueAuditActionLabel(audit.action)}</b> ({audit.to_status}) bởi <code>{audit.actor_id}</code>
+                <b>{audit.created_at_vn}</b> · Phiên bản #{audit.revision_number} · <b>{getVenueAuditActionLabel(audit.action)}</b>
                 {audit.reason ? ` — ${audit.reason}` : ''}
               </li>
             ))}

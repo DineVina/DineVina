@@ -31,6 +31,15 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(incompleteCard).toContainText('Bản nháp')
     await expect(incompleteCard).toContainText('Chưa đủ điều kiện gửi duyệt')
 
+    // The newly created venue is selectable in every partner module without another login.
+    await page.getByRole('tab', { name: 'Quản lý menu' }).click()
+    await expect(page.getByLabel('Nhà hàng đang quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Lịch mở cửa & Tổng quan' }).click()
+    await expect(page.getByLabel('Nhà hàng đang quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Khuyến mãi' }).click()
+    await expect(page.getByLabel('Nhà hàng quản lý')).toContainText(venueV1)
+    await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
+
     // Trying to submit incomplete draft must fail and stay draft
     await incompleteCard.getByRole('button', { name: 'Gửi duyệt' }).click()
     await expect(page.getByRole('alert')).toContainText('Vui lòng điền đầy đủ')
@@ -69,14 +78,14 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     // 3. Admin signs in, inspects detail, and returns with mandatory reason
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await signInAdmin(page, `admin-f2-${suffix}`)
-    await expect(page.getByRole('heading', { name: 'Kiểm duyệt nền tảng' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Hỗ trợ đặt bàn' })).toBeVisible()
 
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
-    await expect(page.getByRole('heading', { name: 'Duyệt hồ sơ nhà hàng (Onboarding F2)' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Duyệt nhà hàng' })).toBeVisible()
 
-    const adminCardV1 = page.locator('article.onboard-card', { hasText: venueV1 })
+    await page.getByRole('button', { name: venueV1 }).click()
+    const adminCardV1 = page.getByRole('article', { name: `Hồ sơ ${venueV1}` })
     await expect(adminCardV1).toBeVisible()
-    await adminCardV1.getByRole('button', { name: 'Xem chi tiết' }).click()
     await expect(adminCardV1).toContainText('028 3822 7766')
 
     await adminCardV1.getByRole('button', { name: 'Trả sửa' }).click()
@@ -107,11 +116,12 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     // 5. Admin approves V2
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
     await page.getByRole('tab', { name: 'Duyệt nhà hàng' }).click()
-    const adminCardV2 = page.locator('article.onboard-card', { hasText: venueV2 })
+    await page.getByRole('button', { name: venueV2 }).click()
+    const adminCardV2 = page.getByRole('article', { name: `Hồ sơ ${venueV2}` })
     await expect(adminCardV2).toBeVisible()
-    await adminCardV2.getByRole('button', { name: 'Duyệt' }).click()
+    await adminCardV2.getByRole('button', { name: 'Duyệt', exact: true }).click()
     await expect(adminCardV2).toContainText('Đã duyệt')
-    await expect(adminCardV2).toContainText('Đang công khai trên F3')
+    await expect(adminCardV2).toContainText('Hiển thị công khai')
 
     // 6. Customer discovers approved V2 in F3 search and detail modal
     await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
@@ -120,7 +130,8 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(customerCard).toBeVisible()
 
     await customerCard.getByRole('button', { name: /Xem chi tiết/ }).click()
-    const detailDialog = page.getByRole('dialog', { name: new RegExp(venueV2) })
+    await expect(page).toHaveURL(/\/nha-hang\//)
+    const detailDialog = page.getByRole('main', { name: new RegExp(venueV2) })
     await expect(detailDialog).toBeVisible()
     await expect(detailDialog).toContainText('68 Hai Bà Trưng')
     await expect(detailDialog).toContainText('028 3822 7766')

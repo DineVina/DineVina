@@ -15,8 +15,8 @@ import type { AdminSession } from './adminAuth'
 
 const PERKS: AuthPerk[] = [
   { icon: authIcons.storeLarge, text: 'Duyệt hồ sơ đối tác trước khi lên DineVina' },
-  { icon: authIcons.badgePercent, text: 'Kiểm duyệt ưu đãi, thực đơn và hình ảnh' },
-  { icon: authIcons.flag, text: 'Xử lý báo cáo vi phạm từ thực khách' },
+  { icon: authIcons.badgePercent, text: 'Kiểm duyệt ưu đãi và nội dung nhà hàng' },
+  { icon: authIcons.flag, text: 'Tra cứu lịch sử đặt bàn & tiệc (chỉ đọc)' },
   { icon: authIcons.fileText, text: 'Nhật ký thao tác, truy vết mọi quyết định' },
 ]
 
@@ -46,15 +46,15 @@ export default function AdminSignInPage({ onSignedIn }: { onSignedIn: (session: 
       overline="DineVina Admin Console"
       title="Kiểm duyệt minh bạch."
       emphasis="Vận hành an tâm."
-      description="Không gian nội bộ để duyệt đối tác, kiểm duyệt nội dung và xử lý báo cáo. Mọi thao tác đều được ghi nhật ký."
+      description="Không gian nội bộ để duyệt hồ sơ nhà hàng, kiểm duyệt ưu đãi/nội dung và tra cứu hỗ trợ. Mọi thao tác đều được ghi nhật ký."
       perks={PERKS}
-      footer={{ kind: 'url', text: 'dinevina.vn/login/admin' }}
+      footer={{ kind: 'url', text: `${window.location.host}/login/admin` }}
     >
       <form className="auth-card is-elevated" onSubmit={submit} noValidate>
         <p className="auth-pill">Admin Console</p>
         <div className="auth-card-head">
           <h2>Đăng nhập quản trị</h2>
-          <p className="auth-muted">Chỉ tài khoản có vai trò administrator mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
+          <p className="auth-muted">Chỉ tài khoản có vai trò quản trị viên mới truy cập được. Mọi quyết định kiểm duyệt đều được ghi nhật ký.</p>
         </div>
         {failure === 'rejected' && (
           <AuthBanner tone="error" title="Không thể đăng nhập">

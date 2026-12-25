@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { PartnerPromotionSideDetail } from './PartnerSideDetails'
 import type { FormEvent } from 'react'
 import {
   createPartnerPromotionDraft,
@@ -25,10 +26,8 @@ export default function PartnerPromotions({
   onNotify?: (title: string, msg: string) => void
 }) {
   const ownedVenues = useMemo(() => {
-    const allowed = new Set(actor.venueIds)
-    const matched = venues.filter((v) => allowed.has(v.id))
-    if (matched.length > 0) return matched
-    return actor.venueIds.map((id) => ({ id, name: id }))
+    const names = new Map(venues.map((venue) => [venue.id, venue.name]))
+    return actor.venueIds.map((id) => ({ id, name: names.get(id) ?? id }))
   }, [actor.venueIds, venues])
 
   const [venueId, setVenueId] = useState(ownedVenues[0]?.id || '')
@@ -43,6 +42,7 @@ export default function PartnerPromotions({
   const [editingPromo, setEditingPromo] = useState<StaffPromotion | null>(null)
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const [form, setForm] = useState<PromotionFormState>(() => {
     const win = defaultPromoWindowVn()
@@ -221,6 +221,8 @@ export default function PartnerPromotions({
     }
   }
 
+  const selectedPromo = items.find((promo) => promo.id === selectedId) ?? items[0] ?? null
+
   return (
     <div className="staff-panel">
       <div className="staff-header-row">
@@ -288,29 +290,21 @@ export default function PartnerPromotions({
       )}
       {notice && <div className="workspace-message" role="status">{notice}</div>}
 
-      {formOpen && (
-        <PartnerPromotionForm
-          editingTitle={editingPromo?.latest_revision.title ?? null}
-          hasPublishedVersion={Boolean(editingPromo?.has_published_version)}
-          form={form}
-          saving={saving}
-          onChange={setForm}
-          onCancel={() => { setFormOpen(false); setEditingPromo(null) }}
-          onSubmit={(e) => void handleSaveDraft(e)}
-        />
-      )}
-
+      <div className={`pv2-split${formOpen ? ' has-form' : ''}`}>
+      <div className="pv2-split-main">
       {loading ? (
         <div className="empty-inline" role="status">Đang tải danh sách khuyến mãi…</div>
-      ) : items.length === 0 ? (
+      ) : error && !items.length ? null : items.length === 0 ? (
         <div className="empty-inline" role="status">Chưa có khuyến mãi nào ở bộ lọc này. Nhấn “+ Tạo khuyến mãi nháp” để bắt đầu.</div>
       ) : (
-        <div className="promo-card-stack">
+        <div className="promo-card-stack pv2-list-card">
           {items.map((promo) => (
             <PartnerPromotionCard
               key={promo.id}
               promo={promo}
               saving={saving}
+              selected={!formOpen && promo.id === selectedPromo?.id}
+              onSelect={(target) => { setSelectedId(target.id); setFormOpen(false); setEditingPromo(null) }}
               confirmWithdrawId={confirmWithdrawId}
               onEdit={openEditForm}
               onSubmitReview={(target) => void handleSubmitReview(target)}
@@ -321,6 +315,24 @@ export default function PartnerPromotions({
           ))}
         </div>
       )}
+      </div>
+
+      <div className="pv2-split-side">
+      {formOpen ? (
+        <PartnerPromotionForm
+          editingTitle={editingPromo?.latest_revision.title ?? null}
+          hasPublishedVersion={Boolean(editingPromo?.has_published_version)}
+          form={form}
+          saving={saving}
+          onChange={setForm}
+          onCancel={() => { setFormOpen(false); setEditingPromo(null) }}
+          onSubmit={(e) => void handleSaveDraft(e)}
+        />
+      ) : selectedPromo ? (
+        <PartnerPromotionSideDetail promo={selectedPromo} saving={saving} onEdit={openEditForm} />
+      ) : null}
+      </div>
+      </div>
     </div>
   )
 }
