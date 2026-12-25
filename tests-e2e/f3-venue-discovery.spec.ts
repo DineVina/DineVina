@@ -385,7 +385,7 @@ test.describe('F3 Venue Discovery (UC-C04)', () => {
     await expect(areaSelect).toHaveValue('Tất cả khu vực')
     await expect(cuisineSelect).toHaveValue('Tất cả')
     await expect(priceSelect).toHaveValue('Giá trung bình')
-    await expect(offerSelect).toHaveValue('Ưu đãi')
+    await expect(offerSelect).toHaveValue('')
     await expect(amenitySelect).toHaveValue('Tất cả tiện ích')
     await expect(sortSelect).toHaveValue('rating')
     await expect(resultCount).toHaveText(totalBefore)
