@@ -28,8 +28,9 @@ provisional and should be reassigned to the actual owners before work starts.
   glue where practical.
 - Put React/TypeScript UI code in `frontend/src/`. Keep reusable components and
   API calls separate from page-level presentation as the app grows.
-- Keep product scope, architecture decisions, reports and evidence in `docs/`.
-  Record significant architecture changes in `docs/adr/`.
+- Keep engineering docs (architecture, feature guides, test cases) in `docs/`.
+  Record significant architecture changes in `docs/adr/`. Course reports and
+  media evidence belong in the Hugging Face dataset; see `docs/README.md`.
 - Use descriptive names, small focused changes and consistent formatting. Follow
   the existing Python configuration in `pyproject.toml` and TypeScript settings
   in `frontend/tsconfig.json`; do not introduce a second formatter casually.
@@ -62,4 +63,4 @@ provisional and should be reassigned to the actual owners before work starts.
 
 For course submissions, write reports in English, keep factual performer/reviewer/
 editor attribution, and retain the requested Markdown, PDF, Mermaid and weekly
-Scrum evidence in `docs/`.
+Scrum evidence in the Hugging Face dataset (`docs/PAs/`, `docs/weekly-reports/`).

@@ -154,21 +154,26 @@ backend/app/              FastAPI endpoints, auth/CORS security, domain services
 backend/tests/            Backend unit, RBAC, and integration tests
 tests-e2e/                Cross-portal Playwright E2E suite
 deployment/gcp-frontend/  GCP Nginx multi-domain config and selective build tests
-docs/adr/                 Architecture decision records (tracked in Git; /docs/ itself is gitignored)
+docs/                     Engineering docs: ADRs, feature guides, test cases (index: docs/README.md)
 .github/workflows/        CI, backend CD, and selective GCP frontend deployment
 ```
 
-See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Project reports and PDFs belong in `docs/`; screenshots used as evidence may be committed there if they contain no secrets or personal customer data.
+See [contribution workflow](CONTRIBUTING.md) before opening a pull request. Engineering docs (Markdown) belong in `docs/`; course reports, PDFs, screenshots, and videos belong in the Hugging Face dataset described below.
 
 ## Documentation archive
 
-The public [Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts) contains a copy of `docs/`. To upload updates, join the DineVina organization with write access, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with your own write-enabled token, and run:
+Documentation is split by type, and each file has one home:
+
+- **GitHub `docs/`:** engineering docs that change with the code, such as ADRs, architecture, feature guides, and test cases. See the [index](docs/README.md).
+- **[Hugging Face dataset](https://huggingface.co/datasets/DineVina/DineVina-artifacts):** course and media artifacts, such as PA submissions, weekly reports, meeting minutes, AI usage logs, and Git commit logs.
+
+To upload course artifacts from your local `docs/` folder, join the DineVina organization with write access, install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli), authenticate with your own write-enabled token, and run:
 
 ```bash
 bash scripts/upload-docs-hf.sh
 ```
 
-Review files before uploading: the dataset is public. The script excludes local drafts in `docs/ans/`, dependencies, and common secret and database file names. It uploads new and changed files but does not delete files removed locally.
+The script uploads only `PAs/`, `weekly-reports/`, `meeting-minutes/`, `ai-usage/`, and `git-commit-log/`. It excludes dependencies and common secret and database file names. Review files first: the dataset is public. Also check that local folder names match the dataset, because a renamed folder is uploaded as a second copy. The script does not delete files removed locally.
 
 ## Delivery status
 

@@ -1,6 +1,6 @@
 # DineVina Spec Kit — functional coverage
 
-> **Single canonical Spec Kit directory:** `src/specs/` is the only Spec Kit directory tracked in Git (`dev`). Any local `docs/specs/` copy is untracked (`/docs/` is gitignored), not canonical, and excluded from `scripts/upload-docs-hf.sh` to prevent stale duplicates.
+> **Single canonical Spec Kit directory:** `src/specs/` is the only Spec Kit directory tracked in Git (`dev`). Any local `docs/specs/` copy is untracked (`/docs/specs/` is gitignored), not canonical, and excluded from `scripts/upload-docs-hf.sh` to prevent stale duplicates.
 
 These artifacts document product contracts, implementation plans, tasks, and verification links for DineVina (`F1`–`F9`). The original acceptance baseline remains the [PA3 Vision](https://huggingface.co/datasets/DineVina/DineVina-artifacts/blob/main/docs/PAs/PA3/fin/PA3-Group08/Vision.md) and associated UC documents; later explicit product decisions and ADRs recorded below supersede earlier planning drafts.
 
