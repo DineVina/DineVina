@@ -11,8 +11,15 @@ import {
 } from './support/auth'
 
 // Run with the F5 FastAPI routes and a disposable local database on port 8000.
-const futureDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' })
-  .format(new Date(Date.now() + 2 * 86_400_000))
+// The seeded venue v-hcmc-001 is closed on Mondays, so a Monday has no bookable slots.
+function openFutureIso(daysAhead: number, now = Date.now()): string {
+  const vnDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' })
+  const iso = vnDate.format(new Date(now + daysAhead * 86_400_000))
+  const isMonday = new Date(`${iso}T00:00:00Z`).getUTCDay() === 1
+  return isMonday ? openFutureIso(daysAhead + 1, now) : iso
+}
+
+const futureDate = openFutureIso(2)
 
 const futureDateLabel = futureDate.split('-').reverse().join('/')
 
