@@ -1,6 +1,6 @@
 # F6 — Event Inquiries and Proposals: Feature Specification
 
-**Status:** Draft. **Trace:** FR-6.1–6.6, FR-5.7, FR-7.3; UC-C12–C13, UC-P07–P09, UC-A04. **Related:** #84, #86. Decision 2026-12-18: confirmation reserves partner-selected seats over a partner-selected time interval against F7 shared capacity.
+**Status:** Implemented & Verified (`#106`, [ADR 0006](../../../docs/adr/0006-f6-event-inquiries-and-slot-allocations.md), PR `#157`, PR `#196`, PR `#199`). **Trace:** FR-6.1–6.6, FR-5.7, FR-7.3; UC-C12–C13, UC-P07–P09, UC-A04. **Related:** #84, #86, #106, [docs/f6-event-inquiry-guide.md](../../../docs/f6-event-inquiry-guide.md), [docs/f6-event-inquiry-test-cases.md](../../../docs/f6-event-inquiry-test-cases.md), [docs/f6-event-cancellation-approval-guard.md](../../../docs/f6-event-cancellation-approval-guard.md). Decision 2026-12-18: confirmation reserves partner-selected seats over a partner-selected time interval against F7 shared capacity.
 
 ## Scope and invariants
 
@@ -24,4 +24,4 @@ For confirmation the partner specifies a start and end aligned to 30-minute slot
 
 ## Boundaries and contract
 
-Amounts are VND, times use Asia/Ho_Chi_Minh with UTC timestamps. Proposed endpoints cover customer inquiry list/create/detail/respond, partner queue/review/proposals/confirm, cancellation request/decision, and admin support; define typed schemas and status codes before implementation. F7 dashboard's existing inquiry projection is not the full F6 workflow. Changes to confirmed events and the notification channel remain open; no payment/deposit is in scope.
+Amounts are VND, times use `Asia/Ho_Chi_Minh` with UTC timestamps. Implemented endpoints cover customer inquiry list/create/detail/respond, partner queue/review/proposals/confirm, cancellation request/decision, and admin support (see [docs/f6-event-inquiry-guide.md](../../../docs/f6-event-inquiry-guide.md)). Proposal creation also validates available slot capacity before sending a proposal (`PR #199`). F7 dashboard's existing inquiry projection is preserved and enriched with confirmed event allocations. Changes to confirmed events and external email notification delivery policy for F6 remain open; no payment/deposit is in scope.

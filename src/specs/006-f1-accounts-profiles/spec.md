@@ -1,6 +1,6 @@
 # F1 — Accounts and Profiles: Feature Specification
 
-**Status:** Implemented (PR for #103). **Trace:** FR-1.1–1.4, UC-C01–C03, UC-P01. **Related:** #103, [ADR 0005](../../../docs/adr/0005-f1-real-authentication-and-venue-memberships.md), [docs/f1-account-auth.md](../../../docs/f1-account-auth.md).
+**Status:** Implemented & Verified (`#103`, [ADR 0005](../../../docs/adr/0005-f1-real-authentication-and-venue-memberships.md), [ADR 0006](../../../docs/adr/0006-f1-email-ownership-verification.md), PR `#229`, PR `#237`). **Trace:** FR-1.1–1.4, UC-C01–C03, UC-P01. **Related:** #103, [docs/f1-account-auth.md](../../../docs/f1-account-auth.md), [docs/f1-password-reset-concurrency.md](../../../docs/f1-password-reset-concurrency.md).
 
 ## Scope and decisions
 

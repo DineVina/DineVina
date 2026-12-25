@@ -1,8 +1,8 @@
 # F9 — Intelligent Assistance: Feature Specification
 
-**Status:** Ratified for implementation (#108). **Trace:** FR-9.1–9.5, UC-AI01–AI03. **Related:** #108 (replaces #90), #91, #92.
-**Decisions (2026-12-19; product language updated 2026-12-20):**
-1. Core PA5 slice is **UC-AI01 (Explainable Restaurant Recommendation Engine)**; RAG (`FR-9.4` / `UC-AI02`) and OCR (`FR-9.5` / `UC-AI03`) remain optional candidate slices outside this sprint unless explicitly selected later.
+**Status:** Core Recommender (`UC-AI01`) Implemented & Verified; Initial Frontend-Guide RAG (`UC-AI02`) Implemented ([ADR 0008](../../../docs/adr/0008-f9-rag-and-menu-ocr.md), PR `#170`); OCR (`UC-AI03`) Deferred. **Trace:** FR-9.1–9.5, UC-AI01–AI03. **Related:** #108 (replaces #90), #91, #92, PR `#170`, PR `#171`, [docs/f9-recommendations.md](../../../docs/f9-recommendations.md), [docs/f9-rag-ocr.md](../../../docs/f9-rag-ocr.md).
+**Decisions (2026-12-19; updated 2026-12-21 / reconciled 2026-12-26):**
+1. Core PA5 slice is **UC-AI01 (Explainable Restaurant Recommendation Engine)** ([ADR 0004](../../../docs/adr/0004-f9-deterministic-recommender-with-llm-fallback.md)). An initial **UC-AI02** frontend-guide retrieval slice (9 public guides with citations) has also been implemented ([ADR 0008](../../../docs/adr/0008-f9-rag-and-menu-ocr.md), PR `#170`). Live restaurant/menu RAG evaluation & production index rollout and OCR (`FR-9.5` / `UC-AI03`) remain open/deferred.
 2. Core eligibility and ranking are **deterministic** over verified PostgreSQL venue (`status = 'approved'`), F4 menu (`DishModel`, `deleted_at IS NULL`, `is_available = true`), and live F7 slot/capacity (`calculate_public_availability`) snapshots.
 3. Both structured preference inputs and a free-text Vietnamese description (`natural_query`) are supported; the product interface and demo data use Vietnamese. An optional external LLM formatting/intent provider (configured via `.env`) may polish explanations strictly from verified facts, with automatic **< 500 ms rule-based deterministic fallback** when unconfigured, failing, or exceeding timeout.
 4. No identifiable customer preference histories or secrets are logged or persisted (`PRIV-01`).
@@ -50,7 +50,7 @@ Each recommendation returns:
 4. `consent_granted = false` returns `422 CONSENT_REQUIRED` with zero preference logging/tracking; invalid past date/time or `party_size <= 0` returns `422`.
 5. Offline evaluation dataset (`backend/app/fixtures/f9_eval_dataset.json`, 30 labeled scenarios) achieves 0 ineligible venues (`AI-02`), 100% factual grounding, Precision@3 >= 0.85, p95 < 2.5 s, and fallback < 500 ms (`AI-01`).
 
-## Optional candidates, gated separately
+## RAG (`UC-AI02`) and OCR (`UC-AI03`) status
 
-- **RAG / FR-9.4 / UC-AI02:** deferred until explicit sprint selection; must cite approved venue/menu/policy sources and abstain on missing evidence.
-- **OCR / FR-9.5 / UC-AI03:** deferred until explicit sprint selection; must enforce upload isolation, low-confidence flags, and human review via F4.
+- **RAG / FR-9.4 / UC-AI02 (initial frontend-guide slice implemented, PR `#170`):** Public customer-guide retrieval with citations (`backend/app/rag_service.py`, `apps/web/src/GuideAssistant.tsx`, `scripts/build-rag-index.py`, `backend/tests/test_f9_rag.py`, `tests-e2e/f9-guide-rag.spec.ts`) follows [ADR 0008](../../../docs/adr/0008-f9-rag-and-menu-ocr.md) and [docs/f9-rag-ocr.md](../../../docs/f9-rag-ocr.md) (Gemini embeddings, LanceDB embedded index, `DineVina/vector-DB` artifact staging, top-3 retrieval). Full offline retrieval evaluation and production restaurant/menu RAG index deployment remain open; PR `#171` also hardened grounded explanation checks for reserved date parts.
+- **OCR / FR-9.5 / UC-AI03 (deferred):** Still proposed/out of scope; must enforce upload isolation, low-confidence flags, and human review via F4 before any automatic import.
