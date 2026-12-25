@@ -673,7 +673,7 @@ def list_approved_venues(
         le=1000,
         description="Số lượng khách dự kiến",
     ),
-    offer: str | None = Query(default=None, pattern="^(any|percent_15)$"),
+    offer: str | None = Query(default=None, pattern="^(any|none|percent_15)$"),
     private_room: bool = Query(default=False),
     exclude_demo: bool = Query(default=False),
     exclude_venue_id: str | None = Query(default=None, max_length=64),
@@ -820,10 +820,10 @@ def list_approved_venues(
             candidates = [
                 venue
                 for venue in candidates
-                if any(
+                if (offer == "none") != any(
                     promo.kind == "promotion"
                     and (
-                        offer == "any"
+                        offer in ("any", "none")
                         or (promo.discount_type == "percent" and promo.discount_value >= 15)
                     )
                     for promo in promotions_by_venue.get(venue.id, [])

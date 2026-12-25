@@ -740,6 +740,15 @@ def test_offer_and_private_room_filters_and_applied_filters() -> None:
     assert 0 < any_data["total"] < 20
     assert all(item["has_deal"] is True for item in any_data["items"])
 
+    res_none = client.get("/api/venues", params={"offer": "none", "page_size": 50})
+    assert res_none.status_code == 200
+    none_data = res_none.json()
+    assert none_data["filters_applied"]["offer"] == "none"
+    assert none_data["total"] > 0
+    assert all(item["has_deal"] is False for item in none_data["items"])
+    all_data = client.get("/api/venues", params={"page_size": 50}).json()
+    assert any_data["total"] + none_data["total"] == all_data["total"]
+
     res_15 = client.get("/api/venues", params={"offer": "percent_15", "page_size": 50})
     assert res_15.status_code == 200
     data_15 = res_15.json()

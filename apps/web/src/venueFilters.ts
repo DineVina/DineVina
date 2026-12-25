@@ -2,7 +2,7 @@ import { DEFAULT_PAGE_SIZE } from '@dinevina/shared'
 export const DEFAULT_AREA = 'Tất cả khu vực'
 export const DEFAULT_CUISINE = 'Tất cả'
 export const DEFAULT_PRICE_RANGE = 'Giá trung bình'
-export const DEFAULT_OFFER = 'Ưu đãi'
+export const DEFAULT_OFFER = ''
 export const DEFAULT_AMENITY = 'Tất cả tiện ích'
 export const DEFAULT_SORT = 'rating'
 
@@ -14,9 +14,8 @@ export const PRICE_RANGE_OPTIONS = [
 ] as const
 
 export const OFFER_OPTIONS = [
-  { value: DEFAULT_OFFER, label: 'Ưu đãi' },
-  { value: 'Có ưu đãi', label: 'Có ưu đãi' },
-  { value: 'Ưu đãi từ 15%', label: 'Ưu đãi từ 15%' },
+  { value: 'Ưu đãi', label: 'Ưu đãi' },
+  { value: 'Giá gốc', label: 'Giá gốc' },
 ] as const
 
 export const SORT_OPTIONS = [
@@ -91,7 +90,7 @@ export function buildVenueSearchParams({
 
   if (amenity !== DEFAULT_AMENITY) params.set('amenity', amenity)
   if (offer !== DEFAULT_OFFER) {
-    params.set('offer', offer === 'Có ưu đãi' ? 'any' : 'percent_15')
+    params.set('offer', offer === 'Ưu đãi' ? 'any' : 'none')
   }
   params.set('sort', sort || DEFAULT_SORT)
   if (partySize) params.set('party_size', String(partySize))

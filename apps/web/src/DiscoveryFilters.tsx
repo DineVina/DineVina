@@ -66,6 +66,7 @@ export default function DiscoveryFilters({
           <label>
             <span aria-hidden="true">%</span>
             <select aria-label="Ưu đãi" value={offer} onChange={(event) => onOfferChange(event.target.value)}>
+              <option value="" disabled hidden>Ưu đãi</option>
               {OFFER_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
