@@ -11,6 +11,28 @@ function futureNonMondayIso(daysAhead = 5): string {
 }
 
 test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
+  test('keeps the assistant open when interacting with its scrollbar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(WEB_URL, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Mở trợ lý AI' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Gợi ý nhà hàng thông minh' })
+    const bounds = await dialog.boundingBox()
+    if (!bounds) throw new Error('Assistant dialog is not visible')
+
+    await dialog.getByLabel(/Mô tả nhu cầu bằng một câu/).fill('Bữa tối gia đình')
+    // Browsers can target the dialog itself when its scrollbar is pressed.
+    await dialog.dispatchEvent('mousedown', {
+      clientX: bounds.x + bounds.width - 2,
+      clientY: bounds.y + bounds.height / 2,
+      bubbles: true,
+    })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByLabel(/Mô tả nhu cầu bằng một câu/)).toHaveValue('Bữa tối gia đình')
+
+    await page.mouse.click(bounds.x - 10, bounds.y + bounds.height / 2)
+    await expect(dialog).toHaveCount(0)
+  })
+
   test('ranks approved venues from natural query, enforces consent, hands off to F5, and falls back to F3', async ({
     page,
   }) => {

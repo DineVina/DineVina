@@ -38,7 +38,12 @@ export default function ReservationDialog({
         if (!busy) onClose()
       }}
       onMouseDown={(event) => {
-        if (event.target === dialog.current && !busy) onClose()
+        if (event.target !== dialog.current || busy) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        if (
+          event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom
+        ) onClose()
       }}
     >
       <button type="button" className="modal-close" onClick={onClose} disabled={busy} aria-label="Đóng">
