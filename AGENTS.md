@@ -36,13 +36,14 @@ Tài liệu này dành cho contributor/agent tiếp tục phát triển repo. M�
 - Hoặc inject trực tiếp không ghi file `.env`: `infisical run --env=dev -- <command>`.
 - Tuyệt đối không in giá trị secret ra terminal/chat/log, không commit `.env`, `.env.bak`, và hỏi xác nhận trước khi `--push`.
 
-## Lưu trữ tài liệu trên Hugging Face
+## Ranh giới tài liệu: GitHub và Hugging Face
 
-- Dataset công khai: https://huggingface.co/datasets/DineVina/DineVina-artifacts; bản sao tài liệu nằm dưới `docs/`.
-- Thành viên cần quyền ghi trong organization DineVina và đăng nhập bằng token Hugging Face cá nhân có quyền ghi; không chia sẻ token.
-- Sau khi kiểm tra nội dung được phép công khai, người có quyền ghi dataset có thể chạy `bash scripts/upload-docs-hf.sh` từ repo. Script yêu cầu Hugging Face CLI đã đăng nhập.
-- Script bỏ qua `docs/ans/`, `node_modules` và một số tên file cấu hình nhạy cảm; vẫn cần tự kiểm tra nội dung trước khi upload. Script không xóa file trên Hub khi file local bị xóa.
-- Đây là bản sao, không tự đồng bộ. Chưa chuyển nguồn tài liệu khỏi Git và chưa rewrite lịch sử; chỉ thực hiện các bước đó sau khi nhóm hoàn tất merge và owner xác nhận phạm vi.
+- **GitHub `docs/`** là nguồn duy nhất cho engineering docs: `docs/adr/`, `docs/test-cases/`, `docs/*.md`. Thêm file Markdown mới bằng `git add` bình thường và cập nhật mục lục [docs/README.md](docs/README.md). Spec Kit nằm ở `src/specs/`.
+- **Hugging Face** (dataset công khai https://huggingface.co/datasets/DineVina/DineVina-artifacts) là nguồn duy nhất cho course/media artifacts: `docs/PAs/`, `docs/weekly-reports/`, `docs/meeting-minutes/`, `docs/ai-usage/`, `docs/git-commit-log/`, cùng PDF, ZIP, ảnh và video. Bản local của các thư mục này được gitignore.
+- Không đưa cùng một file lên cả hai nơi, không thêm workflow tự đồng bộ. Giữ nguyên đường dẫn `docs/PAs/...` trên Hugging Face vì `src/specs/**` đang link tới.
+- Để upload, cần quyền ghi trong organization DineVina và Hugging Face CLI đã đăng nhập bằng token cá nhân; không chia sẻ token. Sau khi kiểm tra nội dung được phép công khai, chạy `bash scripts/upload-docs-hf.sh`.
+- Script chỉ upload 5 thư mục course artifacts ở trên, bỏ qua `docs/ans/`, `docs/specs/`, `node_modules` và một số tên file nhạy cảm. Tên thư mục local phải khớp với dataset, nếu không sẽ tạo bản trùng. Script không xóa file trên Hub khi file local bị xóa.
+- Không rewrite lịch sử Git.
 
 ## Backend
 
