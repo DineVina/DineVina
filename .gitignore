@@ -48,8 +48,21 @@ models/
 Thumbs.db
 *~
 
-# Documentation is maintained outside this repository.
-/docs/
+# docs/ tracks engineering docs only. Course and media artifacts live in the
+# Hugging Face dataset (see docs/README.md); local copies stay untracked.
+/docs/ans/
+/docs/PAs/
+/docs/weekly-reports/
+/docs/meeting-minutes/
+/docs/ai-usage/
+/docs/git-commit-log/
+/docs/specs/
+/docs/**/*.pdf
+/docs/**/*.zip
+/docs/**/*.docx
+/docs/**/*.pptx
+/docs/**/*.xlsx
+/docs/**/*.mp4
 
 # Customer-facing RAG corpus is stored in the Hugging Face dataset.
 /rag/frontend-guides/
