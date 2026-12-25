@@ -5,6 +5,7 @@ _Performed by: Nguyễn Trung Kiên · Reviewed by: Võ Mỹ Ngọc · Edited by
 **Scope:** `UC-P04` (manage opening hours, default slot capacity, blocked slots, revision conflicts, and F5 cross-feature enforcement) and `UC-P05` (partner dashboard summary KPIs, pending expiration boundaries, filtered/searchable reservation and independently paginated event queues, and admin read-only access).
 
 **Pinned Release:** `DineVina/DineVina` branch `dev` commit `06b6d83` (`2026-12-22`, ICT).  
+**Current status:** re-checked on `dev` `e477c8f` on `2026-12-26`; see the last section. The result table below stays as recorded on `2026-12-22`.  
 **Automated Suite:** `backend/tests/test_f7_availability_dashboard.py` (`17 passed, 1 PostgreSQL-only concurrency test skipped on SQLite`), `backend/tests/test_rbac_roles.py` (`24 passed`), and `tests-e2e/f7-partner-dashboard.spec.ts` (`4 passed`).  
 **Spec:** `src/specs/004-f7-availability-partner-dashboard/spec.md`. Related issues: `#88`, `#109`.
 
@@ -32,3 +33,16 @@ _Performed by: Nguyễn Trung Kiên · Reviewed by: Võ Mỹ Ngọc · Edited by
 | Feature | Use Cases | Designed Cases | Passed | Failed | Not Run | Notes |
 | --- | --- | :---: | :---: | :---: | :---: | --- |
 | F7 – Availability & Partner Dashboard | UC-P04, UC-P05 | 10 | 10 | 0 | 0 | `17/17` runnable pytest checks passed (1 PG-only skipped) + `4/4` Playwright E2E passed. |
+
+## Re-check on 2026-12-26 (`dev` `e477c8f`)
+
+| Suite | SQLite, local (`2026-12-26`) | PostgreSQL 17, [CI run](https://github.com/DineVina/DineVina/actions/runs/51826788653) |
+| --- | --- | --- |
+| `test_f7_availability_dashboard.py` | 18 passed, 1 skipped (PostgreSQL only) | 19 passed |
+| `test_rbac_roles.py` | 24 passed | 24 passed |
+| `f7-partner-dashboard.spec.ts` | not run locally | 4 passed |
+
+- The CI run tested commit `d834765`, whose file tree is identical to `e477c8f`.
+- `test_postgresql_concurrent_revision_and_capacity_safety`, skipped in the `2026-12-22` run, passed in CI on PostgreSQL 17.
+- New since `06b6d83`: `test_first_availability_lookup_survives_concurrent_settings_creation` covers two visitors opening a venue's availability for the first time at the same moment.
+- All tests named in the 10 cases above still exist and pass. No F7 defect is open.

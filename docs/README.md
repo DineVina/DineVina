@@ -60,8 +60,11 @@ Thêm file Markdown mới bằng `git add` bình thường, rồi bổ sung mộ
 - [F3 PERF-01 — Đo tải tìm kiếm nhà hàng trên PostgreSQL](test-cases/f3-perf-01.md)
 - [F3: Search, Filter and Sort Restaurants (#82)](test-cases/f3-venue-discovery.md)
 - [F4: Quản lý menu & xem menu cập nhật (#105)](test-cases/f4-menu-management.md)
+- [F5: Table Reservation Requests (`UC-C09` và vòng đời đặt bàn)](test-cases/f5-table-reservation.md)
+- [F7: Availability Settings & Partner Dashboard](test-cases/f7-availability-partner-dashboard.md)
 - [F8: Khuyến mãi & Kiểm duyệt nội dung (#107)](test-cases/f8-promotions.md)
 - [F9: Gợi ý nhà hàng thông minh, giải thích & fallback (#108 / #216 / UC-AI01)](test-cases/f9-recommendations.md)
+- [PA5 §A — Kết quả kiểm thử, danh sách lỗi và tổng kết](test-cases/pa5-test-execution-and-defect-report.md)
 
 ### Architecture Decision Records
 
