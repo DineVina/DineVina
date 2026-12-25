@@ -38,6 +38,7 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 - `GET /api/recommendations/options` — Trả danh sách khu vực, ẩm thực, tiện ích, dịp và biên ngân sách/sức chứa từ các quán đã duyệt.
 - `POST /api/recommendations` — Nhận `RecommendationRequestIn`, trả `RecommendationResponseOut` kèm `items[]` (thứ hạng, điểm, `score_breakdown`, `explanation`, `factual_badges`, `availability_snapshot`, `recommended_slot`) và `f3_fallback_filters`.
 - Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách. Khi chuyển sang tìm kiếm F3 (`applyF3Fallback`), giao diện giữ nguyên ngày (`reserved_date`), giờ (`reserved_time`) và số khách đã chọn cùng bộ lọc gần nhất.
+- Có thể sử dụng thanh cuộn trong hộp trợ lý mà không đóng hộp hoặc mất dữ liệu đã nhập; bấm vùng nền bên ngoài, nút đóng hoặc Escape để đóng hộp.
 
 ## 5. Bộ dữ liệu đánh giá & Lệnh kiểm tra
 
