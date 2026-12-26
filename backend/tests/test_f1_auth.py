@@ -389,8 +389,11 @@ def test_password_reset_is_single_use_and_revokes_existing_sessions(verification
     # Expired token is rejected
     with SessionLocal() as db:
         expired_raw = request_password_reset(db, email)
-        row = db.query(PasswordResetTokenModel).filter_by(used_at=None).first()
-        assert row is not None
+        row = db.query(PasswordResetTokenModel).join(
+            UserModel, UserModel.id == PasswordResetTokenModel.user_id
+        ).filter(
+            UserModel.email == email, PasswordResetTokenModel.used_at.is_(None)
+        ).one()
         row.expires_at = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
     assert expired_raw is not None

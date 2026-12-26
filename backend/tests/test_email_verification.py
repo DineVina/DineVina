@@ -289,3 +289,65 @@ def test_resend_failure_logs_warning_and_rolls_back(monkeypatch, caplog):
     assert "status=503" in caplog.text
     assert data["email"] not in caplog.text
 
+
+
+def test_forgot_password_resends_verification_to_pending_account(monkeypatch, caplog):
+    ensure_db_seeded()
+    sent = []
+    reset_mails = []
+    monkeypatch.setattr(
+        "app.email_verification._send_verification_email",
+        lambda user, token: sent.append((user.email, token)),
+    )
+    monkeypatch.setattr(
+        "app.auth_service._send_password_reset_email",
+        lambda *args: reset_mails.append(args),
+    )
+    data = payload()
+    assert client.post("/api/auth/register", json=data).status_code == 201
+    unknown = client.post(
+        "/api/auth/forgot-password", json={"email": "nobody@example.test"}
+    )
+
+    # Within the resend cooldown nothing is sent, and the response stays generic.
+    res = client.post("/api/auth/forgot-password", json={"email": data["email"]})
+    assert (res.status_code, res.json()) == (unknown.status_code, unknown.json())
+    assert len(sent) == 1
+
+    with SessionLocal() as db:
+        user = db.query(UserModel).filter_by(email=data["email"]).one()
+        token = db.query(EmailVerificationTokenModel).filter_by(user_id=user.id).one()
+        token.created_at = datetime.now(UTC) - timedelta(minutes=2)
+        db.commit()
+
+    with caplog.at_level("WARNING"):
+        res = client.post("/api/auth/forgot-password", json={"email": data["email"]})
+    assert (res.status_code, res.json()) == (unknown.status_code, unknown.json())
+    assert [email for email, _ in sent] == [data["email"]] * 2
+    assert reset_mails == []
+    assert "Password reset skipped (reason=pending_verification)" in caplog.text
+    assert data["email"] not in caplog.text
+
+    # The new link activates the account, after which a reset link is sent.
+    assert (
+        client.post("/api/auth/verify-email", json={"token": sent[1][1]}).status_code
+        == 200
+    )
+    client.post("/api/auth/forgot-password", json={"email": data["email"]})
+    assert [args[0] for args in reset_mails] == [data["email"]]
+
+
+def test_forgot_password_logs_skip_reason_without_email(monkeypatch, caplog):
+    ensure_db_seeded()
+    sent = []
+    monkeypatch.setattr(
+        "app.email_verification._send_verification_email",
+        lambda user, token: sent.append(user.email),
+    )
+    email = f"missing-{uuid4().hex}@example.test"
+    with caplog.at_level("WARNING"):
+        res = client.post("/api/auth/forgot-password", json={"email": email})
+    assert res.status_code == 200
+    assert sent == []
+    assert "Password reset skipped (reason=no_active_account)" in caplog.text
+    assert email not in caplog.text
