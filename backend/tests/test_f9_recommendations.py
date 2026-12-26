@@ -835,3 +835,31 @@ def test_f9_llm_fallback_logs_structured_fields_without_secrets(
     assert "llm_latency_ms=" in ug_log
     assert secret_key not in ug_log
     assert private_query not in ug_log
+
+
+def test_f9_parse_intent_issue_254_vietnamese_budget_and_tomorrow():
+    from app.schemas import RecommendationRequestIn
+
+    tomorrow = (recommendation_service._now_vn().date() + timedelta(days=1)).isoformat()
+    intent = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query="Tìm quán Việt ở Quận 1 cho 4 người lúc 19:00 ngày mai, dưới 300.000 đ/người.",
+        )
+    )
+    assert intent.cuisine == "Ẩm thực Việt"
+    assert intent.district == "Quận 1"
+    assert intent.party_size == 4
+    assert intent.reserved_time == "19:00"
+    assert intent.reserved_date == tomorrow
+    assert intent.min_budget_vnd is None
+    assert intent.max_budget_vnd == 300_000
+
+
+def test_f9_extract_budget_vnd_full_currency_formats():
+    assert recommendation_service._extract_budget_vnd("dưới 300.000 đ/người") == (None, 300_000)
+    assert recommendation_service._extract_budget_vnd("200.000 - 400.000đ") == (200_000, 400_000)
+    assert recommendation_service._extract_budget_vnd("trên 500.000 đồng") == (500_000, None)
+    assert recommendation_service._extract_budget_vnd("tối đa 350,000 vnđ") == (None, 350_000)
+    assert recommendation_service._extract_budget_vnd("dưới 300k") == (None, 300_000)
+
