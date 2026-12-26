@@ -57,8 +57,8 @@ export function ResetLinkSent({ email, request, onBack, verificationHref }: {
   return (
     <div className="passport-body">
       <span className="passport-sent-icon" aria-hidden="true"><img src={authIcons.circleCheck} alt="" width={26} height={26} /></span>
-      <p className="auth-muted" role="status">Nếu email đã đăng ký và tài khoản đang hoạt động, hãy kiểm tra hộp thư để tìm liên kết đặt lại mật khẩu, kể cả mục Spam/Quảng cáo.</p>
-      <p className="auth-muted">Email chưa được xác minh? <a className="auth-link" href={verificationHref}>Gửi lại email xác minh</a></p>
+      <p className="auth-muted" role="status">Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Tài khoản chưa xác minh sẽ nhận liên kết xác minh trước. Hãy kiểm tra cả mục Spam/Quảng cáo.</p>
+      <p className="auth-muted">Xác minh xong, hãy bấm Quên mật khẩu lại. Chưa nhận được thư xác minh? <a className="auth-link" href={verificationHref}>Gửi lại email xác minh</a></p>
       <button className="auth-submit" type="button" onClick={onBack}>Quay lại đăng nhập</button>
       {wait > 0
         ? <p className="auth-muted center">Chưa nhận được? Gửi lại sau {wait} giây</p>

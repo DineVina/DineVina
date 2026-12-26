@@ -87,6 +87,14 @@ VPS cần cấu hình `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` và `DINEVIN
 
 ### Phản hồi yêu cầu đặt lại mật khẩu (#255)
 
-Sau khi API chấp nhận yêu cầu, giao diện khách và đối tác hiển thị điều kiện nhận liên kết thay vì xác nhận đã gửi thư. Người dùng có thể kiểm tra thư rác hoặc mở biểu mẫu gửi lại email xác minh nếu tài khoản chưa kích hoạt. API giữ cùng phản hồi cho tài khoản hợp lệ và địa chỉ không có tài khoản hoạt động.
+`POST /api/auth/forgot-password` luôn trả cùng một phản hồi, nhưng xử lý theo trạng thái tài khoản:
 
-Khi điều tra lỗi gửi thật, xác định slot API đang phục vụ traffic, kiểm tra cờ gửi email cùng sự hiện diện của các biến SMTP trong container và đối chiếu log sau khi thử bằng tài khoản thực khách đang hoạt động có hộp thư do nhóm quản lý. Kiểm tra hộp thư và hoàn tất luồng đặt lại trên tài khoản thử, sau đó lặp lại sau lần deploy kế tiếp.
+| Tài khoản | Xử lý | Log (mức WARNING, không kèm email) |
+| --- | --- | --- |
+| `active` | Gửi liên kết đặt lại mật khẩu | Chỉ có log khi gửi lỗi hoặc cờ gửi email đang tắt |
+| `pending_verification` | Gửi lại email xác minh, tối đa một lần mỗi phút | `Password reset skipped (reason=pending_verification).` |
+| Không có hoặc trạng thái khác | Không gửi gì | `Password reset skipped (reason=no_active_account).` |
+
+Người dùng chưa xác minh cần mở liên kết xác minh rồi bấm **Quên mật khẩu?** lại. Giao diện khách và đối tác nói rõ điều này thay vì khẳng định đã gửi thư, và không cho biết email nào có tài khoản.
+
+Khi điều tra lỗi gửi thật: xác định slot API đang phục vụ, đối chiếu log ở bảng trên, rồi kiểm tra `PASSWORD_RESET_EMAIL_ENABLED` và các biến `SMTP_*` trong container (chỉ xem có giá trị hay không). Thử bằng tài khoản đã xác minh có hộp thư thật.

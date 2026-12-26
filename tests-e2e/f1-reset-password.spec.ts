@@ -23,7 +23,7 @@ test.describe('F1 reset password from e-mailed link', () => {
     await page.getByLabel('Email', { exact: true }).fill('unregistered@example.test')
     await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click()
 
-    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký và tài khoản đang hoạt động')
+    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu')
     await expect(page.getByRole('link', { name: 'Gửi lại email xác minh' })).toHaveAttribute('href', '/xac-minh-email')
   })
 
@@ -32,7 +32,7 @@ test.describe('F1 reset password from e-mailed link', () => {
     await expect(page.getByRole('heading', { name: 'Liên kết đã hết hạn' })).toBeVisible()
     await page.getByLabel('Email', { exact: true }).fill('minhanh@dinevina.vn')
     await page.getByRole('button', { name: 'Gửi lại liên kết' }).click()
-    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký và tài khoản đang hoạt động')
+    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu')
     await expect(page.getByRole('link', { name: 'Gửi lại email xác minh' })).toHaveAttribute('href', '/xac-minh-email')
   })
 })
