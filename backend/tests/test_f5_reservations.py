@@ -755,11 +755,6 @@ def test_partner_cancel_queues_email_and_retries(
         assert (item.recipient, item.partner_name, item.message) == (
             verified_contact, 'Chủ quán An', 'Xin lỗi vì sự cố điện'
         )
-        history = db.get(ReservationModel, reservation_id).status_history
-        cancelled_at = next(h.created_at for h in history if h.to_state == 'Cancelled by restaurant')
-        if cancelled_at.tzinfo is None:
-            cancelled_at = cancelled_at.replace(tzinfo=UTC)
-        cancellation_time = cancelled_at.astimezone(VN_TZ).strftime('%H:%M ngày %d/%m/%Y')
     monkeypatch.setenv('CANCELLATION_EMAIL_ENABLED', 'true')
     monkeypatch.setenv('DINEVINA_PUBLIC_URL', 'https://dinevina.example')
     monkeypatch.setenv('SMTP_FROM', 'DineVina <sender@example.test>')
@@ -781,8 +776,7 @@ def test_partner_cancel_queues_email_and_retries(
     assert messages[0]['To'] == verified_contact
     assert 'Chủ quán An' in messages[0].get_content()
     assert 'Xin lỗi vì sự cố điện' in messages[0].get_content()
-    assert f'Thời gian hủy: {cancellation_time} (giờ Việt Nam).' in messages[0].get_content()
-    assert f"Giờ đặt bàn: 19:00 ngày {payload['reserved_date']}." in messages[0].get_content()
+    assert f"2 người đến ăn lúc 19:00 ngày {payload['reserved_date']}." in messages[0].get_content()
     assert 'https://dinevina.example/' in messages[0].get_content()
     with SessionLocal() as db:
         item = db.get(CancellationEmailModel, reservation_id)

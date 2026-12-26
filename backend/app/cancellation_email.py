@@ -5,7 +5,6 @@ import os
 import time
 from datetime import UTC, datetime
 from email.message import EmailMessage
-from zoneinfo import ZoneInfo
 
 from .database import SessionLocal
 from .email_verification import verified_customer_email
@@ -32,23 +31,11 @@ def build_message(
     msg["From"] = sender
     msg["To"] = item.recipient
     msg["Message-ID"] = f"<cancellation-{reservation.id}@dinevina.local>"
-    cancellation = next(
-        (entry for entry in reversed(reservation.status_history)
-         if entry.to_state == "Cancelled by restaurant"),
-        None,
-    )
-    cancelled_at = ""
-    if cancellation:
-        timestamp = cancellation.created_at
-        if timestamp.tzinfo is None:
-            timestamp = timestamp.replace(tzinfo=UTC)
-        local_time = timestamp.astimezone(ZoneInfo("Asia/Ho_Chi_Minh"))
-        cancelled_at = f"Thời gian hủy: {local_time:%H:%M ngày %d/%m/%Y} (giờ Việt Nam).\n"
     msg.set_content(
         f"Xin chào {reservation.customer_name},\n\n"
-        f"Nhà hàng {reservation.venue.name} đã hủy đặt bàn {reservation.reservation_code}.\n"
-        f"Giờ đặt bàn: {reservation.reserved_time} ngày {reservation.reserved_date}.\n"
-        f"{cancelled_at}\n"
+        f"Nhà hàng {reservation.venue.name} đã hủy đặt bàn mã {reservation.reservation_code}: "
+        f"{reservation.party_size} người đến ăn lúc {reservation.reserved_time} "
+        f"ngày {reservation.reserved_date}.\n\n"
         f"Lời nhắn từ {item.partner_name}:\n{item.message}\n\n"
         f"Mở DineVina để xem đặt bàn của bạn: {base_url}/\n\nDineVina"
     )

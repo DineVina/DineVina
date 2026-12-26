@@ -2,7 +2,7 @@
 
 An authorized partner cancellation queues one email in the same transaction when the reservation contact matches the booking customer's verified account email. The cancellation still succeeds if the customer omitted an email, used another address, or has no verified email. The partner's reason is the customer message. The plain-text message contains a link to the configured DineVina homepage.
 
-The email labels the reserved date and time separately from the cancellation time. The cancellation time comes from the reservation status history and is displayed in Vietnam time; it is omitted if the history is unavailable. Retries do not change it. Deploy the worker image as well as the API to update the email template.
+The email describes the reservation code, party size and scheduled arrival date and time so customers can identify the canceled booking. Deploy the worker image as well as the API to update the email template.
 
 Email delivery is disabled by default. The API requires a signed partner session and current venue membership. Cancellation requires a verified booking contact to enqueue delivery. The worker uses migration `0009_verify_cancellation_recipients.sql` to identify entries queued with that check. It marks older pending entries and entries whose recipient fails revalidation as `failed` without trying SMTP. A manually activated account does not count as email-verified.
 
