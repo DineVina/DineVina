@@ -776,6 +776,7 @@ def test_partner_cancel_queues_email_and_retries(
     assert messages[0]['To'] == verified_contact
     assert 'Chủ quán An' in messages[0].get_content()
     assert 'Xin lỗi vì sự cố điện' in messages[0].get_content()
+    assert f"2 người đến ăn lúc 19:00 ngày {payload['reserved_date']}." in messages[0].get_content()
     assert 'https://dinevina.example/' in messages[0].get_content()
     with SessionLocal() as db:
         item = db.get(CancellationEmailModel, reservation_id)

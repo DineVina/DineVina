@@ -33,8 +33,9 @@ def build_message(
     msg["Message-ID"] = f"<cancellation-{reservation.id}@dinevina.local>"
     msg.set_content(
         f"Xin chào {reservation.customer_name},\n\n"
-        f"Nhà hàng {reservation.venue.name} đã hủy đặt bàn {reservation.reservation_code} "
-        f"lúc {reservation.reserved_time} ngày {reservation.reserved_date}.\n\n"
+        f"Nhà hàng {reservation.venue.name} đã hủy đặt bàn mã {reservation.reservation_code}: "
+        f"{reservation.party_size} người đến ăn lúc {reservation.reserved_time} "
+        f"ngày {reservation.reserved_date}.\n\n"
         f"Lời nhắn từ {item.partner_name}:\n{item.message}\n\n"
         f"Mở DineVina để xem đặt bàn của bạn: {base_url}/\n\nDineVina"
     )
