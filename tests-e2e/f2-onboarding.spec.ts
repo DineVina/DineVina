@@ -61,9 +61,12 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await page.getByLabel('Giờ mở cửa đến').fill('22:30')
     await page.getByLabel('Số điện thoại liên hệ *').fill('028 3822 7766')
     await page.getByLabel('Mô tả nhà hàng *').fill('Không gian ẩm thực Việt đương đại phục vụ gia đình và tiếp khách.')
-    await page.getByLabel('Đường dẫn ảnh bìa (http(s):// hoặc /...) *').fill(
-      'https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=900&q=85',
-    )
+    const coverUrl = '/api/venue-cover-images/0123456789abcdef0123456789abcdef.webp'
+    await page.route('**/api/partner/venue-cover-images', (route) => route.fulfill({ status: 201, json: { url: coverUrl } }))
+    await page.getByLabel('Ảnh bìa nhà hàng *').setInputFiles({
+      name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('image test'),
+    })
+    await expect(page.getByAltText(`Ảnh bìa ${venueV1}`)).toHaveAttribute('src', coverUrl)
     await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
 
     const pendingCard = page.locator('article.onboard-card', { hasText: venueV1 })
@@ -151,4 +154,18 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await detailDialog.screenshot({ path: detailDialogEvidence })
     await testInfo.attach('f2-approved-in-discovery', { path: detailDialogEvidence, contentType: 'image/png' })
   })
+})
+
+test('partner sees upload errors and can retry choosing an image', async ({ page }) => {
+  await page.goto(PARTNER_URL, { waitUntil: 'domcontentloaded' })
+  await signInPartner(page, `partner-upload-${randomUUID().slice(0, 6)}`)
+  await page.getByRole('tab', { name: 'Hồ sơ nhà hàng' }).click()
+  await page.getByRole('button', { name: '+ Tạo hồ sơ nhà hàng' }).click()
+  const picker = page.getByLabel('Ảnh bìa nhà hàng *')
+  await picker.setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) })
+  await expect(page.getByRole('alert')).toContainText('Ảnh không được lớn hơn 5 MB')
+  await page.route('**/api/partner/venue-cover-images', (route) => route.fulfill({ status: 503, json: { detail: 'Kho ảnh chưa sẵn sàng.' } }))
+  await picker.setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('image') })
+  await expect(page.getByRole('alert')).toContainText('Kho ảnh chưa sẵn sàng.')
+  await expect(picker).toBeEnabled()
 })

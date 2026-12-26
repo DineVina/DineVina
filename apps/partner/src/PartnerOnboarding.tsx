@@ -8,6 +8,7 @@ import {
   formatStaffApiError,
   submitPartnerVenue,
   updatePartnerVenueDraft,
+  uploadVenueCover,
 } from '@dinevina/shared'
 import type { PartnerActor, StaffVenueItem, VenueWritePayload } from '@dinevina/shared'
 import PartnerVenueCard from './PartnerVenueCard'
@@ -45,6 +46,8 @@ export default function PartnerOnboarding({
   const [items, setItems] = useState<StaffVenueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -81,6 +84,7 @@ export default function PartnerOnboarding({
     setFormOpen(true)
     setError('')
     setNotice('')
+    setUploadError('')
   }
 
   function openEditForm(venue: StaffVenueItem) {
@@ -104,6 +108,19 @@ export default function PartnerOnboarding({
     setFormOpen(true)
     setError('')
     setNotice('')
+    setUploadError('')
+  }
+
+  async function uploadCover(file: File) {
+    setUploadError('')
+    if (file.size > 5 * 1024 * 1024) { setUploadError('Ảnh không được lớn hơn 5 MB.'); return }
+    setUploading(true)
+    try {
+      const result = await uploadVenueCover(actor, file)
+      setForm((current) => ({ ...current, cover_image: result.url }))
+    } catch (err) {
+      setUploadError(formatStaffApiError(err, 'Không tải ảnh lên được. Vui lòng thử lại.'))
+    } finally { setUploading(false) }
   }
 
   function buildPayload(): VenueWritePayload | null {
@@ -231,10 +248,10 @@ export default function PartnerOnboarding({
           </p>
         </div>
         <div className="partner-menu-actions">
-          <button type="button" className="outline-button" onClick={refresh} disabled={loading || saving}>
+          <button type="button" className="outline-button" onClick={refresh} disabled={loading || saving || uploading}>
             Làm mới
           </button>
-          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving}>
+          <button type="button" className="primary-button small" onClick={openCreateForm} disabled={saving || uploading}>
             + Tạo hồ sơ nhà hàng
           </button>
         </div>
@@ -276,7 +293,7 @@ export default function PartnerOnboarding({
             <PartnerVenueCard
               key={venue.id}
               venue={venue}
-              saving={saving}
+              saving={saving || uploading}
               selected={!formOpen && venue.id === selectedVenue?.id}
               onSelect={(target) => { setSelectedId(target.id); setFormOpen(false); setEditingVenue(null) }}
               onEdit={openEditForm}
@@ -298,7 +315,10 @@ export default function PartnerOnboarding({
               : undefined
           }
           form={form}
-          saving={saving}
+          saving={saving || uploading}
+          uploading={uploading}
+          uploadError={uploadError}
+          onUpload={(file) => void uploadCover(file)}
           onChange={setForm}
           onCancel={() => { setFormOpen(false); setEditingVenue(null) }}
           onSaveDraft={handleSaveDraft}

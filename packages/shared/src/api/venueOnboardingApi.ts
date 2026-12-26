@@ -7,6 +7,12 @@ import type {
   VenueWritePayload,
 } from '../types/venueOnboarding'
 
+export function uploadVenueCover(actor: PartnerActor, file: File): Promise<{ url: string }> {
+  return staffRequest('/api/partner/venue-cover-images', {
+    method: 'POST', headers: { ...partnerHeaders(actor), 'Content-Type': file.type || 'application/octet-stream' }, body: file,
+  })
+}
+
 export function fetchPartnerVenues(
   actor: PartnerActor,
   status?: string,
