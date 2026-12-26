@@ -110,6 +110,9 @@ body { background: var(--page, var(--v2-paper)); color: var(--v2-ink); }
 .active-filter-row b { background: var(--v2-red-tint); font-size: .75rem; }
 
 /* ---------- Banner ưu đãi & Dine AI ---------- */
+/* Chừa chỗ cho header dính khi cuộn tới section từ thanh điều hướng. */
+main > section[id] { scroll-margin-top: 76px; }
+@media (max-width: 680px) { main > section[id] { scroll-margin-top: 66px; } }
 .promo-section { grid-template-columns: minmax(0, 1fr) minmax(0, 524px); gap: 24px; padding: 64px 0 0; }
 .promo-card { min-height: 280px; border-radius: 24px; padding: 0; align-items: stretch; }
 .promo-card > div { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px 32px 40px 40px; }

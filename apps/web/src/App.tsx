@@ -23,7 +23,7 @@ import RestaurantResults from './RestaurantResults'
 import type { BookingDiscovery } from './RestaurantResults'
 import { useCustomerSession } from './useCustomerSession'
 import { useVenueSearch } from './useVenueSearch'
-import { useVenueRoute } from './venueRoute'
+import { useInitialHashScroll, useVenueRoute } from './venueRoute'
 import { demoLocations } from './branchBookingDemo'
 import {
   initialNotifications, promoToVenue, useRevealOnScroll,
@@ -104,6 +104,7 @@ function App() {
 
   // Chạy lại khi quay về từ trang /nha-hang/:id để các phần tử trang chủ vừa dựng lại được hiện ra.
   useRevealOnScroll(venueRoute ? null : filteredVenues)
+  useInitialHashScroll(!loadingVenues)
 
   const activeFilters = useMemo(() => buildActiveFilterChips(filterState), [filterState])
   const clearFilters = () => {
