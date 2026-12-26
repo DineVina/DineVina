@@ -12,9 +12,7 @@ import type {
   RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
-import GuideAssistant from './GuideAssistant'
 import RecommenderResults from './RecommenderResults'
-import { QUICK_PROMPTS } from './recommenderFallback'
 
 export default function RecommenderModal({
   onClose,
@@ -67,8 +65,6 @@ export default function RecommenderModal({
     setErrorMessage('')
     setIsTimeoutError(false)
     try {
-      // Send only natural_query so backend intent parsing respects dates like "ngày mai"
-      // without being overridden by default form values.
       const data = await fetchRecommendations(
         {
           consent_granted: true,
@@ -105,83 +101,51 @@ export default function RecommenderModal({
   return (
     <ReservationDialog
       label="Gợi ý nhà hàng thông minh"
-      className="feature-modal recommender-modal"
+      className="feature-modal recommender-modal recommender-chat-only"
       busy={loading}
       onClose={onClose}
     >
-      <header className="feature-modal-header">
+      <header className="feature-modal-header recommender-chat-header">
         <p className="eyebrow">Dine AI</p>
-        <h2>Trợ lý chọn quán đúng gu &amp; còn chỗ</h2>
-        <p>
-          Nhập nhu cầu bằng một câu tự nhiên. Hệ thống tự tách tiêu chí, lọc quán đã duyệt và kiểm tra bàn trống theo thời gian thực.
-        </p>
+        <h2>Trợ lý chọn quán đúng gu</h2>
       </header>
 
       <div className="feature-modal-body recommender-body">
         <form className="recommender-form" onSubmit={handleSubmit}>
-          <label className="recommender-field-full">
-            <span>Bạn muốn ăn gì hôm nay?</span>
+          <div className="recommender-chat-bar">
             <input
               type="text"
+              aria-label="Bạn muốn ăn gì hôm nay?"
               maxLength={400}
               value={naturalQuery}
               onChange={(event) => setNaturalQuery(event.target.value)}
-              placeholder="VD: Tìm quán Việt ở Quận 1 cho 4 người lúc 19:00 ngày mai, dưới 300.000 đ/người"
+              placeholder="Tìm quán Việt ở Quận 1 cho 4 người lúc 19:00 ngày mai, dưới 300k..."
             />
-          </label>
-
-          <div className="recommender-quick-chips" role="group" aria-label="Gợi ý mẫu">
-            {QUICK_PROMPTS.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className="outline-button small"
-                onClick={() => setNaturalQuery(sample)}
-              >
-                ✦ {sample}
-              </button>
-            ))}
-          </div>
-
-          <label className="recommender-checkbox recommender-consent">
-            <input
-              type="checkbox"
-              checked={consentGranted}
-              onChange={(event) => {
-                setConsentGranted(event.target.checked)
-                if (event.target.checked) {
-                  setErrorMessage('')
-                  setIsTimeoutError(false)
-                }
-              }}
-            />
-            <span>
-              Tôi đồng ý để DineVina xử lý nội dung câu hỏi trong phiên hiện tại nhằm xếp hạng gợi ý (không lưu lịch sử định danh).
-            </span>
-          </label>
-
-          {errorMessage && (
-            <div className="reservation-error" role="alert">
-              <p>{errorMessage}</p>
-              {isTimeoutError && (
-                <button
-                  type="button"
-                  className="outline-button small"
-                  onClick={() => void runRecommendation()}
-                >
-                  Thử lại
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="recommender-submit-row">
             <button type="submit" className="primary-button" disabled={loading}>
               {loading ? 'Đang tìm quán phù hợp…' : 'Nhận gợi ý ngay'}
             </button>
+          </div>
+
+          <div className="recommender-meta-row">
+            <label className="recommender-checkbox recommender-consent-inline">
+              <input
+                type="checkbox"
+                aria-label="Tôi đồng ý để DineVina xử lý nội dung câu hỏi trong phiên hiện tại"
+                checked={consentGranted}
+                onChange={(event) => {
+                  setConsentGranted(event.target.checked)
+                  if (event.target.checked) {
+                    setErrorMessage('')
+                    setIsTimeoutError(false)
+                  }
+                }}
+              />
+              <span>Đồng ý xử lý trong phiên (không lưu lịch sử)</span>
+            </label>
+
             <button
               type="button"
-              className="outline-button"
+              className="recommender-text-link"
               onClick={() =>
                 onApplyF3Fallback(
                   response?.f3_fallback_filters ?? {
@@ -205,6 +169,21 @@ export default function RecommenderModal({
               Dùng bộ lọc thông thường
             </button>
           </div>
+
+          {errorMessage && (
+            <div className="reservation-error" role="alert">
+              <p>{errorMessage}</p>
+              {isTimeoutError && (
+                <button
+                  type="button"
+                  className="outline-button small"
+                  onClick={() => void runRecommendation()}
+                >
+                  Thử lại
+                </button>
+              )}
+            </div>
+          )}
         </form>
 
         {response && (
@@ -222,8 +201,6 @@ export default function RecommenderModal({
             onApplyF3Fallback={onApplyF3Fallback}
           />
         )}
-
-        <GuideAssistant />
       </div>
     </ReservationDialog>
   )

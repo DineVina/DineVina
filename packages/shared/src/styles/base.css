@@ -477,9 +477,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .dish-row.unavailable { background: var(--surface-soft, #f7f4ef); border-style: dashed; opacity: 0.78; }
 
 /* F9 AI Recommender */
-.recommender-modal { width: min(920px, 100%); }
-.recommender-body { display: grid; gap: 22px; }
-.recommender-form { display: grid; gap: 14px; }
+.recommender-modal { width: min(760px, 100%); }
+.recommender-chat-header { padding-bottom: 10px; }
+.recommender-body { display: grid; gap: 16px; }
+.recommender-form { display: grid; gap: 10px; }
+.recommender-chat-bar { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, #fff); }
+.recommender-chat-bar:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47, 102, 74, .12); }
+.recommender-chat-bar input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 0; font: inherit; color: var(--ink); }
+.recommender-chat-bar input:focus { outline: none; }
+.recommender-chat-bar .primary-button { flex-shrink: 0; border-radius: 10px; white-space: nowrap; }
+.recommender-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 0 4px; }
+.recommender-consent-inline { font-size: .76rem; color: var(--muted); }
+.recommender-text-link { border: 0; background: none; padding: 0; font: inherit; font-size: .76rem; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.recommender-text-link:hover { color: var(--ink); }
+@media (max-width: 600px) { .recommender-chat-bar { flex-direction: column; align-items: stretch; padding: 8px; } .recommender-chat-bar .primary-button { width: 100%; } }
 .recommender-quick-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .recommender-quick-chips button { text-align: left; font-size: .76rem; }
 .recommender-field-full { display: grid; gap: 6px; font-size: .8rem; font-weight: 800; color: var(--ink); }
