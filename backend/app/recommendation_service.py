@@ -182,6 +182,11 @@ STOPWORDS = {
     "người", "khách", "ở", "tại", "khu", "vực", "tầm", "khoảng", "giá", "dưới",
     "trên", "đến", "với", "có", "cần", "và", "hoặc", "tối", "trưa", "sáng",
     "chiều", "nay", "mai", "ngày", "lúc", "giờ", "bữa", "một", "gợi", "ý",
+    "đổi", "sang", "chuyển", "thôi", "nữa", "khác", "sửa", "thành", "qua",
+    "xem", "giúp", "nào", "nha", "nhé", "ạ", "luôn", "thử", "lại", "của",
+    "các", "những", "món", "đồ", "thêm", "bớt", "chút", "hơn", "rồi", "nhưng",
+    "mà", "thì", "là", "không", "được", "phù", "hợp", "tiền", "chỗ", "ngồi",
+    "bàn", "khung", "dịp",
 }
 
 
@@ -369,6 +374,7 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
     today_vn = now_vn.date()
     nq = payload.natural_query or ""
     nq_low = nq.casefold()
+    ctx = payload.context
 
     party_size = payload.party_size
     if party_size is None and nq:
@@ -377,39 +383,107 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
             parsed_n = int(m_party.group(1))
             if 1 <= parsed_n <= MAX_RESERVATION_PARTY_SIZE:
                 party_size = parsed_n
+    if party_size is None and ctx is not None and ctx.party_size is not None:
+        party_size = ctx.party_size
     if party_size is None:
         party_size = 2
 
     reserved_date = payload.reserved_date
-    if reserved_date is None:
+    date_source = "payload" if reserved_date is not None else None
+    if reserved_date is None and nq:
         if "ngày mai" in nq_low or re.search(r"\bmai\b", nq_low):
             reserved_date = (today_vn + timedelta(days=1)).isoformat()
+            date_source = "query"
         elif "cuối tuần" in nq_low:
             days_ahead = (5 - today_vn.weekday()) % 7
             if days_ahead == 0 and now_vn.hour >= 21:
                 days_ahead = 1
             reserved_date = (today_vn + timedelta(days=days_ahead)).isoformat()
-        else:
+            date_source = "query"
+        elif any(
+            phrase in nq_low
+            for phrase in ("hôm nay", "tối nay", "trưa nay", "chiều nay", "sáng nay", "bữa nay")
+        ):
             reserved_date = today_vn.isoformat()
+            date_source = "query"
+    if reserved_date is None and ctx is not None and ctx.reserved_date:
+        try:
+            ctx_date = date.fromisoformat(ctx.reserved_date)
+        except ValueError:
+            ctx_date = None
+        if ctx_date is not None and ctx_date >= today_vn:
+            reserved_date = ctx_date.isoformat()
+            date_source = "context"
+    if reserved_date is None:
+        reserved_date = today_vn.isoformat()
+        date_source = "default"
 
-    reserved_time = payload.reserved_time or (_extract_time_from_text(nq) if nq else None)
-    if payload.reserved_date is None and reserved_time is not None and reserved_date == today_vn.isoformat():
-        parsed_t = time.fromisoformat(reserved_time)
-        if datetime.combine(today_vn, parsed_t, tzinfo=VN_TZ) <= now_vn:
-            reserved_date = (today_vn + timedelta(days=1)).isoformat()
+    reserved_time = payload.reserved_time
+    time_source = "payload" if reserved_time is not None else None
+    if reserved_time is None and nq:
+        parsed_time = _extract_time_from_text(nq)
+        if parsed_time is not None:
+            reserved_time = parsed_time
+            time_source = "query"
+    if reserved_time is None and ctx is not None and ctx.reserved_time:
+        try:
+            time.fromisoformat(ctx.reserved_time)
+        except ValueError:
+            reserved_time = None
+        else:
+            reserved_time = ctx.reserved_time
+            time_source = "context"
 
-    _, district_label = _canonical_district(payload.district)
-    if district_label is None and nq:
-        _, district_label = _canonical_district(nq, allow_unknown=False)
+    if reserved_time is not None:
+        try:
+            target_date = date.fromisoformat(reserved_date)
+            target_time = time.fromisoformat(reserved_time)
+        except ValueError:
+            target_date = None
+            target_time = None
+        if target_date is not None and target_time is not None:
+            target_dt = datetime.combine(target_date, target_time, tzinfo=VN_TZ)
+            if target_dt <= now_vn:
+                if time_source == "context":
+                    reserved_time = None
+                elif date_source in (None, "default"):
+                    reserved_date = (target_date + timedelta(days=1)).isoformat()
+                    date_source = "default"
 
-    _, cuisine_label = _canonical_cuisines(payload.cuisine)
-    if cuisine_label is None and nq:
-        _, cuisine_label = _canonical_cuisines(nq, allow_unknown=False)
+    district_source = payload.district
+    if district_source is None and nq:
+        _, parsed_district = _canonical_district(nq, allow_unknown=False)
+        if parsed_district is not None:
+            district_source = parsed_district
+    if district_source is None and ctx is not None and ctx.district:
+        district_source = ctx.district
+    _, district_label = _canonical_district(district_source)
+
+    cuisine_source = payload.cuisine
+    if cuisine_source is None and nq:
+        _, parsed_cuisine = _canonical_cuisines(nq, allow_unknown=False)
+        if parsed_cuisine is not None:
+            cuisine_source = parsed_cuisine
+    if cuisine_source is None and ctx is not None and ctx.cuisine:
+        cuisine_source = ctx.cuisine
+    _, cuisine_label = _canonical_cuisines(cuisine_source)
 
     min_budget = payload.min_budget_vnd
     max_budget = payload.max_budget_vnd
-    if min_budget is None and max_budget is None and nq:
-        min_budget, max_budget = _extract_budget_vnd(nq)
+    budget_from_current = min_budget is not None or max_budget is not None
+    if not budget_from_current and nq:
+        parsed_min_budget, parsed_max_budget = _extract_budget_vnd(nq)
+        if parsed_min_budget is not None or parsed_max_budget is not None:
+            min_budget = parsed_min_budget
+            max_budget = parsed_max_budget
+            budget_from_current = True
+    if (
+        not budget_from_current
+        and ctx is not None
+        and (ctx.min_budget_vnd is not None or ctx.max_budget_vnd is not None)
+    ):
+        min_budget = ctx.min_budget_vnd
+        max_budget = ctx.max_budget_vnd
 
     occasion_label: str | None = payload.occasion
     if occasion_label is None and nq:
@@ -417,10 +491,13 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
             if key in nq_low or any(tr in nq_low for tr in triggers):
                 occasion_label = display
                 break
+    if occasion_label is None and ctx is not None and ctx.occasion:
+        occasion_label = ctx.occasion
 
     amenities_labels: list[str] = []
     seen_am: set[str] = set()
-    for raw_am in payload.amenities:
+    context_amenities = list(ctx.amenities) if ctx is not None else []
+    for raw_am in [*context_amenities, *payload.amenities]:
         key, display = _canonical_amenity(raw_am)
         if key not in seen_am:
             seen_am.add(key)
@@ -433,7 +510,12 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
 
     mandatory_labels: list[str] = []
     seen_mand: set[str] = set()
-    for raw_m in payload.mandatory_amenities:
+    mandatory_source = (
+        payload.mandatory_amenities
+        if payload.mandatory_amenities
+        else (ctx.mandatory_amenities if ctx is not None else [])
+    )
+    for raw_m in mandatory_source:
         key, display = _canonical_amenity(raw_m)
         if key not in seen_mand:
             seen_mand.add(key)
@@ -465,6 +547,8 @@ def _parse_intent(payload: RecommendationRequestIn) -> RecommendationParsedInten
                 and tok not in dish_keywords
             ):
                 dish_keywords.append(tok)
+    if not dish_keywords and ctx is not None and ctx.dish_keywords:
+        dish_keywords = list(ctx.dish_keywords)
 
     return RecommendationParsedIntentOut(
         party_size=party_size,

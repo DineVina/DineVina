@@ -863,3 +863,133 @@ def test_f9_extract_budget_vnd_full_currency_formats():
     assert recommendation_service._extract_budget_vnd("tối đa 350,000 vnđ") == (None, 350_000)
     assert recommendation_service._extract_budget_vnd("dưới 300k") == (None, 300_000)
 
+
+def test_f9_context_merges_follow_up_criteria_and_overrides_changed_fields():
+    from app.schemas import RecommendationRequestIn
+
+    tomorrow = (recommendation_service._now_vn().date() + timedelta(days=1)).isoformat()
+    first = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query=(
+                "Tìm quán Việt ở Quận 1 cho 4 người lúc 19:00 ngày mai, "
+                "dưới 300.000 đ/người, có phòng riêng, dịp sinh nhật."
+            ),
+        )
+    )
+    assert first.district == "Quận 1"
+    assert first.cuisine == "Ẩm thực Việt"
+    assert first.party_size == 4
+    assert first.reserved_time == "19:00"
+    assert first.reserved_date == tomorrow
+    assert first.max_budget_vnd == 300_000
+    assert first.occasion == "Sinh nhật"
+    assert "Phòng riêng" in first.amenities
+
+    district_only = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query="Đổi sang Quận 3",
+            context=first.model_dump(),
+        )
+    )
+    assert district_only.district == "Quận 3"
+    assert district_only.cuisine == "Ẩm thực Việt"
+    assert district_only.party_size == 4
+    assert district_only.reserved_time == "19:00"
+    assert district_only.reserved_date == tomorrow
+    assert district_only.max_budget_vnd == 300_000
+    assert district_only.min_budget_vnd is None
+    assert district_only.occasion == "Sinh nhật"
+    assert district_only.amenities == first.amenities
+    assert district_only.dish_keywords == []
+
+    cheaper = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query="Dưới 200k thôi",
+            context=district_only.model_dump(),
+        )
+    )
+    assert cheaper.district == "Quận 3"
+    assert cheaper.cuisine == "Ẩm thực Việt"
+    assert cheaper.max_budget_vnd == 200_000
+    assert cheaper.min_budget_vnd is None
+    assert cheaper.amenities == first.amenities
+    assert cheaper.dish_keywords == []
+
+    overridden = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query="Tìm quán Nhật cho 2 người lúc 18:30 hôm nay",
+            context=first.model_dump(),
+        )
+    )
+    today = recommendation_service._now_vn().date().isoformat()
+    assert overridden.district == "Quận 1"
+    assert overridden.cuisine == "Nhật Bản"
+    assert overridden.party_size == 2
+    assert overridden.reserved_time == "18:30"
+    assert overridden.reserved_date == today
+    assert overridden.max_budget_vnd == 300_000
+    assert overridden.occasion == "Sinh nhật"
+
+
+def test_f9_context_ignores_past_date_and_expired_inherited_time():
+    from app.schemas import RecommendationRequestIn
+
+    today = recommendation_service._now_vn().date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    intent = recommendation_service._parse_intent(
+        RecommendationRequestIn(
+            consent_granted=True,
+            natural_query="Đổi sang Quận 3",
+            context={
+                "party_size": 4,
+                "reserved_date": yesterday,
+                "reserved_time": "00:00",
+                "district": "Quận 1",
+                "cuisine": "Ẩm thực Việt",
+            },
+        )
+    )
+    assert intent.district == "Quận 3"
+    assert intent.party_size == 4
+    assert intent.reserved_date == today.isoformat()
+    assert intent.reserved_time is None
+    assert intent.cuisine == "Ẩm thực Việt"
+
+
+def test_f9_api_accepts_context_and_merges_follow_up_turn():
+    ensure_db_seeded()
+    future_date = _future_non_monday_date()
+    first_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "natural_query": "Tìm quán Việt cho 4 người lúc 19:00, dưới 300.000 đ/người",
+            "reserved_date": future_date,
+        },
+    )
+    assert first_resp.status_code == 200, first_resp.text
+    first_intent = first_resp.json()["parsed_intent"]
+    assert first_intent["district"] is None
+
+    follow_resp = client.post(
+        "/api/recommendations",
+        json={
+            "consent_granted": True,
+            "natural_query": "Đổi sang Quận 3",
+            "context": first_intent,
+        },
+    )
+    assert follow_resp.status_code == 200, follow_resp.text
+    follow_intent = follow_resp.json()["parsed_intent"]
+    assert follow_intent["district"] == "Quận 3"
+    assert follow_intent["cuisine"] == "Ẩm thực Việt"
+    assert follow_intent["party_size"] == 4
+    assert follow_intent["reserved_time"] == "19:00"
+    assert follow_intent["reserved_date"] == future_date
+    assert follow_intent["max_budget_vnd"] == 300_000
+    assert follow_intent["dish_keywords"] == []
+
