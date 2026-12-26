@@ -185,6 +185,7 @@ from .seed import (
     seed_f7_availability_dashboard,
     seed_f8_promotions,
 )
+from .venue_image_storage import router as venue_image_router
 
 _DB_INITIALIZED = False
 _DB_DEPENDENCY = Depends(get_db)
@@ -251,6 +252,7 @@ app.add_middleware(
 
 app.include_router(event_router)
 app.include_router(rag_router)
+app.include_router(venue_image_router)
 
 
 def _build_venue_summary(
