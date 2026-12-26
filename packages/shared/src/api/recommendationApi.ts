@@ -15,6 +15,18 @@ export class RecommendationApiError extends Error {
   }
 }
 
+export class RecommendationTimeoutError extends Error {
+  readonly code = 'TIMEOUT'
+
+  constructor(
+    message = 'Dịch vụ gợi ý phản hồi quá lâu. Bạn có thể thử lại hoặc chuyển sang bộ lọc thủ công.',
+  ) {
+    super(message)
+  }
+}
+
+export const RECOMMENDATION_TIMEOUT_MS = 20_000
+
 async function parseError(response: Response): Promise<RecommendationApiError> {
   let code: string | undefined
   let message = `Không thể tải gợi ý (HTTP ${response.status}).`
@@ -47,11 +59,15 @@ export async function fetchRecommendations(
   signal?: AbortSignal,
 ): Promise<RecommendationResponse> {
   const controller = new AbortController()
+  let timedOut = false
   const abort = () => controller.abort()
   if (signal?.aborted) abort()
   else signal?.addEventListener('abort', abort, { once: true })
 
-  const timeoutId = window.setTimeout(abort, 6_000)
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, RECOMMENDATION_TIMEOUT_MS)
   try {
     const response = await apiFetch('/api/recommendations', {
       method: 'POST',
@@ -61,6 +77,9 @@ export async function fetchRecommendations(
     })
     if (!response.ok) throw await parseError(response)
     return (await response.json()) as RecommendationResponse
+  } catch (error) {
+    if (timedOut) throw new RecommendationTimeoutError()
+    throw error
   } finally {
     window.clearTimeout(timeoutId)
     signal?.removeEventListener('abort', abort)
