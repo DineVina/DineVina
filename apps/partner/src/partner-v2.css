@@ -443,3 +443,9 @@ button, input, select, textarea { font-family: 'Be Vietnam Pro', system-ui, sans
   .pv2-main .detail-section-heading > .outline-button, .pv2-main .staff-badge, .pv2-side .status-chip { flex-shrink: 0; white-space: nowrap; }
   .pv2-logo, .auth-brand .brand, .auth-card .auth-row label, .f7-hour-row label { display: inline-flex; align-items: center; min-height: 40px; }
 }
+
+/* Giờ mở cửa trên hồ sơ nhà hàng */
+.onboard-opening-hours { display: grid; gap: 7px; min-width: 0; color: var(--text-soft, #514b45); font-size: .76rem; font-weight: 700; }
+.onboard-hours-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.onboard-hours-row label { display: grid; gap: 5px; min-width: 0; }
+.onboard-opening-hours small { font-size: .75rem; line-height: 1.4; }

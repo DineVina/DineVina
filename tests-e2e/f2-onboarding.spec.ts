@@ -53,7 +53,12 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await page.getByLabel('Giá tối thiểu / khách (VNĐ) *').fill('200000')
     await page.getByLabel('Giá tối đa / khách (VNĐ) *').fill('450000')
     await page.getByLabel('Sức chứa tối đa (khách) *').fill('90')
-    await page.getByLabel('Giờ mở cửa *').fill('10:00 - 22:30')
+    await expect(page.getByLabel('Nhãn khoảng giá (tự tạo nếu để trống)')).toHaveCount(0)
+    await page.getByLabel('Giờ mở cửa từ').fill('10:15')
+    await page.getByLabel('Giờ mở cửa đến').fill('09:30')
+    await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
+    await expect(page.getByRole('alert')).toContainText('giờ kết thúc phải sau giờ bắt đầu')
+    await page.getByLabel('Giờ mở cửa đến').fill('22:30')
     await page.getByLabel('Số điện thoại liên hệ *').fill('028 3822 7766')
     await page.getByLabel('Mô tả nhà hàng *').fill('Không gian ẩm thực Việt đương đại phục vụ gia đình và tiếp khách.')
     await page.getByLabel('Đường dẫn ảnh bìa (http(s):// hoặc /...) *').fill(
@@ -87,6 +92,8 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     const adminCardV1 = page.getByRole('article', { name: `Hồ sơ ${venueV1}` })
     await expect(adminCardV1).toBeVisible()
     await expect(adminCardV1).toContainText('028 3822 7766')
+    await expect(adminCardV1).toContainText('10:15 - 22:30')
+    await expect(adminCardV1).toContainText('200.000 – 450.000')
 
     await adminCardV1.getByRole('button', { name: 'Trả sửa' }).click()
     await adminCardV1.getByLabel('Lý do trả sửa').fill(returnReason)
@@ -105,6 +112,9 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await testInfo.attach('f2-returned-with-reason', { path: returnedCardEvidence, contentType: 'image/png' })
 
     await returnedCard.getByRole('button', { name: 'Sửa hồ sơ' }).click()
+    await expect(page.getByLabel('Giờ mở cửa từ')).toHaveValue('10:15')
+    await expect(page.getByLabel('Giờ mở cửa đến')).toHaveValue('22:30')
+    await page.getByLabel('Giá tối đa / khách (VNĐ) *').fill('500000')
     await page.getByLabel('Tên nhà hàng *').fill(venueV2)
     await page.getByLabel('Mô tả nhà hàng *').fill('Không gian Việt đương đại có phòng VIP 20 khách và âm thanh chuẩn.')
     await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
@@ -112,6 +122,7 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     const resubmittedCard = page.locator('article.onboard-card', { hasText: venueV2 })
     await expect(resubmittedCard).toContainText('Chờ duyệt')
     await expect(resubmittedCard).toContainText('Phiên bản #2')
+    await expect(resubmittedCard).toContainText('200K – 500K')
 
     // 5. Admin approves V2
     await page.goto(ADMIN_URL, { waitUntil: 'domcontentloaded' })
@@ -135,7 +146,7 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await expect(detailDialog).toBeVisible()
     await expect(detailDialog).toContainText('68 Hai Bà Trưng')
     await expect(detailDialog).toContainText('028 3822 7766')
-    await expect(detailDialog).toContainText('200K – 450K')
+    await expect(detailDialog).toContainText('200K – 500K')
     const detailDialogEvidence = testInfo.outputPath('f2-approved-in-discovery.png')
     await detailDialog.screenshot({ path: detailDialogEvidence })
     await testInfo.attach('f2-approved-in-discovery', { path: detailDialogEvidence, contentType: 'image/png' })
