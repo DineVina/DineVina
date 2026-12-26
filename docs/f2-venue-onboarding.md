@@ -56,3 +56,5 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ```
 
 Tiện ích được chọn nhiều mục từ `GET /api/venues/filters`, dựa trên các tiện ích đã chuẩn hóa của nhà hàng được duyệt; hồ sơ mới không tự chọn tiện ích. Khi sửa hồ sơ cũ, tiện ích ngoài danh sách vẫn hiển thị và được giữ lại cho đến khi đối tác bỏ chọn. Nếu không tải được danh sách, đối tác có thể thử tải lại; form không cho nhập tiện ích tự do.
+
+Các tên Wi-Fi cũ, bao gồm `Wi-Fi miễn phí` và `free_wifi`, được gộp thành `Wi-Fi` khi lưu và khi tìm kiếm. Migration `0011_normalize_wifi_amenities.sql` gộp dữ liệu hiện có trong nhà hàng và các phiên bản hồ sơ, giữ thứ tự và những tiện ích khác. Triển khai migration theo [hướng dẫn migration](../backend/migrations/README.md) trước khi kiểm tra dữ liệu PostgreSQL.

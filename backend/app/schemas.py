@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from .constants import MAX_RESERVATION_PARTY_SIZE, SLOT_GRANULARITY_MINUTES
+from .filter_taxonomy import resolve_amenity
 
 
 class TimeSlotInfo(BaseModel):
@@ -967,6 +968,9 @@ class VenueWriteIn(BaseModel):
             cleaned = " ".join(raw.strip().split())
             if not cleaned:
                 continue
+            resolved = resolve_amenity(cleaned)
+            if resolved and resolved[0] == "wifi":
+                cleaned = "Wi-Fi"
             key = cleaned.casefold()
             if key not in seen:
                 seen.add(key)

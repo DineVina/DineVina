@@ -99,7 +99,9 @@ export default function PartnerOnboarding({
       opening_hours: rev.opening_hours,
       contact_phone: rev.contact_phone,
       cover_image: rev.cover_image,
-      amenities_text: rev.amenities.join(', '),
+      amenities_text: [...new Set(rev.amenities.map((item) =>
+        /^(wi-?fi( miễn phí)?|free[ _-]wi-?fi)$/i.test(item.trim()) ? 'Wi-Fi' : item,
+      ))].join(', '),
     })
     setFormOpen(true)
     setError('')

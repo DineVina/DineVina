@@ -118,8 +118,10 @@ AMENITY_TERMS: tuple[CanonicalTerm, ...] = (
     ),
     CanonicalTerm("kid_friendly", "Ghế trẻ em", "Kid Friendly", ("ghế trẻ em", "kid friendly")),
     CanonicalTerm("projector", "Có máy chiếu", "Projector", ("có máy chiếu", "máy chiếu", "projector")),
-    CanonicalTerm("free_wifi", "Wi-Fi miễn phí", "Free Wi-Fi", ("wi-fi miễn phí", "free wi-fi", "free wifi")),
-    CanonicalTerm("wifi", "Wi-Fi", "Wi-Fi", ("wi-fi", "wifi")),
+    CanonicalTerm(
+        "wifi", "Wi-Fi", "Wi-Fi",
+        ("wi-fi", "wifi", "wi-fi miễn phí", "wifi miễn phí", "free wi-fi", "free wifi", "free_wifi"),
+    ),
     CanonicalTerm("air_conditioning", "Điều hòa", "Air Conditioning", ("điều hòa", "máy lạnh", "air conditioning")),
     CanonicalTerm(
         "wheelchair_accessible",

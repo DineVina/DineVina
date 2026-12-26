@@ -74,6 +74,8 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await page.getByLabel('Giờ mở cửa đến - giờ').selectOption('22')
     await page.getByLabel('Giờ mở cửa đến - phút').selectOption('30')
     await page.getByText('Chọn tiện ích', { exact: true }).click()
+    await expect(page.getByLabel('Wi-Fi', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Wi-Fi miễn phí', { exact: true })).toHaveCount(0)
     await page.getByLabel('Phòng riêng', { exact: true }).check()
     await page.getByLabel('Chỗ đậu ô tô', { exact: true }).check()
     await page.getByLabel('Hỗ trợ hội thảo', { exact: true }).check()
