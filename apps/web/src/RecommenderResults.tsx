@@ -32,6 +32,19 @@ export default function RecommenderResults({
   ) => void
 }) {
   const { items, parsed_intent: intent } = response
+  const intentTags: string[] = [
+    intent.district,
+    intent.cuisine,
+    intent.max_budget_vnd && intent.min_budget_vnd
+      ? `${intent.min_budget_vnd.toLocaleString('vi-VN')}–${intent.max_budget_vnd.toLocaleString('vi-VN')} đ`
+      : intent.max_budget_vnd
+        ? `≤ ${intent.max_budget_vnd.toLocaleString('vi-VN')} đ`
+        : intent.min_budget_vnd
+          ? `≥ ${intent.min_budget_vnd.toLocaleString('vi-VN')} đ`
+          : null,
+    intent.occasion,
+    ...intent.amenities,
+  ].filter((value): value is string => Boolean(value))
 
   return (
     <section className="recommender-results" aria-live="polite" aria-label="Kết quả gợi ý nhà hàng">
@@ -42,6 +55,14 @@ export default function RecommenderResults({
           {intent.reserved_time ? ` · ${intent.reserved_time}` : ''}
         </span>
       </div>
+
+      {intentTags.length > 0 && (
+        <div className="recommender-badges" aria-label="Tiêu chí hệ thống đã hiểu">
+          {intentTags.map((tag) => (
+            <span key={tag}>{tag}</span>
+          ))}
+        </div>
+      )}
 
       {response.notice && (
         <div

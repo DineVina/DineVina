@@ -117,26 +117,37 @@ CUISINE_ALIASES: list[tuple[str, str, tuple[str, ...]]] = [
     (
         "vietnamese",
         "Ẩm thực Việt",
-        ("ẩm thực việt", "món việt", "vietnamese", "traditional", "cơm quê", "street food"),
+        (
+            "ẩm thực việt",
+            "món việt",
+            "quán việt",
+            "đồ việt",
+            "ăn việt",
+            "việt nam",
+            "vietnamese",
+            "traditional",
+            "cơm quê",
+            "street food",
+        ),
     ),
     (
         "japanese",
         "Nhật Bản",
-        ("nhật bản", "món nhật", "japanese", "sushi", "sashimi", "izakaya", "yakiniku", "omakase"),
+        ("nhật bản", "món nhật", "quán nhật", "đồ nhật", "japanese", "sushi", "sashimi", "izakaya", "yakiniku", "omakase"),
     ),
     (
         "hotpot_bbq",
         "Lẩu & Nướng",
         ("lẩu & nướng", "lẩu", "nướng", "hotpot", "bbq", "yakiniku"),
     ),
-    ("seafood", "Hải sản", ("hải sản", "seafood", "tôm", "cua", "hàu")),
+    ("seafood", "Hải sản", ("hải sản", "quán hải sản", "seafood", "tôm", "cua", "hàu")),
     (
         "vegetarian",
         "Ẩm thực Chay",
-        ("ẩm thực chay", "món chay", "chay", "vegetarian", "vegan", "thuần chay"),
+        ("ẩm thực chay", "món chay", "quán chay", "đồ chay", "chay", "vegetarian", "vegan", "thuần chay"),
     ),
-    ("european_fusion", "Ẩm thực Âu", ("ẩm thực âu", "món âu", "european", "fusion", "steak")),
-    ("dimsum_chinese", "Dimsum & Hoa", ("dimsum", "món hoa", "trung hoa", "chinese")),
+    ("european_fusion", "Ẩm thực Âu", ("ẩm thực âu", "món âu", "quán âu", "european", "fusion", "steak")),
+    ("dimsum_chinese", "Dimsum & Hoa", ("dimsum", "món hoa", "quán hoa", "trung hoa", "chinese")),
 ]
 
 AMENITY_ALIASES: list[tuple[str, str, tuple[str, ...]]] = [
@@ -272,10 +283,14 @@ def _venue_amenity_keys(venue: VenueModel) -> dict[str, str]:
     return found
 
 
+_BUDGET_NUM = r"\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?"
+_BUDGET_UNIT = r"k|nghìn|ngàn|tr|triệu|vnđ|vnd|đồng|đ"
+
+
 def _extract_budget_vnd(text: str) -> tuple[int | None, int | None]:
     low = text.casefold()
     range_match = re.search(
-        r"(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu)?\s*(?:-|–|đến|tới)\s*(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu)",
+        rf"({_BUDGET_NUM})\s*({_BUDGET_UNIT})?\s*(?:-|–|đến|tới)\s*({_BUDGET_NUM})\s*({_BUDGET_UNIT})",
         low,
     )
     if range_match:
@@ -284,21 +299,21 @@ def _extract_budget_vnd(text: str) -> tuple[int | None, int | None]:
         return min(lo, hi), max(lo, hi)
 
     under_match = re.search(
-        r"(?:dưới|tối đa|<=|không quá)\s*(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu)",
+        rf"(?:dưới|tối đa|<=|không quá)\s*({_BUDGET_NUM})\s*({_BUDGET_UNIT})",
         low,
     )
     if under_match:
         return None, _scale_vnd(under_match.group(1), under_match.group(2))
 
     over_match = re.search(
-        r"(?:trên|tối thiểu|>=|ít nhất)\s*(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu)",
+        rf"(?:trên|tối thiểu|>=|ít nhất)\s*({_BUDGET_NUM})\s*({_BUDGET_UNIT})",
         low,
     )
     if over_match:
         return _scale_vnd(over_match.group(1), over_match.group(2)), None
 
     approx_match = re.search(
-        r"(?:tầm|khoảng|ngân sách)?\s*(\d+(?:[.,]\d+)?)\s*(k|nghìn|ngàn|tr|triệu)",
+        rf"(?:tầm|khoảng|ngân sách)?\s*({_BUDGET_NUM})\s*({_BUDGET_UNIT})",
         low,
     )
     if approx_match:
@@ -308,8 +323,13 @@ def _extract_budget_vnd(text: str) -> tuple[int | None, int | None]:
 
 
 def _scale_vnd(raw_num: str, unit: str | None) -> int:
-    val = float(raw_num.replace(",", "."))
     u = (unit or "").casefold()
+    if u in ("đ", "đồng", "vnđ", "vnd"):
+        # Strip Vietnamese thousand separators like 300.000 or 300,000.
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", raw_num):
+            return int(re.sub(r"[.,]", "", raw_num))
+        return int(float(raw_num.replace(",", ".")))
+    val = float(raw_num.replace(",", "."))
     if u in ("k", "nghìn", "ngàn"):
         return int(val * 1_000)
     if u in ("tr", "triệu"):
@@ -1084,7 +1104,10 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     approved_venues = (
         db.query(VenueModel)
         .options(selectinload(VenueModel.dishes))
-        .filter(VenueModel.status == "approved")
+        .filter(
+            VenueModel.status == "approved",
+            VenueModel.max_capacity >= intent.party_size,
+        )
         .all()
     )
 
@@ -1092,8 +1115,7 @@ def recommend_venues(db: Session, payload: RecommendationRequestIn) -> Recommend
     candidate_venues = [
         venue
         for venue in approved_venues
-        if venue.max_capacity >= intent.party_size
-        and (not mandatory_keys or mandatory_keys.issubset(set(_venue_amenity_keys(venue).keys())))
+        if not mandatory_keys or mandatory_keys.issubset(set(_venue_amenity_keys(venue).keys()))
     ]
     availability_by_venue = _batch_calculate_availability(
         db, candidate_venues, intent.reserved_date, intent.party_size

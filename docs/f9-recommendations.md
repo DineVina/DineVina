@@ -1,6 +1,6 @@
 # F9 — Gợi ý nhà hàng thông minh có giải thích & fallback (`UC-AI01`)
 
-Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác định, cơ chế fallback và cách kiểm thử nhóm chức năng **F9** (Issue `#108`, Spec `src/specs/011-f9-intelligent-assistance/`, [ADR 0004](adr/0004-f9-deterministic-recommender-with-llm-fallback.md)).
+Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác định, cơ chế fallback và cách kiểm thử nhóm chức năng **F9** (Issue `#108`, `#254`, Spec `src/specs/011-f9-intelligent-assistance/`, [ADR 0004](adr/0004-f9-deterministic-recommender-with-llm-fallback.md), [ADR 0013](adr/0013-f9-single-chat-intent-hybrid-recommender.md)).
 
 ## 1. Phạm vi & Nguyên tắc thiết kế
 
@@ -22,7 +22,7 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 - **Dịp, tiện ích & món ăn F4 (`20` điểm):** khớp dịp (`Gia đình`, `Sinh nhật`, `Hẹn hò`, `Tiếp khách`, `Đặt tiệc`), tiện ích (`Phòng riêng`, `Chỗ đậu ô tô`, ...) và món ăn khả dụng (`DishModel.deleted_at IS NULL AND is_available = true`).
 - **Chất lượng & ưu đãi khung giờ (`10` điểm):** `rating` đã duyệt (`<= 8` điểm) + `discount_percent > 0` (`+2` điểm).
 - **Tie-breaker ổn định:** `(-total_score, -len(matched_attributes), -rating, -review_count, venue_id)`.
-- **Trích xuất `natural_query`:** Chỉ ánh xạ khu vực (`district`) và ẩm thực (`cuisine`) khi câu mô tả khớp alias chuẩn hóa theo ranh giới từ; không gán nguyên câu mô tả chưa khớp vào `parsed_intent` hay `f3_fallback_filters` (tránh phạt điểm ẩm thực và báo nới lỏng sai).
+- **Trích xuất `natural_query`:** Ánh xạ khu vực (`district`) và ẩm thực (`cuisine`) theo alias chuẩn hóa (gồm cả cách gọi hội thoại như `"quán Việt"`, `"đồ Việt"`, `"quán Nhật"`, `"quán chay"`, ...), tách ngày tương đối (`"ngày mai"`, `"cuối tuần"`), giờ, số khách và ngân sách tiếng Việt đầy đủ (`300k`, `300.000 đ/người`, `200.000 - 400.000đ`, `350,000 vnđ`, `500.000 đồng`); không gán nguyên câu mô tả chưa khớp vào `parsed_intent` hay `f3_fallback_filters` (tránh phạt điểm ẩm thực và báo nới lỏng sai).
 
 ## 3. Cơ chế Fallback & LLM tùy chọn
 
@@ -37,12 +37,13 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 
 - `GET /api/recommendations/options` — Trả danh sách khu vực, ẩm thực, tiện ích, dịp và biên ngân sách/sức chứa từ các quán đã duyệt.
 - `POST /api/recommendations` — Nhận `RecommendationRequestIn`, trả `RecommendationResponseOut` kèm `items[]` (thứ hạng, điểm, `score_breakdown`, `explanation`, `factual_badges`, `availability_snapshot`, `recommended_slot`) và `f3_fallback_filters`.
-- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA, cho phép nhập form + 1 câu mô tả, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách. Khi chuyển sang tìm kiếm F3 (`applyF3Fallback`), giao diện giữ nguyên ngày (`reserved_date`), giờ (`reserved_time`) và số khách đã chọn cùng bộ lọc gần nhất.
+- Frontend `apps/web/src/RecommenderModal.tsx` & `RecommenderResults.tsx` mở từ nút `✦ Trợ lý AI` / `.ai-fab` / thẻ CTA theo giao diện **một ô chat duy nhất** (`natural_query` + consent), không gửi ngày/giờ/số khách mặc định để tránh ghi đè ý định người dùng (vd: *"ngày mai"*). Giao diện hiển thị các pill tóm tắt `parsed_intent`, timeout client `20 s` (`RecommendationTimeoutError`) kèm nút **Thử lại**, bấm **Đặt bàn (`recommended_slot`)** để mở `BookingFlow` F5 đã điền sẵn ngày/giờ/số khách. Khi chuyển sang tìm kiếm F3 (`applyF3Fallback`), giao diện giữ nguyên ngày (`reserved_date`), giờ (`reserved_time`) và số khách đã chọn cùng bộ lọc gần nhất.
 - Có thể sử dụng thanh cuộn trong hộp trợ lý mà không đóng hộp hoặc mất dữ liệu đã nhập; bấm vùng nền bên ngoài, nút đóng hoặc Escape để đóng hộp.
 
 ## 5. Bộ dữ liệu đánh giá & Lệnh kiểm tra
 
 - Bộ dữ liệu đánh giá offline 30 kịch bản: `backend/app/fixtures/f9_eval_dataset.json` (kiểm chứng `0` quán chưa duyệt, `100%` factual grounding, `Precision@3 >= 0.85`, `p95 < 2.5s`, fallback `< 500ms`).
+- E2E `tests-e2e/f9-recommendations.spec.ts`: kiểm tra giao diện một ô chat kèm các pill `parsed_intent` cho câu Issue `#254` (`"quán Việt"`, `"Quận 1"`, `"4 người"`, `"19:00"`, `"ngày mai"`, `"300.000 đ/người"`), thông báo timeout `20 s` cùng nút **Thử lại**, chặn gửi câu rỗng mà không gọi API, và hiển thị danh sách theo luật với nhãn dự phòng khi API trả `explanation_mode = "rule_based_fallback"`.
 - Test cases PA5: [docs/test-cases/f9-recommendations.md](test-cases/f9-recommendations.md).
 
 ```bash
