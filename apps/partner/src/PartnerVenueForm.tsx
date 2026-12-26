@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import {
+  apiUrl,
   CUISINE_OPTIONS,
   HCMC_DISTRICT_OPTIONS,
   VENUE_REQUIRED_FIELD_LABELS,
@@ -62,6 +63,9 @@ export default function PartnerVenueForm({
   returnReason,
   form,
   saving,
+  uploading,
+  uploadError,
+  onUpload,
   onChange,
   onCancel,
   onSaveDraft,
@@ -72,6 +76,9 @@ export default function PartnerVenueForm({
   returnReason?: string
   form: VenueFormState
   saving: boolean
+  uploading: boolean
+  uploadError: string
+  onUpload: (file: File) => void
   onChange: (next: VenueFormState) => void
   onCancel: () => void
   onSaveDraft: (event: FormEvent<HTMLFormElement>) => void
@@ -246,21 +253,26 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <label className="promo-span-full">
-          Đường dẫn ảnh bìa (http(s):// hoặc /...) *
-          <input
-            value={form.cover_image}
-            onChange={(e) => onChange({ ...form, cover_image: e.target.value })}
-            placeholder="https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=900&q=85"
-            maxLength={500}
-          />
-        </label>
+        <div className="promo-span-full">
+          <label>
+            Ảnh bìa nhà hàng *
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (file) onUpload(file)
+              }} />
+          </label>
+          <p className="staff-subtitle">Chọn ảnh JPG, PNG hoặc WebP, tối đa 5 MB.</p>
+          {uploading && <p role="status">Đang tải ảnh lên…</p>}
+          {uploadError && <p className="reservation-error" role="alert">{uploadError}</p>}
+        </div>
 
         {safePreviewUrl && (
           <div className="promo-span-full onboard-preview-row">
             <img
               className="onboard-preview-img"
-              src={safePreviewUrl}
+              src={apiUrl(safePreviewUrl)}
               alt={form.name ? `Ảnh bìa ${form.name}` : 'Xem trước ảnh bìa nhà hàng'}
             />
             <span className="staff-subtitle">Xem trước ảnh bìa sẽ hiển thị với khách.</span>
