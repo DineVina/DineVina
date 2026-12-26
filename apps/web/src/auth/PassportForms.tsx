@@ -142,5 +142,5 @@ export function ForgotForm({ onSent, onBack }: { onSent: (email: string) => void
 }
 
 export function ResetSent({ email, onBack }: { email: string; onBack: () => void }) {
-  return <ResetLinkSent email={email} request={requestReset} onBack={onBack} />
+  return <ResetLinkSent email={email} request={requestReset} onBack={onBack} verificationHref="/xac-minh-email" />
 }

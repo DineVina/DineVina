@@ -215,7 +215,7 @@ export default function PartnerAuthPage({ onSignedIn }: { onSignedIn: (session: 
           </div>
           {view === 'forgot'
             ? <ForgotPasswordForm request={requestPartnerPasswordReset} onBack={signIn} onSent={(email) => { setSentTo(email); setView('sent') }} />
-            : <ResetLinkSent email={sentTo} request={requestPartnerPasswordReset} onBack={signIn} />}
+            : <ResetLinkSent email={sentTo} request={requestPartnerPasswordReset} onBack={signIn} verificationHref={`${getPortalUrl('web')}/xac-minh-email`} />}
         </section>
       )}
     </AuthSplitLayout>
