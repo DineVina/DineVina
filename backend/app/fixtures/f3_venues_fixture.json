@@ -28,7 +28,7 @@
       "amenities": [
         "Phòng riêng",
         "Chỗ đậu ô tô",
-        "Wi-Fi miễn phí",
+        "Wi-Fi",
         "Ghế trẻ em",
         "Có máy chiếu"
       ],
@@ -141,7 +141,7 @@
         "Phòng riêng",
         "Chỗ đậu ô tô",
         "Có máy chiếu",
-        "Wi-Fi miễn phí"
+        "Wi-Fi"
       ],
       "opening_hours": "10:30 - 23:00",
       "contact_phone": "028 3930 7788",
@@ -323,7 +323,7 @@
       "amenities": [
         "Phòng riêng",
         "Chỗ đậu ô tô",
-        "Wi-Fi miễn phí"
+        "Wi-Fi"
       ],
       "opening_hours": "11:00 - 22:30",
       "contact_phone": "028 3744 5566",
@@ -401,7 +401,7 @@
       "amenities": [
         "Bàn ngoài trời",
         "Phòng riêng",
-        "Wi-Fi miễn phí",
+        "Wi-Fi",
         "Ghế trẻ em"
       ],
       "opening_hours": "09:00 - 21:30",
@@ -496,7 +496,7 @@
         "Bàn ngoài trời",
         "Phòng riêng",
         "Chỗ đậu ô tô",
-        "Wi-Fi miễn phí"
+        "Wi-Fi"
       ],
       "opening_hours": "11:00 - 23:00",
       "contact_phone": "028 5411 2233",
@@ -575,7 +575,7 @@
         "Có máy chiếu",
         "Chỗ đậu ô tô",
         "Ghế trẻ em",
-        "Wi-Fi miễn phí"
+        "Wi-Fi"
       ],
       "opening_hours": "07:30 - 22:00",
       "contact_phone": "028 3829 4455",
@@ -650,7 +650,7 @@
         "https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=900&q=80"
       ],
       "amenities": [
-        "Wi-Fi miễn phí",
+        "Wi-Fi",
         "Ghế trẻ em"
       ],
       "opening_hours": "08:00 - 21:30",
@@ -724,7 +724,7 @@
       "cover_image": "",
       "gallery_images": [],
       "amenities": [
-        "Wi-Fi miễn phí"
+        "Wi-Fi"
       ],
       "opening_hours": "10:00 - 22:00",
       "contact_phone": "0900 000 001",

@@ -8,6 +8,13 @@ const ADMIN_URL = process.env.E2E_ADMIN_URL ?? 'http://127.0.0.1:5175'
 
 test.describe('F2 Venue Onboarding & Moderation Flow', () => {
   test('partner creates draft, fails submit if incomplete, submits full profile, admin returns with reason, partner fixes & resubmits, admin approves, customer sees in F3', async ({ page }, testInfo) => {
+    await page.route('**/api/venues/filters', async (route) => {
+      if (new URL(route.request().url()).port !== '5174') return route.continue()
+      const response = await route.fetch()
+      const data = await response.json()
+      data.amenities = [...new Set([...data.amenities, 'Hỗ trợ hội thảo'])]
+      await route.fulfill({ response, json: data })
+    })
     const suffix = randomUUID().slice(0, 6)
     const partnerId = `partner-f2-${suffix}`
     const venueV1 = `Nhà Hàng Cốm Xanh ${suffix}`
@@ -54,11 +61,24 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await page.getByLabel('Giá tối đa / khách (VNĐ) *').fill('450000')
     await page.getByLabel('Sức chứa tối đa (khách) *').fill('90')
     await expect(page.getByLabel('Nhãn khoảng giá (tự tạo nếu để trống)')).toHaveCount(0)
-    await page.getByLabel('Giờ mở cửa từ').fill('10:15')
-    await page.getByLabel('Giờ mở cửa đến').fill('09:30')
-    await page.getByRole('button', { name: 'Lưu & Gửi duyệt' }).click()
-    await expect(page.getByRole('alert')).toContainText('giờ kết thúc phải sau giờ bắt đầu')
-    await page.getByLabel('Giờ mở cửa đến').fill('22:30')
+    await page.getByLabel('Giờ mở cửa từ - giờ').selectOption('10')
+    await page.getByLabel('Giờ mở cửa từ - phút').selectOption('15')
+    await expect(page.getByLabel('Giờ mở cửa đến - giờ').locator('option[value="09"]')).toBeDisabled()
+    await page.getByLabel('Giờ mở cửa đến - giờ').selectOption('10')
+    await expect(page.getByLabel('Giờ mở cửa đến - phút').locator('option[value="15"]')).toBeDisabled()
+    await page.getByLabel('Giờ mở cửa đến - giờ').selectOption('22')
+    await page.getByLabel('Giờ mở cửa đến - phút').selectOption('30')
+    await page.getByLabel('Giờ mở cửa từ - giờ').selectOption('23')
+    await expect(page.getByLabel('Giờ mở cửa đến - giờ')).toHaveValue('')
+    await page.getByLabel('Giờ mở cửa từ - giờ').selectOption('10')
+    await page.getByLabel('Giờ mở cửa đến - giờ').selectOption('22')
+    await page.getByLabel('Giờ mở cửa đến - phút').selectOption('30')
+    await page.getByText('Chọn tiện ích', { exact: true }).click()
+    await expect(page.getByLabel('Wi-Fi', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Wi-Fi miễn phí', { exact: true })).toHaveCount(0)
+    await page.getByLabel('Phòng riêng', { exact: true }).check()
+    await page.getByLabel('Chỗ đậu ô tô', { exact: true }).check()
+    await page.getByLabel('Hỗ trợ hội thảo', { exact: true }).check()
     await page.getByLabel('Số điện thoại liên hệ *').fill('028 3822 7766')
     await page.getByLabel('Mô tả nhà hàng *').fill('Không gian ẩm thực Việt đương đại phục vụ gia đình và tiếp khách.')
     const coverUrl = '/api/venue-cover-images/0123456789abcdef0123456789abcdef.webp'
@@ -115,8 +135,14 @@ test.describe('F2 Venue Onboarding & Moderation Flow', () => {
     await testInfo.attach('f2-returned-with-reason', { path: returnedCardEvidence, contentType: 'image/png' })
 
     await returnedCard.getByRole('button', { name: 'Sửa hồ sơ' }).click()
-    await expect(page.getByLabel('Giờ mở cửa từ')).toHaveValue('10:15')
-    await expect(page.getByLabel('Giờ mở cửa đến')).toHaveValue('22:30')
+    await expect(page.getByLabel('Giờ mở cửa từ - giờ')).toHaveValue('10')
+    await expect(page.getByLabel('Giờ mở cửa từ - phút')).toHaveValue('15')
+    await expect(page.getByLabel('Giờ mở cửa đến - giờ')).toHaveValue('22')
+    await expect(page.getByLabel('Giờ mở cửa đến - phút')).toHaveValue('30')
+    await page.getByText('Đã chọn 3 tiện ích', { exact: true }).click()
+    await expect(page.getByLabel('Phòng riêng', { exact: true })).toBeChecked()
+    await expect(page.getByLabel('Chỗ đậu ô tô', { exact: true })).toBeChecked()
+    await expect(page.getByLabel('Hỗ trợ hội thảo', { exact: true })).toBeChecked()
     await page.getByLabel('Giá tối đa / khách (VNĐ) *').fill('500000')
     await page.getByLabel('Tên nhà hàng *').fill(venueV2)
     await page.getByLabel('Mô tả nhà hàng *').fill('Không gian Việt đương đại có phòng VIP 20 khách và âm thanh chuẩn.')

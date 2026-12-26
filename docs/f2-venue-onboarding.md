@@ -20,7 +20,7 @@ F2 mở rộng `venues` và bổ sung 2 bảng lịch sử trong PostgreSQL (`ba
    - Khi đối tác sửa một nhà hàng đã `approved`, bản nháp mới (`rev #n+1`) không làm mất dữ liệu đang hiển thị trên F3 cho tới khi Admin duyệt bản mới.
    - Các thao tác `PUT`, `submit`, `approve`, `return` kiểm tra `expected_revision` / `revision_id` (kèm `SELECT ... FOR UPDATE` trên PostgreSQL) và trả `409 REVISION_CONFLICT` nếu phiên bản đã cũ.
 
-Trong form hồ sơ, đối tác chọn giờ bắt đầu và kết thúc bằng hai ô giờ/phút; giờ kết thúc phải sau giờ bắt đầu trong cùng ngày. Giờ được lưu theo định dạng `HH:MM - HH:MM`. Giá hiển thị tự tạo từ giá tối thiểu và tối đa mỗi khi lưu hồ sơ; không cần nhập nhãn giá. Nếu hồ sơ cũ có giờ ở định dạng khác, form hiển thị giá trị cũ và yêu cầu chọn lại trước khi lưu.
+Trong form hồ sơ, đối tác chọn giờ bắt đầu và kết thúc bằng các danh sách cuộn riêng cho giờ và phút theo hệ 24 giờ, từ `00:00` đến `23:59`. Chỉ chọn được giờ kết thúc sau giờ bắt đầu trong cùng ngày; nếu đổi giờ bắt đầu sang bằng hoặc sau giờ kết thúc, cần chọn lại giờ kết thúc. Giờ được lưu theo định dạng `HH:MM - HH:MM`. Giá hiển thị tự tạo từ giá tối thiểu và tối đa mỗi khi lưu hồ sơ; không cần nhập nhãn giá. Nếu hồ sơ cũ có giờ ở định dạng khác, cần chọn lại giờ trước khi lưu.
 
 Form hồ sơ hỗ trợ chọn ảnh bìa JPG/PNG/WebP tối đa 5 MiB từ thiết bị; ảnh được tải lên kho RustFS qua backend, xem trước và giữ nguyên nếu upload thất bại. Xem [runbook ảnh bìa](../deployment/rustfs/README.md) về cấu hình và trạng thái triển khai.
 
@@ -56,3 +56,7 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ./scripts/frontend.sh build
 ./scripts/frontend.sh test:e2e
 ```
+
+Tiện ích được chọn nhiều mục từ `GET /api/venues/filters`, dựa trên các tiện ích đã chuẩn hóa của nhà hàng được duyệt; hồ sơ mới không tự chọn tiện ích. Khi sửa hồ sơ cũ, tiện ích ngoài danh sách vẫn hiển thị và được giữ lại cho đến khi đối tác bỏ chọn. Nếu không tải được danh sách, đối tác có thể thử tải lại; form không cho nhập tiện ích tự do.
+
+Các tên Wi-Fi cũ, bao gồm `Wi-Fi miễn phí` và `free_wifi`, được gộp thành `Wi-Fi` khi lưu và khi tìm kiếm. Migration `0011_normalize_wifi_amenities.sql` gộp dữ liệu hiện có trong nhà hàng và các phiên bản hồ sơ, giữ thứ tự và những tiện ích khác. Triển khai migration theo [hướng dẫn migration](../backend/migrations/README.md) trước khi kiểm tra dữ liệu PostgreSQL.

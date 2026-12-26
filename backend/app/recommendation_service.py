@@ -149,7 +149,7 @@ AMENITY_ALIASES: list[tuple[str, str, tuple[str, ...]]] = [
         ("bàn ngoài trời", "ngoài trời", "sân vườn", "rooftop", "gần sông", "outdoor seating"),
     ),
     ("projector", "Có máy chiếu", ("máy chiếu", "màn hình", "projector")),
-    ("wifi", "Wi-Fi miễn phí", ("wi-fi", "wifi")),
+    ("wifi", "Wi-Fi", ("wi-fi", "wifi", "free_wifi")),
     ("wheelchair", "Tiếp cận xe lăn", ("xe lăn", "wheelchair")),
 ]
 

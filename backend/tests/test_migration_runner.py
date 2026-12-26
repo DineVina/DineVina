@@ -256,3 +256,36 @@ def test_verification_upgrade_keeps_existing_accounts_active(db, tmp_path):
         assert apply_migrations(conn, VERSIONS) == 0
         assert inspect(conn).has_table('email_verification_tokens')
         assert conn.execute(text("SELECT status FROM users WHERE id = 'legacy-user'")).scalar_one() == 'active'
+
+
+def test_wifi_migration_normalizes_both_tables_and_is_idempotent(db):
+    from app.models import VenueModel, VenueRevisionModel
+    from sqlalchemy.orm import Session
+
+    with db.connect() as conn:
+        apply_migrations(conn)
+    with Session(db) as session:
+        venue = VenueModel(
+            id="wifi-test", name="Test", slug="wifi-test", address="A", district="D",
+            cuisine="C", price_range="P",
+            amenities=["Phòng riêng", "Wi-Fi miễn phí", "Wi-Fi", "Phòng riêng", "Free WiFi"],
+        )
+        venue.revisions = [VenueRevisionModel(
+            id="wifi-revision", venue_id="wifi-test", revision_number=1, name="Test",
+            amenities=["free_wifi", "Ghế trẻ em", "wifi", "Free Wi-Fi"],
+        )]
+        session.add(venue)
+        session.commit()
+
+    migration = (VERSIONS / "0011_normalize_wifi_amenities.sql").read_text(encoding="utf-8")
+    with db.begin() as conn:
+        conn.exec_driver_sql(migration)
+        conn.exec_driver_sql(migration)
+        venue_amenities = conn.execute(text(
+            "SELECT amenities FROM venues WHERE id = 'wifi-test'"
+        )).scalar_one()
+        revision_amenities = conn.execute(text(
+            "SELECT amenities FROM venue_revisions WHERE id = 'wifi-revision'"
+        )).scalar_one()
+    assert venue_amenities == ["Phòng riêng", "Wi-Fi", "Phòng riêng"]
+    assert revision_amenities == ["Wi-Fi", "Ghế trẻ em"]

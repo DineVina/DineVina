@@ -6,6 +6,8 @@ import {
   VENUE_REQUIRED_FIELD_LABELS,
 } from '@dinevina/shared'
 
+import { AmenitiesField, OpeningHoursFields } from './PartnerVenueFields'
+
 export type VenueFormState = {
   name: string
   tagline: string
@@ -213,24 +215,11 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <div className="onboard-opening-hours" role="group" aria-labelledby="onboard-hours-label">
-          <span id="onboard-hours-label">Giờ mở cửa *</span>
-          <div className="onboard-hours-row">
-            <label>
-              Từ
-              <input type="time" aria-label="Giờ mở cửa từ" value={openingTime}
-                onChange={(e) => onChange({ ...form, opening_hours: e.target.value || closingTime ? `${e.target.value} - ${closingTime}` : '' })} />
-            </label>
-            <label>
-              Đến
-              <input type="time" aria-label="Giờ mở cửa đến" value={closingTime}
-                onChange={(e) => onChange({ ...form, opening_hours: openingTime || e.target.value ? `${openingTime} - ${e.target.value}` : '' })} />
-            </label>
-          </div>
-          {form.opening_hours.trim() && !validOpeningHours(form.opening_hours) && (
-            <small>Chọn đầy đủ giờ; giờ kết thúc phải sau giờ bắt đầu trong cùng ngày. {openingTime || closingTime ? '' : `Giờ đã lưu: ${form.opening_hours}`}</small>
-          )}
-        </div>
+        <OpeningHoursFields
+          start={openingTime}
+          end={closingTime}
+          onChange={(start, end) => onChange({ ...form, opening_hours: start || end ? `${start} - ${end}` : '' })}
+        />
 
         <label>
           Số điện thoại liên hệ *
@@ -289,14 +278,7 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <label>
-          Tiện ích (ngăn cách bởi dấu phẩy)
-          <input
-            value={form.amenities_text}
-            onChange={(e) => onChange({ ...form, amenities_text: e.target.value })}
-            placeholder="Phòng riêng, Bãi đỗ xe, Ghế trẻ em"
-          />
-        </label>
+        <AmenitiesField value={form.amenities_text} onChange={(value) => onChange({ ...form, amenities_text: value })} />
       </div>
 
       <div className="modal-action-row">

@@ -109,9 +109,10 @@ def test_filter_options_deduplicate_bilingual_equivalents() -> None:
     assert a_map["air_conditioning"]["label_vi"] == "Điều hòa"
     assert a_map["air_conditioning"]["label_en"] == "Air Conditioning"
 
-    # Distinct concepts are NOT guessed to be equivalent
-    assert "free_wifi" in a_map
+    # Wi-Fi aliases share one option while unrelated amenities stay distinct.
+    assert "free_wifi" not in a_map
     assert "wifi" in a_map
+    assert a_map["wifi"]["label_vi"] == "Wi-Fi"
     assert "riverside" in a_map
 
     c_map = {item["value"]: item for item in meta["cuisine_options"]}
@@ -170,6 +171,7 @@ def test_cuisine_aliases_return_identical_results(aliases: tuple[str, ...]) -> N
         ("Ghế trẻ em", "Kid Friendly", "kid_friendly"),
         ("Điều hòa", "Air Conditioning", "air_conditioning"),
         ("Tiếp cận xe lăn", "Wheelchair Accessible", "wheelchair_accessible"),
+        ("Wi-Fi", "Wi-Fi miễn phí", "Free Wi-Fi", "free_wifi", "wifi"),
     ],
 )
 def test_amenity_aliases_return_identical_results(aliases: tuple[str, ...]) -> None:
@@ -213,7 +215,7 @@ def test_non_equivalent_and_district_boundary_rules() -> None:
     assert district_matches("District 1", "Quận 1") is True
     assert cuisine_matches("Street Food", "Vietnamese") is False
     assert cuisine_matches("Traditional", "Vietnamese") is False
-    assert amenity_matches(["Wi-Fi"], "Free Wi-Fi") is False
+    assert amenity_matches(["Wi-Fi"], "Free Wi-Fi") is True
     assert amenity_matches(["Gần sông"], "Outdoor Seating") is False
 
     # Compound cuisine filter requires both components
@@ -296,3 +298,12 @@ def test_vietnamese_filter_matches_legacy_english_data() -> None:
         assert {"Phòng riêng", "Private Room"}.issubset(private_room["aliases"])
     finally:
         _delete_temp_venue(venue_id)
+
+
+def test_venue_write_normalizes_and_deduplicates_wifi_aliases() -> None:
+    from app.schemas import VenueWriteIn
+
+    payload = VenueWriteIn(name="Wi-Fi test", amenities=[
+        "Wi-Fi miễn phí", "Free Wi-Fi", "Wi-Fi", "Phòng riêng",
+    ])
+    assert payload.amenities == ["Wi-Fi", "Phòng riêng"]
