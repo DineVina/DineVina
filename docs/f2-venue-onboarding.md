@@ -55,4 +55,4 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ./scripts/frontend.sh test:e2e
 ```
 
-Tiện ích được chọn nhiều mục từ danh mục chuẩn tương ứng bộ lọc nhà hàng; hồ sơ mới không tự chọn tiện ích. Khi sửa hồ sơ cũ, tiện ích ngoài danh mục vẫn hiển thị và được giữ lại cho đến khi đối tác bỏ chọn. Danh mục chọn trong `PartnerVenueFields.tsx` cần được đồng bộ với `AMENITY_TERMS` trong `backend/app/filter_taxonomy.py`.
+Tiện ích được chọn nhiều mục từ `GET /api/venues/filters`, dựa trên các tiện ích đã chuẩn hóa của nhà hàng được duyệt; hồ sơ mới không tự chọn tiện ích. Khi sửa hồ sơ cũ, tiện ích ngoài danh sách vẫn hiển thị và được giữ lại cho đến khi đối tác bỏ chọn. Nếu không tải được danh sách, đối tác có thể thử tải lại; form không cho nhập tiện ích tự do.
