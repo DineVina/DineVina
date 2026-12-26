@@ -12,7 +12,7 @@ type View = 'login' | 'register' | 'forgot' | 'sent'
 const HEADINGS: Record<Exclude<View, 'login'>, [string, string]> = {
   register: ['Tạo tài khoản', 'Đặt bàn nhanh hơn với thông tin đã lưu.'],
   forgot: ['Quên mật khẩu?', 'Nhận liên kết đặt lại mật khẩu qua email.'],
-  sent: ['Kiểm tra email của bạn', `Liên kết có hiệu lực trong ${RESET_TOKEN_TTL_MINUTES} phút.`],
+  sent: ['Kiểm tra email của bạn', `Liên kết đặt lại mật khẩu có hiệu lực trong ${RESET_TOKEN_TTL_MINUTES} phút.`],
 }
 
 const goHome = () => window.location.assign('/')

@@ -25,7 +25,7 @@ Tài liệu kỹ thuật cho hệ thống authentication thật của DineVina (
 | `POST` | `/api/auth/login` | Public | Đăng nhập bằng email hoặc SĐT Việt Nam + mật khẩu. Khóa tạm 15 phút sau 5 lần sai (`423 ACCOUNT_LOCKED`). Kiểm tra đúng cổng (`403 WRONG_PORTAL` ở web/partner; `401 INVALID_CREDENTIALS` chung ở admin). |
 | `GET` | `/api/auth/session` | Đã đăng nhập | Trả thông tin phiên hiện tại từ DB (`user_id`, `role`, `owned_venue_ids`, `email`, `full_name`, `phone`, `preferences`). |
 | `DELETE` | `/api/auth/session` | Public | Đăng xuất, xóa cookie `dinevina_session`. |
-| `POST` | `/api/auth/forgot-password` | Public | Luôn trả `200` (không lộ email có tồn tại hay không). Gửi email SMTP khi `PASSWORD_RESET_EMAIL_ENABLED=true`, ngược lại ghi log liên kết `/dat-lai-mat-khau?token=...` cho local demo. |
+| `POST` | `/api/auth/forgot-password` | Public | Luôn trả `200` (không lộ email có tồn tại hay không). Gửi email SMTP khi `PASSWORD_RESET_EMAIL_ENABLED=true`, còn khi tắt chỉ ghi thông báo đã tắt gửi email. |
 | `POST` | `/api/auth/reset-password` | Public | Đặt mật khẩu mới từ token dùng 1 lần, tăng `token_version` để thu hồi phiên cũ và mở khóa `locked_until`. |
 | `GET` | `/api/me` | Đã đăng nhập | Lấy hồ sơ người dùng đang đăng nhập. |
 | `PUT` | `/api/me` | Đã đăng nhập | Cập nhật `full_name`, `phone`, `preferences` (không cho phép sửa `role`, `status`, hay `owned_venue_ids`). |
@@ -84,3 +84,17 @@ VPS cần cấu hình `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` và `DINEVIN
   - `apps/web` và `apps/partner` tách riêng `EMAIL_TAKEN` (gắn lỗi dưới ô Email), `PHONE_TAKEN` (gắn lỗi dưới ô Số điện thoại / SĐT doanh nghiệp; hồ sơ khách trong `ProfileModal.tsx` cũng gắn lỗi trùng SĐT đúng trường), và `VERIFICATION_DELIVERY_FAILED` (`503`, hiển thị thông báo không gửi được email xác minh ở alert cấp form/banner thay vì gắn vào ô nhập lại mật khẩu hoặc báo lỗi lưu trữ).
   - `apps/web/src/auth/VerifyEmailPage.tsx` lưu tạm token từ `#token=...` trong bộ nhớ module trước khi xóa hash khỏi URL để không mất token khi `React.StrictMode` remount ở chế độ dev; khi mở trực tiếp `/xac-minh-email` không có token, trang hiển thị biểu mẫu gửi lại liên kết thay vì cảnh báo liên kết không hợp lệ.
   - Màn hình đăng nhập khách hàng (`CustomerLoginPage.tsx`, `PassportForms.tsx`) và đối tác (`PartnerAuthPage.tsx`) đều có liên kết **Gửi lại email xác minh** dẫn tới `/xac-minh-email`.
+
+### Phản hồi yêu cầu đặt lại mật khẩu (#255)
+
+`POST /api/auth/forgot-password` luôn trả cùng một phản hồi, nhưng xử lý theo trạng thái tài khoản:
+
+| Tài khoản | Xử lý | Log (mức WARNING, không kèm email) |
+| --- | --- | --- |
+| `active` | Gửi liên kết đặt lại mật khẩu | Chỉ có log khi gửi lỗi hoặc cờ gửi email đang tắt |
+| `pending_verification` | Gửi lại email xác minh, tối đa một lần mỗi phút | `Password reset skipped (reason=pending_verification).` |
+| Không có hoặc trạng thái khác | Không gửi gì | `Password reset skipped (reason=no_active_account).` |
+
+Người dùng chưa xác minh cần mở liên kết xác minh rồi bấm **Quên mật khẩu?** lại. Giao diện khách và đối tác nói rõ điều này thay vì khẳng định đã gửi thư, và không cho biết email nào có tài khoản.
+
+Khi điều tra lỗi gửi thật: xác định slot API đang phục vụ, đối chiếu log ở bảng trên, rồi kiểm tra `PASSWORD_RESET_EMAIL_ENABLED` và các biến `SMTP_*` trong container (chỉ xem có giá trị hay không). Thử bằng tài khoản đã xác minh có hộp thư thật.

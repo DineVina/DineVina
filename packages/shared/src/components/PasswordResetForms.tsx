@@ -5,7 +5,7 @@ import { authIcons } from '../assets/icons'
 import { validateEmail } from '../auth/authValidation'
 import AuthField from './AuthField'
 
-/** Returns an error message, or undefined when the reset link was sent. */
+/** Returns an error message, or undefined when the reset request was accepted. */
 export type ResetRequest = (email: string) => Promise<string | undefined>
 
 export function ForgotPasswordForm({ request, onSent, onBack }: { request: ResetRequest; onSent: (email: string) => void; onBack: () => void }) {
@@ -35,7 +35,12 @@ export function ForgotPasswordForm({ request, onSent, onBack }: { request: Reset
   )
 }
 
-export function ResetLinkSent({ email, request, onBack }: { email: string; request: ResetRequest; onBack: () => void }) {
+export function ResetLinkSent({ email, request, onBack, verificationHref }: {
+  email: string
+  request: ResetRequest
+  onBack: () => void
+  verificationHref: string
+}) {
   const [wait, setWait] = useState(60)
 
   useEffect(() => {
@@ -52,7 +57,8 @@ export function ResetLinkSent({ email, request, onBack }: { email: string; reque
   return (
     <div className="passport-body">
       <span className="passport-sent-icon" aria-hidden="true"><img src={authIcons.circleCheck} alt="" width={26} height={26} /></span>
-      <p className="auth-muted" role="status">Đã gửi liên kết đến {email}. Nếu chưa thấy, hãy kiểm tra hộp thư Spam/Quảng cáo.</p>
+      <p className="auth-muted" role="status">Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Tài khoản chưa xác minh sẽ nhận liên kết xác minh trước. Hãy kiểm tra cả mục Spam/Quảng cáo.</p>
+      <p className="auth-muted">Xác minh xong, hãy bấm Quên mật khẩu lại. Chưa nhận được thư xác minh? <a className="auth-link" href={verificationHref}>Gửi lại email xác minh</a></p>
       <button className="auth-submit" type="button" onClick={onBack}>Quay lại đăng nhập</button>
       {wait > 0
         ? <p className="auth-muted center">Chưa nhận được? Gửi lại sau {wait} giây</p>

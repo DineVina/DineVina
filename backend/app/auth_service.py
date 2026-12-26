@@ -26,7 +26,7 @@ from .constants import (
     SMTP_PORT,
     SMTP_TIMEOUT_SECONDS,
 )
-from .email_verification import describe_email_delivery_error
+from .email_verification import describe_email_delivery_error, resend_verification
 from .models import (
     PasswordResetTokenModel,
     UserModel,
@@ -542,7 +542,8 @@ def _build_reset_url(raw_token: str) -> str:
 
 def _send_password_reset_email(recipient: str, full_name: str, reset_url: str) -> None:
     if os.getenv("PASSWORD_RESET_EMAIL_ENABLED", "").strip().lower() != "true":
-        logger.info("Password reset email delivery is disabled.")
+        # Uvicorn leaves the root logger at WARNING, so INFO would never be seen.
+        logger.warning("Password reset email delivery is disabled.")
         return
     try:
         sender = os.environ["SMTP_FROM"]
@@ -574,6 +575,22 @@ def _is_postgresql(db: Session) -> bool:
     return db.bind is not None and db.bind.dialect.name == "postgresql"
 
 
+def _handle_reset_without_active_account(db: Session, email: str) -> None:
+    """Help unverified accounts recover without revealing account state.
+
+    A reset link cannot be used until the mailbox is verified, so send a new
+    verification link instead (resend_verification applies its own cooldown).
+    """
+    status = db.scalar(select(UserModel.status).where(UserModel.email == email))
+    pending = status == "pending_verification"
+    logger.warning(
+        "Password reset skipped (reason=%s).",
+        "pending_verification" if pending else "no_active_account",
+    )
+    if pending:
+        resend_verification(db, email)
+
+
 def request_password_reset(db: Session, email_raw: str) -> str | None:
     """Create a single-use password reset token if the account exists.
 
@@ -591,6 +608,7 @@ def request_password_reset(db: Session, email_raw: str) -> str | None:
         user_stmt = user_stmt.with_for_update()
     user = db.scalar(user_stmt)
     if user is None:
+        _handle_reset_without_active_account(db, email)
         return None
 
     now = datetime.now(UTC)

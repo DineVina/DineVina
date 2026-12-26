@@ -117,7 +117,7 @@ export default function ResetPasswordPage() {
       {view === 'sent' && (
         <section className="auth-card" aria-label="Kiểm tra email của bạn">
           <div className="auth-card-head"><h2>Kiểm tra email của bạn</h2></div>
-          <ResetLinkSent email={email} request={requestReset} onBack={goToLogin} />
+          <ResetLinkSent email={email} request={requestReset} onBack={goToLogin} verificationHref="/xac-minh-email" />
         </section>
       )}
     </AuthSplitLayout>
