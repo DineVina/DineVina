@@ -17,11 +17,22 @@ test.describe('F1 reset password from e-mailed link', () => {
     await expect(page.getByRole('heading', { name: 'Liên kết đã hết hạn' })).toBeVisible()
   })
 
+  test('forgot password does not claim an email was delivered', async ({ page }) => {
+    await page.goto(`${WEB_URL}/login/user`, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Quên mật khẩu?', exact: true }).click()
+    await page.getByLabel('Email', { exact: true }).fill('unregistered@example.test')
+    await page.getByRole('button', { name: 'Gửi liên kết đặt lại' }).click()
+
+    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký và tài khoản đang hoạt động')
+    await expect(page.getByRole('link', { name: 'Gửi lại email xác minh' })).toHaveAttribute('href', '/xac-minh-email')
+  })
+
   test('a link without a token offers to send a new one', async ({ page }) => {
     await page.goto(`${WEB_URL}/dat-lai-mat-khau`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { name: 'Liên kết đã hết hạn' })).toBeVisible()
     await page.getByLabel('Email', { exact: true }).fill('minhanh@dinevina.vn')
     await page.getByRole('button', { name: 'Gửi lại liên kết' }).click()
-    await expect(page.getByRole('status')).toContainText('Đã gửi liên kết đến minhanh@dinevina.vn')
+    await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký và tài khoản đang hoạt động')
+    await expect(page.getByRole('link', { name: 'Gửi lại email xác minh' })).toHaveAttribute('href', '/xac-minh-email')
   })
 })
