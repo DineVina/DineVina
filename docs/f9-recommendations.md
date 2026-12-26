@@ -43,6 +43,7 @@ Tài liệu mô tả kiến trúc, hợp đồng API, luật xếp hạng xác �
 ## 5. Bộ dữ liệu đánh giá & Lệnh kiểm tra
 
 - Bộ dữ liệu đánh giá offline 30 kịch bản: `backend/app/fixtures/f9_eval_dataset.json` (kiểm chứng `0` quán chưa duyệt, `100%` factual grounding, `Precision@3 >= 0.85`, `p95 < 2.5s`, fallback `< 500ms`).
+- E2E `tests-e2e/f9-recommendations.spec.ts`: kiểm tra giao diện một ô chat kèm các pill `parsed_intent` cho câu Issue `#254` (`"quán Việt"`, `"Quận 1"`, `"4 người"`, `"19:00"`, `"ngày mai"`, `"300.000 đ/người"`), thông báo timeout `20 s` cùng nút **Thử lại**, chặn gửi câu rỗng mà không gọi API, và hiển thị danh sách theo luật với nhãn dự phòng khi API trả `explanation_mode = "rule_based_fallback"`.
 - Test cases PA5: [docs/test-cases/f9-recommendations.md](test-cases/f9-recommendations.md).
 
 ```bash
