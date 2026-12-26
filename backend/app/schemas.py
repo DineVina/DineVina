@@ -529,6 +529,50 @@ class UserProfileUpdateIn(BaseModel):
     preferences: dict | None = None
 
 
+class RecommendationIntentContextIn(BaseModel):
+    party_size: StrictInt | None = Field(default=None, ge=1, le=MAX_RESERVATION_PARTY_SIZE)
+    reserved_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    reserved_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    district: str | None = Field(default=None, max_length=100)
+    cuisine: str | None = Field(default=None, max_length=120)
+    min_budget_vnd: StrictInt | None = Field(default=None, ge=0)
+    max_budget_vnd: StrictInt | None = Field(default=None, ge=0)
+    occasion: str | None = Field(default=None, max_length=120)
+    amenities: list[str] = Field(default_factory=list, max_length=12)
+    mandatory_amenities: list[str] = Field(default_factory=list, max_length=8)
+    dish_keywords: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator("district", "cuisine", "occasion", mode="before")
+    @classmethod
+    def _clean_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).strip().split())
+        return cleaned or None
+
+    @field_validator(
+        "amenities",
+        "mandatory_amenities",
+        "dish_keywords",
+        mode="before",
+    )
+    @classmethod
+    def _clean_string_list(cls, values: list[str] | None) -> list[str]:
+        if not values:
+            return []
+        result: list[str] = []
+        seen: set[str] = set()
+        for raw in values:
+            cleaned = " ".join(str(raw).strip().split())
+            if not cleaned:
+                continue
+            key = cleaned.casefold()
+            if key not in seen:
+                seen.add(key)
+                result.append(cleaned)
+        return result
+
+
 class RecommendationRequestIn(BaseModel):
     consent_granted: bool = False
     party_size: StrictInt | None = Field(default=None, ge=1, le=MAX_RESERVATION_PARTY_SIZE)
@@ -542,6 +586,7 @@ class RecommendationRequestIn(BaseModel):
     amenities: list[str] = Field(default_factory=list, max_length=12)
     mandatory_amenities: list[str] = Field(default_factory=list, max_length=8)
     natural_query: str | None = Field(default=None, max_length=400)
+    context: RecommendationIntentContextIn | None = None
     limit: StrictInt = Field(default=6, ge=1, le=20)
 
     @field_validator(

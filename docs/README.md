@@ -87,3 +87,5 @@ Các số ADR 0004, 0006 và 0008 đều có hai file; giữ nguyên tên để 
 | 0010 | [Availability scope and recovery](adr/0010-availability-scope-and-recovery.md) |
 | 0011 | [Customer withdrawal of pending reservation requests](adr/0011-pending-reservation-withdrawal.md) |
 | 0012 | [Notify both sides when a reservation request expires](adr/0012-reservation-expiry-notifications.md) |
+| 0013 | [F9 giao diện một ô chat, parse intent ưu tiên và lộ trình hybrid dense vector](adr/0013-f9-single-chat-intent-hybrid-recommender.md) |
+| 0014 | [F9 lịch sử hội thoại lưu cục bộ và cộng dồn ngữ cảnh có cấu trúc](adr/0014-f9-conversation-history.md) |

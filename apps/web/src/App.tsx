@@ -300,6 +300,7 @@ function App() {
       {assistantOpen && (
         <Suspense fallback={null}>
           <RecommenderModal
+            customerId={customerId}
             onClose={() => setAssistantOpen(false)}
             onBookItem={bookFromRecommendation}
             onInspectVenue={(venue) => { setAssistantOpen(false); openVenue(venue) }}
