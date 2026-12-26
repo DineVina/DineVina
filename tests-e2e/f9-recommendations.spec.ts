@@ -75,8 +75,8 @@ test.describe('F9 Explainable Restaurant Recommendation & Fallback', () => {
     const bookingDialog = page.getByRole('dialog', { name: 'Đặt bàn' })
     await expect(bookingDialog.getByRole('heading', { name: 'Nhà Hàng Việt Xưa Sài Gòn' })).toBeVisible()
     await expect(bookingDialog.getByRole('spinbutton', { name: 'Số khách' })).toHaveValue('4')
-    await bookingDialog.getByRole('button', { name: 'Tìm bàn' }).click()
-    await expect(bookingDialog.getByRole('heading', { name: 'Chọn khung giờ' })).toBeVisible()
+    await expect(bookingDialog.getByRole('heading', { name: 'Chọn ngày giờ' })).toBeVisible()
+    await expect(bookingDialog.getByRole('group', { name: 'Chọn giờ đến' })).toBeVisible()
     await bookingDialog.getByRole('button', { name: 'Đóng' }).click()
 
     // 4. Zero-match fallback (50 guests exceeds F7 per-slot cap) -> F3 manual filter handoff

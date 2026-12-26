@@ -27,22 +27,12 @@ function dateChoice(dialog: Locator) {
   return dialog.getByRole('button', { name: /^Ngày đến/ })
 }
 
-function timeChoice(dialog: Locator) {
-  return dialog.getByRole('button', { name: /^Giờ mong muốn/ })
-}
-
 async function selectFutureDate(dialog: Locator) {
   await dateChoice(dialog).click()
   const calendar = dialog.getByRole('region', { name: 'Lịch chọn ngày' })
   const day = calendar.getByRole('button', { name: futureDateLabel, exact: true })
   if (await day.count() === 0) await calendar.getByRole('button', { name: 'Tháng sau' }).click()
   await day.click()
-}
-
-async function selectPreferredTime(dialog: Locator) {
-  await timeChoice(dialog).click()
-  const picker = dialog.getByRole('region', { name: 'Chọn giờ mong muốn' })
-  await picker.getByRole('button', { name: '19:15', exact: true }).click()
 }
 
 async function signIn(page: Page, email: string) {
@@ -58,7 +48,7 @@ async function openGuestBooking(page: Page, venueName?: string) {
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
   await expect(dialog).toBeInViewport({ ratio: 0.95 })
   await selectFutureDate(dialog)
-  await dialog.getByRole('button', { name: 'Tìm bàn', exact: true }).click()
+  await expect(dateChoice(dialog)).toContainText(futureDateLabel)
   return dialog
 }
 
@@ -190,9 +180,13 @@ test('retry after a lost creation response reuses the key and the existing reser
 
 test('availability errors can be retried and conflicts show the API suggestions', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  let failed = false
   await page.route('**/api/venues/*/availability?*', async (route) => {
-    await route.fulfill({ status: 503, json: { detail: 'Temporary interruption' } })
-  }, { times: 1 })
+    if (!failed && new URL(route.request().url()).searchParams.get('date') === futureDate) {
+      failed = true
+      await route.fulfill({ status: 503, json: { detail: 'Temporary interruption' } })
+    } else await route.continue()
+  })
   const dialog = await openGuestBooking(page)
   await expect(dialog.getByRole('alert')).toContainText('Không tải được khung giờ.')
   await expect(dialog.getByRole('group', { name: 'Chọn giờ đến' })).toHaveCount(0)
@@ -239,16 +233,15 @@ test('booking search keeps the date, party size and preferred time when an SME h
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
   const originalVenue = await dialog.getByRole('heading', { level: 2 }).innerText()
   await expect(dialog.getByRole('combobox')).toHaveCount(0)
-  await expect(timeChoice(dialog)).toContainText('19:15')
+  await expect(dialog.getByRole('button', { name: /^Giờ mong muốn/ })).toHaveCount(0)
   await selectFutureDate(dialog)
   await dialog.getByRole('button', { name: 'Tăng số khách' }).click()
+  await page.route('**/api/venues/*/availability?*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('party_size') !== '4') return route.continue()
+    return route.fulfill({ json: { slots: [{ time: '19:00', status: 'Sold out', remaining_capacity: 0, is_blocked: false }] } })
+  })
   await dialog.getByRole('button', { name: 'Tăng số khách' }).click()
   await expect(dialog.getByLabel('Số khách', { exact: true })).toHaveValue('4')
-
-  await page.route('**/api/venues/*/availability?*', (route) => route.fulfill({
-    json: { slots: [{ time: '19:00', status: 'Sold out', remaining_capacity: 0, is_blocked: false }] },
-  }), { times: 1 })
-  await dialog.getByRole('button', { name: 'Tìm bàn' }).click()
   await expect(dialog.getByRole('status')).toContainText('Quán chưa có khung giờ phù hợp cho 4 khách')
   await expect(dialog.getByRole('button', { name: /19:00/ })).toBeDisabled()
   await dialog.getByRole('button', { name: 'Xem quán khác' }).click()
@@ -258,23 +251,26 @@ test('booking search keeps the date, party size and preferred time when an SME h
   await otherVenues.getByRole('button', { name: 'Đặt chỗ', exact: true }).first().click()
   await expect(dateChoice(dialog)).toContainText(futureDateLabel)
   await expect(dialog.getByLabel('Số khách', { exact: true })).toHaveValue('4')
-  await expect(timeChoice(dialog)).toContainText('19:15')
+  await expect(dialog.getByRole('heading', { name: 'Chọn ngày giờ' })).toBeVisible()
 })
 
 test('the nearest available time appears first and can be changed before signing in', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await page.getByLabel('Giờ mong muốn', { exact: true }).fill('19:15')
+  await page.getByRole('button', { name: 'Tìm bàn', exact: true }).click()
   await page.getByRole('button', { name: 'Đặt chỗ', exact: true }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Đặt bàn', exact: true })
-  await selectFutureDate(dialog)
-  await selectPreferredTime(dialog)
-  await page.route('**/api/venues/*/availability?*', (route) => route.fulfill({
+  await page.route('**/api/venues/*/availability?*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('date') !== futureDate) return route.continue()
+    return route.fulfill({
     json: { slots: [
       { time: '18:00', status: 'Available', remaining_capacity: 8, is_blocked: false },
       { time: '19:15', status: 'Available', remaining_capacity: 8, is_blocked: true },
       { time: '19:30', status: 'Available', remaining_capacity: 5, is_blocked: false },
     ] },
-  }), { times: 1 })
-  await dialog.getByRole('button', { name: 'Tìm bàn' }).click()
+    })
+  })
+  await selectFutureDate(dialog)
   await expect(dialog.getByRole('status')).toContainText('Khung 19:15 không khả dụng')
   const choices = dialog.getByRole('group', { name: 'Chọn giờ đến' })
   await expect(choices.getByRole('button').first()).toHaveText('19:30')

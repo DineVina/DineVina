@@ -2,42 +2,6 @@ import { useId, useRef, useState } from 'react'
 import { bookingDateLabel } from '@dinevina/shared'
 
 const weekdays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
-const minutesPerDay = 24 * 60
-
-function twoDigits(value: number) {
-  return String(value).padStart(2, '0')
-}
-
-function serviceTimeChoices(openingHours: string, selected: string) {
-  const choicesByHour = new Map<string, Set<string>>()
-  const [selectedHour, selectedMinute] = selected.split(':').map(Number)
-  const selectedTime = selectedHour * 60 + selectedMinute
-  const ranges = openingHours.matchAll(/(\d{1,2}):([0-5]\d)\s*[-–—]\s*(\d{1,2}):([0-5]\d)/g)
-
-  for (const [, openHour, openMinute, closeHour, closeMinute] of ranges) {
-    const start = Number(openHour) * 60 + Number(openMinute)
-    const close = Number(closeHour) * 60 + Number(closeMinute)
-    if (start >= minutesPerDay || close > minutesPerDay || start === close) continue
-
-    const end = close < start ? close + minutesPerDay : close
-    const times = new Set([start])
-    for (let time = Math.ceil(start / 15) * 15; time < end; time += 15) times.add(time)
-
-    const preferred = selectedTime < start ? selectedTime + minutesPerDay : selectedTime
-    if (preferred >= start && preferred < end) times.add(preferred)
-
-    for (const time of [...times].sort((left, right) => left - right)) {
-      const hour = twoDigits(Math.floor(time % minutesPerDay / 60))
-      const minute = twoDigits(time % 60)
-      const minutes = choicesByHour.get(hour) ?? new Set<string>()
-      minutes.add(minute)
-      choicesByHour.set(hour, minutes)
-    }
-  }
-
-  return [...choicesByHour].map(([hour, minutes]) => ({ hour, minutes: [...minutes].sort() }))
-}
-
 function monthStart(date: string) {
   return new Date(date.slice(0, 7) + '-01T00:00:00Z')
 }
@@ -88,47 +52,18 @@ function DateChoices({ selected, today, onSelect, id }: {
   )
 }
 
-function TimeChoices({ openingHours, selected, onSelect, id }: {
-  openingHours: string
-  selected: string
-  id: string
-  onSelect: (time: string) => void
-}) {
-  const times = serviceTimeChoices(openingHours, selected).flatMap(({ hour, minutes }) =>
-    minutes.map((minute) => `${hour}:${minute}`),
-  )
-
-  return (
-    <section id={id} className="booking-picker" aria-label="Chọn giờ mong muốn">
-      {times.length ? (
-        <div className="booking-hours" role="group" aria-label="Giờ mong muốn">
-          {times.map((time) => (
-            <button type="button" key={time} className="booking-picker-choice"
-              aria-pressed={selected === time} onClick={() => onSelect(time)}>{time}</button>
-          ))}
-        </div>
-      ) : <p>Quán chưa công bố giờ mở cửa. Bạn vẫn có thể kiểm tra các khung giờ đặt bàn.</p>}
-    </section>
-  )
-}
-
-export default function BookingCriteriaFields({ date, today, openingHours, preferredTime, guests, capacity, onDate, onTime, onGuests }: {
+export default function BookingCriteriaFields({ date, today, guests, capacity, onDate, onGuests }: {
   date: string
   today: string
-  openingHours: string
-  preferredTime: string
   guests: string
   capacity: number
   onDate: (date: string) => void
-  onTime: (time: string) => void
   onGuests: (guests: string) => void
 }) {
-  const [picker, setPicker] = useState<'date' | 'time' | null>(null)
+  const [picker, setPicker] = useState<'date' | null>(null)
   const dateButton = useRef<HTMLButtonElement>(null)
-  const timeButton = useRef<HTMLButtonElement>(null)
   const inputId = useId()
   const datePanel = useId()
-  const timePanel = useId()
   const guestCount = Number(guests)
   const displayDate = date === today ? `Hôm nay, ${bookingDateLabel(date)}` : bookingDateLabel(date)
 
@@ -143,22 +78,11 @@ export default function BookingCriteriaFields({ date, today, openingHours, prefe
         aria-controls={picker === 'date' ? datePanel : undefined} onClick={() => setPicker(picker === 'date' ? null : 'date')}>
         <span>Ngày đến</span><b>{displayDate}</b><span className="booking-choice-arrow" aria-hidden="true">›</span>
       </button>
-      <button className="booking-choice-card" type="button" ref={timeButton} aria-expanded={picker === 'time'}
-        aria-controls={picker === 'time' ? timePanel : undefined} onClick={() => setPicker(picker === 'time' ? null : 'time')}>
-        <span>Giờ mong muốn (tùy chọn)</span><b>{preferredTime || 'Chọn giờ'}</b><span className="booking-choice-arrow" aria-hidden="true">›</span>
-      </button>
       {picker === 'date' && (
         <DateChoices id={datePanel} selected={date} today={today} onSelect={(selection) => {
           onDate(selection)
           setPicker(null)
           dateButton.current?.focus()
-        }} />
-      )}
-      {picker === 'time' && (
-        <TimeChoices id={timePanel} openingHours={openingHours} selected={preferredTime} onSelect={(selection) => {
-          onTime(selection)
-          setPicker(null)
-          timeButton.current?.focus()
         }} />
       )}
       <div className="booking-party">
