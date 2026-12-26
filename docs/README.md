@@ -24,6 +24,7 @@ Thêm file Markdown mới bằng `git add` bình thường, rồi bổ sung mộ
 - [Suspended Moderation State Invariants (F2 & F8)](moderation-suspended-state-invariants.md)
 - [Luồng tích hợp PA4 sau đồng bộ `dev`](pa4-integrated-flows.md)
 - [Hằng số dùng chung trong DineVina (#195)](shared-constants.md)
+- [Giảm round trip truy vấn backend](backend-query-round-trips.md)
 
 ### Tính năng F1–F9
 

@@ -24,7 +24,16 @@ def build_engine(db_url: str | None = None) -> Engine:
         )
     return create_engine(
         target_url,
-        pool_pre_ping=True,
+        pool_pre_ping=False,
+        pool_recycle=300,
+        pool_size=10,
+        max_overflow=20,
+        connect_args={
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
         future=True,
     )
 
