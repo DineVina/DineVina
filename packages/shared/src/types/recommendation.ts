@@ -1,5 +1,19 @@
 import type { ApiVenueSummary } from './venue'
 
+export type RecommendationIntentContext = {
+  party_size?: number
+  reserved_date?: string
+  reserved_time?: string | null
+  district?: string | null
+  cuisine?: string | null
+  min_budget_vnd?: number | null
+  max_budget_vnd?: number | null
+  occasion?: string | null
+  amenities?: string[]
+  mandatory_amenities?: string[]
+  dish_keywords?: string[]
+}
+
 export type RecommendationRequest = {
   consent_granted: boolean
   party_size?: number
@@ -13,6 +27,7 @@ export type RecommendationRequest = {
   amenities?: string[]
   mandatory_amenities?: string[]
   natural_query?: string
+  context?: RecommendationIntentContext | null
   limit?: number
 }
 

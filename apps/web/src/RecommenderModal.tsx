@@ -1,25 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  RecommendationApiError,
-  RecommendationTimeoutError,
-  ReservationDialog,
-  fetchRecommendations,
-} from '@dinevina/shared'
+import { ReservationDialog } from '@dinevina/shared'
 import type {
   RecommendationF3Fallback,
   RecommendationItem,
-  RecommendationResponse,
   Venue,
 } from '@dinevina/shared'
-import RecommenderResults from './RecommenderResults'
+import RecommenderMessage from './RecommenderMessage'
+import { QUICK_PROMPTS } from './recommenderFallback'
+import { useRecommenderConversation } from './useRecommenderConversation'
 
 export default function RecommenderModal({
+  customerId = '',
   onClose,
   onBookItem,
   onInspectVenue,
   onApplyF3Fallback,
 }: {
+  customerId?: string
   onClose: () => void
   onBookItem: (item: RecommendationItem, date: string, partySize: number) => void
   onInspectVenue: (venue: Venue) => void
@@ -28,74 +26,64 @@ export default function RecommenderModal({
     criteria?: { date?: string; preferredTime?: string },
   ) => void
 }) {
-  const [naturalQuery, setNaturalQuery] = useState('')
-  const [consentGranted, setConsentGranted] = useState(true)
-  const [loading, setLoading] = useState(false)
-  const [errorMessage, setErrorMessage] = useState('')
-  const [isTimeoutError, setIsTimeoutError] = useState(false)
-  const [response, setResponse] = useState<RecommendationResponse | null>(null)
-  const requestController = useRef<AbortController | null>(null)
+  const [draft, setDraft] = useState('')
+  const threadRef = useRef<HTMLDivElement | null>(null)
+  const {
+    messages,
+    activeContext,
+    latestResponse,
+    loading,
+    inputError,
+    consentGranted,
+    changeConsent,
+    sendMessage,
+    retryMessage,
+    clearConversation,
+  } = useRecommenderConversation(customerId)
 
   useEffect(() => {
-    return () => {
-      requestController.current?.abort()
-    }
-  }, [])
-
-  async function runRecommendation(override?: { query?: string; time?: string; date?: string }) {
-    if (loading) return
-    const query = (override?.query ?? naturalQuery).trim()
-    if (!query) {
-      setErrorMessage('Hãy mô tả nhu cầu của bạn (VD: khu vực, món ăn, số người, giờ hoặc ngân sách).')
-      setIsTimeoutError(false)
-      return
-    }
-    if (!consentGranted) {
-      setErrorMessage(
-        'Vui lòng tích đồng ý xử lý sở thích phiên để nhận gợi ý, hoặc chuyển sang bộ lọc tìm kiếm.',
-      )
-      setIsTimeoutError(false)
-      return
-    }
-
-    requestController.current?.abort()
-    const controller = new AbortController()
-    requestController.current = controller
-    setLoading(true)
-    setErrorMessage('')
-    setIsTimeoutError(false)
-    try {
-      const data = await fetchRecommendations(
-        {
-          consent_granted: true,
-          natural_query: query,
-          reserved_time: override?.time,
-          reserved_date: override?.date,
-          limit: 6,
-        },
-        controller.signal,
-      )
-      if (!controller.signal.aborted) setResponse(data)
-    } catch (error) {
-      if (controller.signal.aborted) return
-      if (error instanceof RecommendationTimeoutError) {
-        setErrorMessage(error.message)
-        setIsTimeoutError(true)
-      } else if (error instanceof RecommendationApiError) {
-        setErrorMessage(error.message)
-      } else {
-        setErrorMessage(
-          'Dịch vụ gợi ý gặp sự cố kết nối. Bạn có thể chuyển sang tìm kiếm bằng bộ lọc thủ công.',
-        )
-      }
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
-  }
+    const node = threadRef.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [messages])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void runRecommendation()
+    if (sendMessage(draft)) setDraft('')
+  }
+
+  function submitQuickPrompt(prompt: string) {
+    if (sendMessage(prompt)) setDraft('')
+  }
+
+  function selectSuggestedTime(slotTime: string) {
+    sendMessage(`Lúc ${slotTime}`)
+  }
+
+  function handleF3Fallback() {
+    let latestQuery = draft.trim()
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index]
+      if (message.role === 'user') {
+        latestQuery = message.text
+        break
+      }
+    }
+    const filters: RecommendationF3Fallback = latestResponse?.f3_fallback_filters ?? {
+      q: latestQuery || null,
+      district: null,
+      cuisine: null,
+      min_budget: null,
+      max_budget: null,
+      party_size: 2,
+      amenity: null,
+    }
+    const intent = latestResponse?.parsed_intent ?? activeContext
+    onApplyF3Fallback(
+      filters,
+      intent
+        ? { date: intent.reserved_date, preferredTime: intent.reserved_time ?? '' }
+        : undefined,
+    )
   }
 
   return (
@@ -106,19 +94,80 @@ export default function RecommenderModal({
       onClose={onClose}
     >
       <header className="feature-modal-header recommender-chat-header">
-        <p className="eyebrow">Dine AI</p>
-        <h2>Trợ lý chọn quán đúng gu</h2>
+        <div className="recommender-header-row">
+          <div>
+            <p className="eyebrow">Dine AI</p>
+            <h2>Trợ lý chọn quán đúng gu</h2>
+          </div>
+          <button
+            type="button"
+            className="outline-button small recommender-clear-button"
+            onClick={clearConversation}
+            disabled={messages.length === 0}
+          >
+            Xóa cuộc trò chuyện
+          </button>
+        </div>
       </header>
 
       <div className="feature-modal-body recommender-body">
-        <form className="recommender-form" onSubmit={handleSubmit}>
+        {messages.length === 0 ? (
+          <section className="recommender-welcome" aria-label="Bắt đầu trò chuyện với Dine AI">
+            <p className="recommender-welcome-title">Xin chào! Mình là Dine AI.</p>
+            <p>
+              Mô tả khu vực, món ăn, số người, giờ và ngân sách để nhận gợi ý từ nhà hàng đã
+              duyệt. Bạn có thể nhắn tiếp để đổi tiêu chí, ví dụ “đổi sang Quận 3” hoặc “dưới
+              200k thôi”.
+            </p>
+            <div
+              className="recommender-quick-chips"
+              role="group"
+              aria-label="Gợi ý câu hỏi mẫu"
+            >
+              {QUICK_PROMPTS.slice(0, 3).map((prompt) => (
+                <button
+                  type="button"
+                  key={prompt}
+                  className="outline-button small"
+                  disabled={loading}
+                  onClick={() => submitQuickPrompt(prompt)}
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <div
+            className="recommender-thread"
+            ref={threadRef}
+            role="log"
+            aria-live="polite"
+            aria-label="Cuộc trò chuyện với Dine AI"
+          >
+            {messages.map((message) => (
+              <RecommenderMessage
+                key={message.id}
+                message={message}
+                loading={loading}
+                onRetry={retryMessage}
+                onBookItem={onBookItem}
+                onInspectVenue={onInspectVenue}
+                onSelectSuggestedTime={selectSuggestedTime}
+                onApplyF3Fallback={onApplyF3Fallback}
+              />
+            ))}
+          </div>
+        )}
+
+        <form className="recommender-form recommender-composer" onSubmit={handleSubmit}>
           <div className="recommender-chat-bar">
             <input
               type="text"
               aria-label="Bạn muốn ăn gì hôm nay?"
               maxLength={400}
-              value={naturalQuery}
-              onChange={(event) => setNaturalQuery(event.target.value)}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
               placeholder="Tìm quán Việt ở Quận 1 cho 4 người lúc 19:00 ngày mai, dưới 300k..."
             />
             <button type="submit" className="primary-button" disabled={loading}>
@@ -130,77 +179,31 @@ export default function RecommenderModal({
             <label className="recommender-checkbox recommender-consent-inline">
               <input
                 type="checkbox"
-                aria-label="Tôi đồng ý để DineVina xử lý nội dung câu hỏi trong phiên hiện tại"
+                aria-label="Tôi đồng ý để DineVina xử lý nội dung câu hỏi trong phiên hiện tại; lịch sử chỉ lưu trên thiết bị này"
                 checked={consentGranted}
-                onChange={(event) => {
-                  setConsentGranted(event.target.checked)
-                  if (event.target.checked) {
-                    setErrorMessage('')
-                    setIsTimeoutError(false)
-                  }
-                }}
+                onChange={(event) => changeConsent(event.target.checked)}
               />
-              <span>Đồng ý xử lý trong phiên (không lưu lịch sử)</span>
+              <span>
+                Đồng ý xử lý trong phiên · Lịch sử chỉ lưu trên thiết bị này và có thể xóa bất
+                cứ lúc nào
+              </span>
             </label>
 
             <button
               type="button"
               className="recommender-text-link"
-              onClick={() =>
-                onApplyF3Fallback(
-                  response?.f3_fallback_filters ?? {
-                    q: naturalQuery.trim() || null,
-                    district: null,
-                    cuisine: null,
-                    min_budget: null,
-                    max_budget: null,
-                    party_size: 2,
-                    amenity: null,
-                  },
-                  response
-                    ? {
-                        date: response.parsed_intent.reserved_date,
-                        preferredTime: response.parsed_intent.reserved_time ?? '',
-                      }
-                    : undefined,
-                )
-              }
+              onClick={handleF3Fallback}
             >
               Dùng bộ lọc thông thường
             </button>
           </div>
 
-          {errorMessage && (
+          {inputError && (
             <div className="reservation-error" role="alert">
-              <p>{errorMessage}</p>
-              {isTimeoutError && (
-                <button
-                  type="button"
-                  className="outline-button small"
-                  onClick={() => void runRecommendation()}
-                >
-                  Thử lại
-                </button>
-              )}
+              <p>{inputError}</p>
             </div>
           )}
         </form>
-
-        {response && (
-          <RecommenderResults
-            response={response}
-            loading={loading}
-            onBookItem={onBookItem}
-            onInspectVenue={onInspectVenue}
-            onSelectSuggestedTime={(slotTime) => {
-              void runRecommendation({
-                time: slotTime,
-                date: response.parsed_intent.reserved_date,
-              })
-            }}
-            onApplyF3Fallback={onApplyF3Fallback}
-          />
-        )}
       </div>
     </ReservationDialog>
   )
