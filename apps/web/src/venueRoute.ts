@@ -30,12 +30,16 @@ function routeFromLocation(): VenueRoute | null {
 export function useVenueRoute() {
   const [route, setRoute] = useState<VenueRoute | null>(routeFromLocation)
   const homeScroll = useRef(0)
+  const onVenuePage = useRef(route !== null)
 
   useEffect(() => {
     const onPopState = () => {
       const next = routeFromLocation()
+      const leavingVenue = onVenuePage.current && !next
+      onVenuePage.current = next !== null
       setRoute(next)
-      if (!next) window.requestAnimationFrame(() => window.scrollTo(0, homeScroll.current))
+      // Bấm link #section trên trang chủ cũng phát popstate; khi đó để trình duyệt tự cuộn tới section.
+      if (leavingVenue) window.requestAnimationFrame(() => window.scrollTo(0, homeScroll.current))
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -45,6 +49,7 @@ export function useVenueRoute() {
     if (!routeFromLocation()) homeScroll.current = window.scrollY
     const search = tab === 'offers' ? '?tab=uu-dai' : ''
     window.history.pushState({ venueId: String(venue.id) }, '', venuePath(venue.id) + search)
+    onVenuePage.current = true
     setRoute({ id: String(venue.id), venue, tab })
     window.scrollTo(0, 0)
   }, [])
@@ -55,9 +60,26 @@ export function useVenueRoute() {
       return
     }
     window.history.pushState(null, '', '/')
+    onVenuePage.current = false
     setRoute(null)
     window.scrollTo(0, 0)
   }, [])
 
   return { venueRoute: route, openVenue, leaveVenue }
+}
+
+/**
+ * Mở trang chủ bằng link có #section (vd. từ trang Giới thiệu): lúc trình duyệt tìm section thì React chưa dựng xong,
+ * nên cuộn lại một lần khi danh sách nhà hàng đã tải và chiều cao trang đã ổn định.
+ */
+export function useInitialHashScroll(ready: boolean) {
+  const done = useRef(false)
+
+  useEffect(() => {
+    if (!ready || done.current) return
+    done.current = true
+    // Đã cuộn rồi (khách tự cuộn, hoặc trình duyệt khôi phục vị trí khi tải lại trang) thì giữ nguyên.
+    if (!window.location.hash || window.scrollY > 0) return
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+  }, [ready])
 }
