@@ -23,14 +23,14 @@ riêng chi tiết nhà hàng đổi từ popup sang trang riêng cho đúng Figm
 | --- | --- |
 | Token | Màu, font (Be Vietnam Pro, Phudu cho tiêu đề in hoa, Playfair Display cho dòng nhấn ở hero), bo góc, đổ bóng theo biến của Figma. Nằm ở đầu `apps/web/src/customer-v2.css`. |
 | Header | Gạch đỏ dưới mục đang chọn, nút Trợ lý AI dạng chữ. Khi đã đăng nhập, nút tài khoản thành dạng thẻ trắng. |
-| Hero | Bộ lọc ("Lọc nhanh") gắn liền dưới thanh tìm kiếm, gồm giá, ưu đãi, tiện ích và sắp xếp. Giờ mong muốn được chuyển sang form đặt bàn sau khi bấm "Tìm bàn" và chọn nhà hàng; danh sách chưa được lọc theo giờ còn chỗ. |
+| Hero | Bộ lọc ("Lọc nhanh") gắn liền dưới thanh tìm kiếm, gồm giá, ưu đãi, tiện ích và sắp xếp. Giờ mong muốn sau khi bấm "Tìm bàn" được dùng để ưu tiên các khung giờ gần nhất tại nhà hàng; danh sách chưa được lọc theo giờ còn chỗ. |
 | Banner | Banner ưu đãi và Dine AI có ảnh, tiêu đề in hoa. |
 | Thẻ nhà hàng | Ảnh bo góc lớn, điểm đánh giá trên ảnh, tên in hoa, hàng giá, tiện ích, lý do phù hợp và hai nút ở cuối thẻ. |
 | Phân trang danh sách nhà hàng | Nút "Trang trước"/"Trang sau" dạng viên thuốc trắng có mũi tên, số trang ở giữa, căn giữa dưới lưới quán. Màn ≤ 520px: số trang lên một hàng, hai nút chia đôi bề ngang. |
 | Ưu đãi đang có hiệu lực | Thẻ chỉ còn ảnh, mức giảm, quán, tiêu đề (tối đa 2 dòng) và hạn dùng. Mô tả và điều kiện xem trong trang nhà hàng: bấm "Xem nhà hàng" mở thẳng tab Ưu đãi. |
 | Đặt tiệc / Đối tác / Footer | Bố cục ảnh + nội dung, ba bước có số lớn, thẻ đối tác nền kem với nút đỏ. Footer xem mục dưới. |
 | Trang chi tiết nhà hàng | Breadcrumb, tiêu đề 40px, dòng đánh giá/ẩm thực/địa chỉ/giá, ảnh lớn kèm tối đa 4 ảnh món (nếu có), tab Tổng quan/Ưu đãi/Thực đơn/Đánh giá, thẻ thông tin có icon, tiện ích, món đặc trưng, chính sách đặt bàn (từ hằng số dùng chung) và thẻ "Đặt bàn" dính bên phải. Bấm "Đặt bàn" mở popup đặt bàn như trước. |
-| Popup đặt bàn | Thanh tiến trình 3 bước, ô khung giờ 4 cột (giờ đã qua hoặc hết chỗ có gạch ngang). |
+| Popup đặt bàn | Thanh tiến trình 2 bước: chọn ngày, số khách và giờ còn chỗ, sau đó nhập thông tin đặt bàn; ô khung giờ 4 cột (giờ đã qua hoặc hết chỗ có gạch ngang). |
 | Popup tài khoản | Tab Đăng nhập/Đăng ký dạng nút bo tròn ở đầu popup. |
 | Lịch của tôi | Menu bên trái (Đặt bàn, Sự kiện), danh sách đặt bàn dạng thẻ, nhãn trạng thái có chấm màu. |
 | Form đặt tiệc | Ô nhập trắng 44px, nhóm trường trong khung bo góc. |

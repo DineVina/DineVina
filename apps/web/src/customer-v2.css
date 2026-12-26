@@ -656,3 +656,7 @@ body { background: var(--page, var(--v2-paper)); color: var(--v2-ink); }
   .site-header:has(.workspace-button) > .brand { font-size: 1rem; }
   .header-actions:has(.workspace-button) { gap: 2px; }
 }
+
+.booking-criteria-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.booking-criteria-fields .booking-party { grid-column: auto; }
+@media (max-width: 520px) { .booking-criteria-fields { grid-template-columns: minmax(0, 1fr); } }

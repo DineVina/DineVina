@@ -18,7 +18,7 @@ type Availability =
   | { status: 'ready'; slots: AvailabilitySlot[] }
   | { status: 'error'; message: string }
 
-const steps = ['Thông tin buổi ăn', 'Chọn khung giờ', 'Thông tin đặt bàn']
+const steps = ['Chọn ngày giờ', 'Thông tin đặt bàn']
 
 function BookingSummary({ criteria, time }: { criteria: BookingCriteria; time?: string }) {
   return (
@@ -50,7 +50,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const initialPartySize = Math.min(maximumPartySize, Math.max(1, initialCriteria?.partySize ?? Math.min(2, maximumPartySize)))
   const [date, setDate] = useState(initialCriteria?.date && initialCriteria.date >= today ? initialCriteria.date : today)
   const [guests, setGuests] = useState(String(initialPartySize))
-  const [preferredTime, setPreferredTime] = useState(initialCriteria?.preferredTime ?? '')
+  const preferredTime = initialCriteria?.preferredTime ?? ''
   const [query, setQuery] = useState<BookingCriteria | null>(null)
   const [availability, setAvailability] = useState<Availability>({ status: 'idle' })
   const [time, setTime] = useState('')
@@ -68,7 +68,7 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   const stepHeading = useRef<HTMLHeadingElement>(null)
 
   const isDemo = demoSlots !== undefined
-  const step = time && query ? 3 : query ? 2 : 1
+  const step = time && query ? 2 : 1
   const slots = availability.status === 'ready' ? availability.slots : []
   const bookable = slots.filter(isBookable)
   const unavailablePreference = Boolean(query?.preferredTime && !bookable.some((slot) => slot.time === query.preferredTime))
@@ -76,6 +76,20 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
   useEffect(() => {
     if (visible && step > 1) stepHeading.current?.focus()
   }, [step, visible])
+
+  useEffect(() => {
+    const partySize = Number(guests)
+    setTime('')
+    setSuggestions([])
+    setErrorMessage('')
+    if (!date || date < todayInVietnam() || !Number.isInteger(partySize) || partySize < 1 || partySize > maximumPartySize) {
+      setQuery(null)
+      setAvailability({ status: 'idle' })
+      return
+    }
+    setAvailability({ status: 'loading' })
+    setQuery({ date, partySize, preferredTime })
+  }, [date, guests, maximumPartySize, preferredTime])
 
   useEffect(() => {
     if (!query) return
@@ -96,25 +110,10 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
     return () => controller.abort()
   }, [query, venue.id, demoSlots])
 
-  function editCriteria() {
-    setQuery(null)
-    setAvailability({ status: 'idle' })
-    chooseTime('')
-  }
-
-  function search(criteria: BookingCriteria) {
+  function retryAvailability() {
+    if (!query) return
     setAvailability({ status: 'loading' })
-    chooseTime('')
-    setQuery(criteria)
-  }
-
-  function lookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (date < todayInVietnam()) {
-      setErrorMessage('Vui lòng chọn ngày chưa qua.')
-      return
-    }
-    search({ date, partySize: Number(guests), preferredTime })
+    setQuery({ ...query })
   }
 
   function chooseTime(nextTime: string) {
@@ -239,47 +238,27 @@ export default function BookingModal({ venue, initialCriteria, customer, signedI
               </ol>
 
               {step === 1 && (
-                <form onSubmit={lookup}>
-                  <fieldset className="reservation-fields">
-                    <legend>Bạn muốn đến khi nào?</legend>
-                    <BookingCriteriaFields
-                      date={date}
-                      today={today}
-                      openingHours={venue.hours}
-                      preferredTime={preferredTime}
-                      guests={guests}
-                      capacity={maximumPartySize}
-                      onDate={setDate}
-                      onTime={setPreferredTime}
-                      onGuests={setGuests}
-                    />
-                    {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
-                    <button className="primary-button full" type="submit">Tìm bàn</button>
-                  </fieldset>
-                </form>
-              )}
-
-              {step === 2 && query && (
                 <section className="booking-step-content" aria-busy={availability.status === 'loading'}>
-                  <h3 ref={stepHeading} tabIndex={-1}>Chọn khung giờ</h3>
-                  <BookingSummary criteria={query} />
+                  <h3>Chọn ngày giờ</h3>
+                  <BookingCriteriaFields date={date} today={today} guests={guests} capacity={maximumPartySize}
+                    onDate={setDate} onGuests={setGuests} />
+                  {availability.status === 'idle' && <p role="status">Chọn ngày hợp lệ và số khách từ 1 đến {maximumPartySize}.</p>}
                   {availability.status === 'loading' && <p role="status">Đang kiểm tra chỗ trống…</p>}
                   {availability.status === 'error' && <p className="reservation-error" role="alert">{availability.message}</p>}
                   {errorMessage && <p className="reservation-error" role="alert">{errorMessage}</p>}
-                  {availability.status === 'ready' && (
+                  {availability.status === 'ready' && query && (
                     <BookingSlotPicker criteria={query} slots={slots} suggestions={suggestions} isDemo={isDemo} onChoose={chooseTime} />
                   )}
                   <div className="reservation-options booking-step-actions">
-                    <button type="button" className="outline-button" onClick={editCriteria}>Đổi ngày, giờ hoặc số khách</button>
-                    {availability.status === 'error' && <button type="button" className="primary-button" onClick={() => search({ ...query })}>Thử lại</button>}
-                    {!isDemo && availability.status === 'ready' && (bookable.length === 0 || unavailablePreference || Boolean(errorMessage)) && (
+                    {availability.status === 'error' && <button type="button" className="primary-button" onClick={retryAvailability}>Thử lại</button>}
+                    {!isDemo && query && availability.status === 'ready' && (bookable.length === 0 || unavailablePreference || Boolean(errorMessage)) && (
                       <button type="button" className="outline-button" onClick={() => onFindOther(query)}>Xem quán khác</button>
                     )}
                   </div>
                 </section>
               )}
 
-              {step === 3 && query && (
+              {step === 2 && query && (
                 <section className="booking-confirmation">
                   <div className="booking-step-content">
                     <h3 ref={stepHeading} tabIndex={-1}>Kiểm tra thông tin trước khi gửi</h3>
