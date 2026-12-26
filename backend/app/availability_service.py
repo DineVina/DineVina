@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .auth import ActorContext
 from .constants import (
@@ -185,7 +185,12 @@ def get_or_create_settings(
     )
     if lock_row and _is_postgresql(db):
         stmt = stmt.with_for_update()
-    settings = db.scalars(stmt).first()
+    else:
+        stmt = stmt.options(
+            joinedload(VenueAvailabilitySettingsModel.operating_hours),
+            joinedload(VenueAvailabilitySettingsModel.blocked_slots),
+        )
+    settings = db.execute(stmt).unique().scalars().first()
     if settings is not None:
         return settings
 
@@ -194,7 +199,7 @@ def get_or_create_settings(
         with db.begin_nested():
             settings = _add_default_settings(db, venue)
     except IntegrityError:
-        settings = db.scalars(stmt).first()
+        settings = db.execute(stmt).unique().scalars().first()
         if settings is None:
             raise
         return settings

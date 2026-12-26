@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Text, cast, func, or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from .auth import (
     SESSION_COOKIE_NAME,
@@ -847,13 +847,26 @@ def list_approved_venues(
         start_idx = (page - 1) * page_size
         end_idx = start_idx + page_size
         page_ids = [venue.id for venue in candidates[start_idx:end_idx]]
-        page_query = db.query(VenueModel).options(selectinload(VenueModel.dishes)).filter(
-            VenueModel.id.in_(page_ids),
-            VenueModel.status == "approved",
+        page_stmt = (
+            select(VenueModel)
+            .options(joinedload(VenueModel.dishes))
+            .where(
+                VenueModel.id.in_(page_ids),
+                VenueModel.status == "approved",
+            )
         )
         if exclude_demo:
-            page_query = page_query.filter(VenueModel.sample_label != "F5 branch selection demo")
-        page_venues = {venue.id: venue for venue in page_query.all()} if page_ids else {}
+            page_stmt = page_stmt.where(
+                VenueModel.sample_label != "F5 branch selection demo"
+            )
+        page_venues = (
+            {
+                venue.id: venue
+                for venue in db.execute(page_stmt).unique().scalars().all()
+            }
+            if page_ids
+            else {}
+        )
         promos_by_venue = (
             promotions_by_venue
             if promotions_by_venue is not None
@@ -900,12 +913,16 @@ def get_approved_venue_detail(
 
     with SessionLocal() as db:
         venue = (
-            db.query(VenueModel)
-            .options(selectinload(VenueModel.dishes))
-            .filter(
-                or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
-                VenueModel.status == "approved",
+            db.execute(
+                select(VenueModel)
+                .options(joinedload(VenueModel.dishes))
+                .where(
+                    or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
+                    VenueModel.status == "approved",
+                )
             )
+            .unique()
+            .scalars()
             .first()
         )
 
