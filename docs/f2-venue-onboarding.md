@@ -20,7 +20,7 @@ F2 mở rộng `venues` và bổ sung 2 bảng lịch sử trong PostgreSQL (`ba
    - Khi đối tác sửa một nhà hàng đã `approved`, bản nháp mới (`rev #n+1`) không làm mất dữ liệu đang hiển thị trên F3 cho tới khi Admin duyệt bản mới.
    - Các thao tác `PUT`, `submit`, `approve`, `return` kiểm tra `expected_revision` / `revision_id` (kèm `SELECT ... FOR UPDATE` trên PostgreSQL) và trả `409 REVISION_CONFLICT` nếu phiên bản đã cũ.
 
-Trong form hồ sơ, đối tác chọn giờ bắt đầu và kết thúc theo hệ 24 giờ, từng phút từ `00:00` đến `23:59`. Chỉ chọn được giờ kết thúc sau giờ bắt đầu trong cùng ngày; nếu đổi giờ bắt đầu sang bằng hoặc sau giờ kết thúc, cần chọn lại giờ kết thúc. Giờ được lưu theo định dạng `HH:MM - HH:MM`. Giá hiển thị tự tạo từ giá tối thiểu và tối đa mỗi khi lưu hồ sơ; không cần nhập nhãn giá. Nếu hồ sơ cũ có giờ ở định dạng khác, cần chọn lại giờ trước khi lưu.
+Trong form hồ sơ, đối tác chọn giờ bắt đầu và kết thúc bằng các danh sách cuộn riêng cho giờ và phút theo hệ 24 giờ, từ `00:00` đến `23:59`. Chỉ chọn được giờ kết thúc sau giờ bắt đầu trong cùng ngày; nếu đổi giờ bắt đầu sang bằng hoặc sau giờ kết thúc, cần chọn lại giờ kết thúc. Giờ được lưu theo định dạng `HH:MM - HH:MM`. Giá hiển thị tự tạo từ giá tối thiểu và tối đa mỗi khi lưu hồ sơ; không cần nhập nhãn giá. Nếu hồ sơ cũ có giờ ở định dạng khác, cần chọn lại giờ trước khi lưu.
 
 ## 2. API Endpoints theo 3 Portal
 
@@ -54,3 +54,5 @@ PYTHONPATH=backend .venv/bin/pytest backend/tests -q
 ./scripts/frontend.sh build
 ./scripts/frontend.sh test:e2e
 ```
+
+Tiện ích được chọn nhiều mục từ danh mục chuẩn tương ứng bộ lọc nhà hàng; hồ sơ mới không tự chọn tiện ích. Khi sửa hồ sơ cũ, tiện ích ngoài danh mục vẫn hiển thị và được giữ lại cho đến khi đối tác bỏ chọn. Danh mục chọn trong `PartnerVenueFields.tsx` cần được đồng bộ với `AMENITY_TERMS` trong `backend/app/filter_taxonomy.py`.

@@ -5,9 +5,7 @@ import {
   VENUE_REQUIRED_FIELD_LABELS,
 } from '@dinevina/shared'
 
-const timeOptions = Array.from({ length: 24 * 60 }, (_, minute) =>
-  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`,
-)
+import { AmenitiesField, OpeningHoursFields } from './PartnerVenueFields'
 
 export type VenueFormState = {
   name: string
@@ -210,31 +208,11 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <div className="onboard-opening-hours" role="group" aria-labelledby="onboard-hours-label">
-          <span id="onboard-hours-label">Giờ mở cửa *</span>
-          <div className="onboard-hours-row">
-            <label>
-              Từ
-              <select aria-label="Giờ mở cửa từ" value={openingTime}
-                onChange={(e) => {
-                  const start = e.target.value
-                  const end = start && closingTime > start ? closingTime : ''
-                  onChange({ ...form, opening_hours: start ? `${start} - ${end}` : '' })
-                }}>
-                <option value="">Chọn giờ</option>
-                {timeOptions.slice(0, -1).map((time) => <option key={time} value={time}>{time}</option>)}
-              </select>
-            </label>
-            <label>
-              Đến
-              <select aria-label="Giờ mở cửa đến" value={closingTime} disabled={!openingTime}
-                onChange={(e) => onChange({ ...form, opening_hours: `${openingTime} - ${e.target.value}` })}>
-                <option value="">Chọn giờ</option>
-                {timeOptions.map((time) => <option key={time} value={time} disabled={time <= openingTime}>{time}</option>)}
-              </select>
-            </label>
-          </div>
-        </div>
+        <OpeningHoursFields
+          start={openingTime}
+          end={closingTime}
+          onChange={(start, end) => onChange({ ...form, opening_hours: start || end ? `${start} - ${end}` : '' })}
+        />
 
         <label>
           Số điện thoại liên hệ *
@@ -288,14 +266,7 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <label>
-          Tiện ích (ngăn cách bởi dấu phẩy)
-          <input
-            value={form.amenities_text}
-            onChange={(e) => onChange({ ...form, amenities_text: e.target.value })}
-            placeholder="Phòng riêng, Bãi đỗ xe, Ghế trẻ em"
-          />
-        </label>
+        <AmenitiesField value={form.amenities_text} onChange={(value) => onChange({ ...form, amenities_text: value })} />
       </div>
 
       <div className="modal-action-row">

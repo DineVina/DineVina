@@ -28,7 +28,7 @@ function emptyFormState(): VenueFormState {
     opening_hours: '10:00 - 22:00',
     contact_phone: '',
     cover_image: '',
-    amenities_text: 'Phòng riêng, Bãi đỗ xe',
+    amenities_text: '',
   }
 }
 
