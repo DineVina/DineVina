@@ -3,7 +3,7 @@
 **Group 8 · Introduction to Software Engineering (CSC13002)**  
 Smart Restaurant Reservation & Event Booking System
 
-DineVina is a planned restaurant marketplace for customers to discover restaurants, view menus and promotions, reserve tables, and request event services. Restaurant partners will manage their own listings, menus, availability, and bookings. AI features will be added in stages; the initial repository is a runnable scaffold, not a finished product.
+DineVina is a restaurant marketplace. Customers discover restaurants, view menus and promotions, reserve tables, and request event services. Restaurant partners manage their own listings, menus, availability, and bookings. Administrators moderate content and support both sides. Feature groups F1–F9 are implemented and run on the three portals below.
 
 ## Team
 
@@ -19,13 +19,31 @@ DineVina is a planned restaurant marketplace for customers to discover restauran
 
 See the [PA5 C4 architecture diagrams](docs/architecture.md) for system context, containers, portal and backend components, and documented deployment topology.
 
+## Features
+
+| Group | What it does | Guide |
+| --- | --- | --- |
+| F1 | Accounts, email verification, password reset, role-based access | [Guide](docs/f1-account-auth.md) |
+| F2 | Restaurant onboarding by partners, review by administrators | [Guide](docs/f2-venue-onboarding.md) |
+| F3 | Restaurant search, filters, sorting, and details | [Test cases](docs/test-cases/f3-venue-discovery.md) |
+| F4 | Partner menu management and public menus | [Guide](docs/f4-menu-management.md) |
+| F5 | Table reservations: request, confirm, cancel, expire | [Guide](docs/f5-reservation-concurrency-and-lifecycle.md) |
+| F6 | Event inquiries, versioned proposals, slot allocation | [Guide](docs/f6-event-inquiry-guide.md) |
+| F7 | Availability settings, blocked slots, partner dashboard | [Guide](docs/f7-availability-and-dashboard-invariants.md) |
+| F8 | Promotions and content moderation | [Guide](docs/f8-promotions.md) |
+| F9 | Explained restaurant recommendations and guide lookup | [Guide](docs/f9-recommendations.md) |
+
+F9 ranks restaurants with fixed rules and works without an AI key. An external model only rewrites the explanation when configured. Guide lookup needs a Gemini key and a local index; see [the RAG guide](docs/f9-rag-ocr.md). Menu OCR is not implemented.
+
 ## Role-separated web portals
 
-| Role | Portal URL (GCP) | Local Dev URL | Workspace | Capabilities & API boundary |
-| --- | --- | --- | --- | --- |
-| Customer | <https://dinevina.duckdns.org> | <http://127.0.0.1:5173> | `apps/web` | Discovery, booking flow, customer reservations (`/api/venues`, `/api/reservations`) |
-| Partner (`partner_staff`) | <https://dinevina-partner.duckdns.org> | <http://127.0.0.1:5174> | `apps/partner` | Reservation queue F5, availability & dashboard F7 (`/api/partner/*`) |
-| Admin (`administrator`) | <https://dinevina-admin.duckdns.org> | <http://127.0.0.1:5175> | `apps/admin` | Cross-venue support lookup, immutable audit logs, RBAC probe (`/api/admin/*`) |
+| Portal | Live | Local | Used for |
+| --- | --- | --- | --- |
+| Customer | [Open](https://dinevina.duckdns.org) | [:5173](http://127.0.0.1:5173) | Search, table booking, event requests, recommendations |
+| Partner | [Open](https://dinevina-partner.duckdns.org) | [:5174](http://127.0.0.1:5174) | Listings, menus, reservations, availability, promotions |
+| Admin | [Open](https://dinevina-admin.duckdns.org) | [:5175](http://127.0.0.1:5175) | Moderation, support lookup, audit logs |
+
+Code for each portal is in `apps/web`, `apps/partner`, and `apps/admin`. Partner APIs (`/api/partner/*`) require the `partner_staff` role, and admin APIs (`/api/admin/*`) require `administrator`.
 
 See [the GCP multi-portal guide](deployment/gcp-frontend/README.md) and [ADR 0003](docs/adr/0003-monorepo-role-subdomains-and-cross-origin-auth.md) for Nginx virtual hosts, selective `ignoreCommand` builds, and cross-origin backend enforcement.
 
@@ -78,7 +96,7 @@ Requirements: Docker and Docker Compose.
 docker compose up --build
 ```
 
-Open <http://localhost:8080> for the web scaffold, <http://localhost:8000/docs> for API documentation, and <http://localhost:8000/api/health> for the health check. The database runs inside Compose and is not yet used by the API. Before using any shared environment, change the example password in both `POSTGRES_PASSWORD` and `DATABASE_URL`. Stop with `docker compose down`; this preserves database data in a named volume.
+Open <http://localhost:8080> for the customer portal, <http://localhost:8000/docs> for API documentation, and <http://localhost:8000/api/health> for the health check. The API stores its data in the PostgreSQL container, then creates the tables and demo data on first start. Compose does not include the partner and admin portals; run those with the commands in the next section. Before using any shared environment, change the example password in both `POSTGRES_PASSWORD` and `DATABASE_URL`. Stop with `docker compose down`; this preserves database data in a named volume.
 
 ## Start without Docker
 
@@ -118,7 +136,7 @@ Each portal proxies `/api` to the local backend (`127.0.0.1:8000`).
 To run PostgreSQL 17 in a local container (`127.0.0.1:5432`) alongside hot-reloading FastAPI (`127.0.0.1:8000`) and Vite (`localhost:5173`) — for example across separate git worktrees — follow [the localhost fullstack setup skill](.devin/skills/localhost-fullstack-setup/SKILL.md):
 
 1. Start `postgres:17-alpine` via `podman` or `docker` exposing `127.0.0.1:5432:5432` with `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env`.
-2. Start Uvicorn with `DATABASE_URL` pointing to `127.0.0.1:5432` (do not use `@db:5432` from Compose `.env` when running on the host), then hit `/api/health` and apply `backend/migrations/001_f5_reservations.sql` and `backend/migrations/002_f7_availability_dashboard.sql`.
+2. Start Uvicorn with `DATABASE_URL` pointing to `127.0.0.1:5432` (do not use `@db:5432` from Compose `.env` when running on the host), then check `/api/health`. The API creates missing tables on an empty local database, so no SQL has to be run by hand. Deployed databases use versioned migrations instead; see the [migration guide](backend/migrations/README.md).
 3. Start the portals via `./scripts/frontend.sh dev:web` (and `dev:partner`, `dev:admin`).
 
 Run checks from the repository root:
@@ -136,12 +154,11 @@ uv run pytest
 
 When `DATABASE_URL` is unset locally, the backend falls back to a local SQLite file (`dinevina_f3.db`) for zero-daemon development. In GitHub Actions (`.github/workflows/ci.yml`), both `backend` (`pytest` + migration runner tests) and `e2e` (Playwright Chromium against FastAPI + all 3 Vite portals) run against disposable `postgres:17-alpine` service containers.
 
-Notes on backend test isolation and skipped tests:
+Some backend tests are skipped locally, which is expected:
 
-- **F7 dashboard pending tests:** `backend/tests/test_f7_availability_dashboard.py` isolates `f7-test-*` rows (`_isolate_f7_test_data`) and freezes `availability_service._now` (`monkeypatch`) so `test_dashboard_summary_filters_and_admin_access` and `test_dashboard_pending_expiration_boundary` pass deterministically on both clean databases and long-lived/reused databases where seeded 10/25-minute demo reservations have already expired.
-- **Skipped tests by environment:**
-  - `test_f3_discovery.py` (2 Supabase rollout tests) and `test_f5_reservations.py::test_supabase_reservations_table_reachability` (1 test) skip when `SUPABASE_URL` / Supabase keys are not configured in `.env` (or Supabase is unreachable).
-  - `test_migration_runner.py` (10 tests) skips when `MIGRATION_TEST_DATABASE_URL` is not set to a disposable PostgreSQL database (expected on local SQLite runs; executed in PostgreSQL CI).
+- Migration runner tests need `MIGRATION_TEST_DATABASE_URL` set to a disposable PostgreSQL database, because they drop its `public` schema.
+- Row-locking tests need PostgreSQL and are skipped on SQLite.
+- Supabase and RustFS connection tests need `SUPABASE_URL` with its keys, or `TEST_RUSTFS_ENDPOINT`.
 
 ## Repository map
 
@@ -150,10 +167,12 @@ apps/web/                 Customer SPA (https://dinevina.duckdns.org)
 apps/partner/             Partner Portal SPA (https://dinevina-partner.duckdns.org)
 apps/admin/               Admin Portal SPA (https://dinevina-admin.duckdns.org)
 packages/shared/          Shared types, API clients, components, and styles
+src/specs/                Spec Kit feature specifications
+backend/migrations/       Versioned PostgreSQL migrations and guide
 backend/app/              FastAPI endpoints, auth/CORS security, domain services
 backend/tests/            Backend unit, RBAC, and integration tests
 tests-e2e/                Cross-portal Playwright E2E suite
-deployment/gcp-frontend/  GCP Nginx multi-domain config and selective build tests
+deployment/               EC2 backend, GCP database and portal hosting guides
 docs/                     Engineering docs: ADRs, feature guides, test cases (index: docs/README.md)
 .github/workflows/        CI, backend CD, and selective GCP frontend deployment
 ```
@@ -177,4 +196,13 @@ The script uploads only `PAs/`, `weekly-reports/`, `meeting-minutes/`, `ai-usage
 
 ## Delivery status
 
-The current API only exposes `/api/health`. The UI is an informational placeholder. CI checks Python lint/tests, builds the frontend, and validates Docker builds. On a push to `main`, GitHub Actions can publish API and web images to GitHub Container Registry (GHCR). A push to `dev` can also deploy to a configured AWS VPS after CI passes; see the [deployment guide](deployment/README.md) for setup, limitations, and rollback.
+F1–F9 are implemented. Test results and known defects are in the [PA5 test report](docs/test-cases/pa5-test-execution-and-defect-report.md).
+
+| Trigger | What runs |
+| --- | --- |
+| Push to `dev`, backend or deployment files | CI, then the API is deployed to AWS EC2 ([guide](deployment/README.md)) |
+| Push to `dev`, portal files | Changed portals are built and deployed to GCP Nginx ([guide](deployment/gcp-frontend/README.md)) |
+| Push to `main` | CI, then API and web images are published to GitHub Container Registry |
+| Every 30 minutes | [Availability check](.github/workflows/availability-check.yml) of the portals and API |
+
+PostgreSQL runs on GCP; see [the database guide](deployment/gcp-database.md).
