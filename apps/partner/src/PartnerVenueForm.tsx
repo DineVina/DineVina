@@ -12,7 +12,6 @@ export type VenueFormState = {
   address: string
   district: string
   cuisine: string
-  price_range: string
   min_budget_vnd: string
   max_budget_vnd: string
   max_capacity: string
@@ -20,6 +19,17 @@ export type VenueFormState = {
   contact_phone: string
   cover_image: string
   amenities_text: string
+}
+
+export function splitOpeningHours(value: string): [string, string] {
+  const match = value.match(/^\s*(\d{2}:\d{2})?\s*-\s*(\d{2}:\d{2})?\s*$/)
+  return match ? [match[1] || '', match[2] || ''] : ['', '']
+}
+
+export function validOpeningHours(value: string): boolean {
+  const [start, end] = splitOpeningHours(value)
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(start)
+    && /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && end > start
 }
 
 export function getFormMissingFields(form: VenueFormState): string[] {
@@ -36,7 +46,7 @@ export function getFormMissingFields(form: VenueFormState): string[] {
   }
   const cap = Number(form.max_capacity)
   if (!Number.isInteger(cap) || cap <= 0) missing.push('max_capacity')
-  if (!form.opening_hours.trim()) missing.push('opening_hours')
+  if (!validOpeningHours(form.opening_hours)) missing.push('opening_hours')
   const phone = form.contact_phone.trim()
   if (!phone || !/^[0-9+\-\s().]{8,32}$/.test(phone)) missing.push('contact_phone')
   const img = form.cover_image.trim()
@@ -68,6 +78,7 @@ export default function PartnerVenueForm({
   onSaveAndSubmit: () => void
 }) {
   const missingFields = getFormMissingFields(form)
+  const [openingTime, closingTime] = splitOpeningHours(form.opening_hours)
   const safePreviewUrl =
     form.cover_image.trim().startsWith('https://') ||
     form.cover_image.trim().startsWith('http://') ||
@@ -183,16 +194,6 @@ export default function PartnerVenueForm({
         </label>
 
         <label>
-          Nhãn khoảng giá (tự tạo nếu để trống)
-          <input
-            value={form.price_range}
-            onChange={(e) => onChange({ ...form, price_range: e.target.value })}
-            placeholder="180K – 380K"
-            maxLength={120}
-          />
-        </label>
-
-        <label>
           Sức chứa tối đa (khách) *
           <input
             type="number"
@@ -205,15 +206,24 @@ export default function PartnerVenueForm({
           />
         </label>
 
-        <label>
-          Giờ mở cửa *
-          <input
-            value={form.opening_hours}
-            onChange={(e) => onChange({ ...form, opening_hours: e.target.value })}
-            placeholder="10:00 - 22:00"
-            maxLength={120}
-          />
-        </label>
+        <div className="onboard-opening-hours" role="group" aria-labelledby="onboard-hours-label">
+          <span id="onboard-hours-label">Giờ mở cửa *</span>
+          <div className="onboard-hours-row">
+            <label>
+              Từ
+              <input type="time" aria-label="Giờ mở cửa từ" value={openingTime}
+                onChange={(e) => onChange({ ...form, opening_hours: e.target.value || closingTime ? `${e.target.value} - ${closingTime}` : '' })} />
+            </label>
+            <label>
+              Đến
+              <input type="time" aria-label="Giờ mở cửa đến" value={closingTime}
+                onChange={(e) => onChange({ ...form, opening_hours: openingTime || e.target.value ? `${openingTime} - ${e.target.value}` : '' })} />
+            </label>
+          </div>
+          {form.opening_hours.trim() && !validOpeningHours(form.opening_hours) && (
+            <small>Chọn đầy đủ giờ; giờ kết thúc phải sau giờ bắt đầu trong cùng ngày. {openingTime || closingTime ? '' : `Giờ đã lưu: ${form.opening_hours}`}</small>
+          )}
+        </div>
 
         <label>
           Số điện thoại liên hệ *

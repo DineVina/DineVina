@@ -11,7 +11,7 @@ import {
 } from '@dinevina/shared'
 import type { PartnerActor, StaffVenueItem, VenueWritePayload } from '@dinevina/shared'
 import PartnerVenueCard from './PartnerVenueCard'
-import PartnerVenueForm, { getFormMissingFields } from './PartnerVenueForm'
+import PartnerVenueForm, { getFormMissingFields, validOpeningHours } from './PartnerVenueForm'
 import type { VenueFormState } from './PartnerVenueForm'
 
 function emptyFormState(): VenueFormState {
@@ -22,7 +22,6 @@ function emptyFormState(): VenueFormState {
     address: '',
     district: 'Quận 1',
     cuisine: 'Món Việt',
-    price_range: '',
     min_budget_vnd: '180000',
     max_budget_vnd: '380000',
     max_capacity: '60',
@@ -94,7 +93,6 @@ export default function PartnerOnboarding({
       address: rev.address,
       district: rev.district,
       cuisine: rev.cuisine,
-      price_range: rev.price_range,
       min_budget_vnd: String(rev.min_budget_vnd),
       max_budget_vnd: String(rev.max_budget_vnd),
       max_capacity: String(rev.max_capacity),
@@ -125,6 +123,10 @@ export default function PartnerOnboarding({
       setError('Sức chứa phải là số nguyên không âm.')
       return null
     }
+    if (form.opening_hours.trim() && !validOpeningHours(form.opening_hours)) {
+      setError('Vui lòng chọn đầy đủ giờ mở cửa; giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
+      return null
+    }
     const amenities = form.amenities_text
       .split(',')
       .map((item) => item.trim())
@@ -137,7 +139,7 @@ export default function PartnerOnboarding({
       address: form.address.trim(),
       district: form.district.trim(),
       cuisine: form.cuisine.trim(),
-      price_range: form.price_range.trim(),
+      price_range: '',
       min_budget_vnd: minB,
       max_budget_vnd: maxB,
       max_capacity: cap,
