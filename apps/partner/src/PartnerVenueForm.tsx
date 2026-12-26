@@ -5,6 +5,10 @@ import {
   VENUE_REQUIRED_FIELD_LABELS,
 } from '@dinevina/shared'
 
+const timeOptions = Array.from({ length: 24 * 60 }, (_, minute) =>
+  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`,
+)
+
 export type VenueFormState = {
   name: string
   tagline: string
@@ -211,18 +215,25 @@ export default function PartnerVenueForm({
           <div className="onboard-hours-row">
             <label>
               Từ
-              <input type="time" aria-label="Giờ mở cửa từ" value={openingTime}
-                onChange={(e) => onChange({ ...form, opening_hours: e.target.value || closingTime ? `${e.target.value} - ${closingTime}` : '' })} />
+              <select aria-label="Giờ mở cửa từ" value={openingTime}
+                onChange={(e) => {
+                  const start = e.target.value
+                  const end = start && closingTime > start ? closingTime : ''
+                  onChange({ ...form, opening_hours: start ? `${start} - ${end}` : '' })
+                }}>
+                <option value="">Chọn giờ</option>
+                {timeOptions.slice(0, -1).map((time) => <option key={time} value={time}>{time}</option>)}
+              </select>
             </label>
             <label>
               Đến
-              <input type="time" aria-label="Giờ mở cửa đến" value={closingTime}
-                onChange={(e) => onChange({ ...form, opening_hours: openingTime || e.target.value ? `${openingTime} - ${e.target.value}` : '' })} />
+              <select aria-label="Giờ mở cửa đến" value={closingTime} disabled={!openingTime}
+                onChange={(e) => onChange({ ...form, opening_hours: `${openingTime} - ${e.target.value}` })}>
+                <option value="">Chọn giờ</option>
+                {timeOptions.map((time) => <option key={time} value={time} disabled={time <= openingTime}>{time}</option>)}
+              </select>
             </label>
           </div>
-          {form.opening_hours.trim() && !validOpeningHours(form.opening_hours) && (
-            <small>Chọn đầy đủ giờ; giờ kết thúc phải sau giờ bắt đầu trong cùng ngày. {openingTime || closingTime ? '' : `Giờ đã lưu: ${form.opening_hours}`}</small>
-          )}
         </div>
 
         <label>
