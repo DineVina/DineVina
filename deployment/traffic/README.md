@@ -124,6 +124,7 @@ session. Create an administrator account immediately, then configure:
   Enter credentials only through the private dashboard; do not put them in Git,
   command history or logs. Restrict access to and back up the Kuma data volume,
   which contains monitor configuration and credentials.
+- HTTP monitor `DineVina RustFS` gọi `http://dinevina-rustfs-tunnel:19000/health` để kiểm tra service và tunnel; đây không phải kiểm tra đọc/ghi bucket. Xem [runbook RustFS](../rustfs/README.md).
 - A notification destination and suitable polling interval. Test a notification
   and test both monitors, including a controlled failure in a safe environment.
 
