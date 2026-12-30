@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from .auth import ActorContext, require_roles
 from .availability_service import (
@@ -20,6 +20,7 @@ from .availability_service import (
     save_availability_settings,
     serialize_settings,
 )
+from .cache import get_filter_options_cache, set_filter_options_cache
 from .database import Base, SessionLocal, engine, get_db
 from .models import DishModel, VenueModel
 from .reservations_service import (
@@ -108,9 +109,13 @@ app.add_middleware(
 )
 
 
-def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
+def _build_venue_summary(
+    venue: VenueModel, dishes: list[DishModel] | None = None
+) -> VenueSummaryOut:
     venue_any: Any = venue
-    dishes_list: list[Any] = list(venue_any.dishes or [])
+    dishes_list: list[Any] = list(
+        dishes if dishes is not None else (venue_any.dishes or [])
+    )
     signature_names = [
         str(d.name) for d in dishes_list if d.is_signature and d.is_available
     ]
@@ -127,11 +132,16 @@ def _build_venue_summary(venue: VenueModel) -> VenueSummaryOut:
 
 
 def _compute_filter_options(db: Session) -> FilterOptionsOut:
+    engine_key = id(db.get_bind())
+    cached = get_filter_options_cache(engine_key)
+    if cached is not None:
+        return cached.model_copy(deep=True)
+
     approved_venues = (
         db.query(VenueModel).filter(VenueModel.status == "approved").all()
     )
     if not approved_venues:
-        return FilterOptionsOut(
+        empty_options = FilterOptionsOut(
             districts=[],
             cuisines=[],
             amenities=[],
@@ -140,6 +150,8 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
             max_capacity=0,
             total_approved_venues=0,
         )
+        set_filter_options_cache(engine_key, empty_options)
+        return empty_options.model_copy(deep=True)
 
     summaries = [VenueSummaryOut.model_validate(v) for v in approved_venues]
     districts = sorted({s.district for s in summaries if s.district})
@@ -154,7 +166,7 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
     max_budget_val = max(s.max_budget_vnd for s in summaries)
     max_cap_val = max(s.max_capacity for s in summaries)
 
-    return FilterOptionsOut(
+    result = FilterOptionsOut(
         districts=districts,
         cuisines=cuisines,
         amenities=sorted(amenities_set),
@@ -163,6 +175,8 @@ def _compute_filter_options(db: Session) -> FilterOptionsOut:
         max_capacity=max_cap_val,
         total_approved_venues=len(summaries),
     )
+    set_filter_options_cache(engine_key, result)
+    return result
 
 
 @app.get("/api/health")
@@ -252,7 +266,6 @@ def list_approved_venues(
 
     query = (
         db.query(VenueModel)
-        .options(selectinload(VenueModel.dishes))
         .filter(VenueModel.status == "approved")
     )
 
@@ -360,7 +373,22 @@ def list_approved_venues(
     end_idx = start_idx + page_size
     paged_venues = candidates[start_idx:end_idx]
 
-    items = [_build_venue_summary(v) for v in paged_venues]
+    dishes_by_venue: dict[str, list[DishModel]] = {}
+    page_venue_ids = [venue.id for venue in paged_venues]
+    if page_venue_ids:
+        page_dishes = (
+            db.query(DishModel)
+            .filter(DishModel.venue_id.in_(page_venue_ids))
+            .order_by(DishModel.id)
+            .all()
+        )
+        for dish in page_dishes:
+            dishes_by_venue.setdefault(dish.venue_id, []).append(dish)
+
+    items = [
+        _build_venue_summary(v, dishes_by_venue.get(v.id, []))
+        for v in paged_venues
+    ]
 
     return VenueListResponse(
         total=total,
@@ -395,12 +423,16 @@ def get_approved_venue_detail(
     ensure_db_seeded()
 
     venue = (
-        db.query(VenueModel)
-        .options(selectinload(VenueModel.dishes))
-        .filter(
-            or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
-            VenueModel.status == "approved",
+        db.execute(
+            select(VenueModel)
+            .options(joinedload(VenueModel.dishes))
+            .where(
+                or_(VenueModel.id == venue_id, VenueModel.slug == venue_id),
+                VenueModel.status == "approved",
+            )
         )
+        .unique()
+        .scalars()
         .first()
     )
 

@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .auth import ActorContext
 from .models import (
@@ -104,14 +104,44 @@ def _default_hours_from_venue(venue: VenueModel) -> tuple[time, time]:
     return time(10, 0), time(22, 0)
 
 
+def _load_settings(db: Session, venue_id: str) -> VenueAvailabilitySettingsModel | None:
+    return (
+        db.execute(
+            select(VenueAvailabilitySettingsModel)
+            .options(
+                joinedload(VenueAvailabilitySettingsModel.operating_hours),
+                joinedload(VenueAvailabilitySettingsModel.blocked_slots),
+            )
+            .where(VenueAvailabilitySettingsModel.venue_id == venue_id)
+        )
+        .unique()
+        .scalars()
+        .first()
+    )
+
+
 def get_or_create_settings(
     db: Session, venue: VenueModel
 ) -> VenueAvailabilitySettingsModel:
-    settings = db.get(VenueAvailabilitySettingsModel, venue.id)
+    settings = _load_settings(db, venue.id)
     if settings is not None:
         return settings
 
     capacity = max(1, min(venue.max_capacity or 20, 40))
+    open_time, close_time = _default_hours_from_venue(venue)
+    hours_rows = [
+        VenueOperatingHoursModel(
+            id=f"hours-{venue.id}-{day}-{uuid4().hex[:8]}",
+            venue_id=venue.id,
+            day_of_week=day,
+            open_time=open_time,
+            close_time=close_time,
+            is_active=True,
+            created_at=_now(),
+            updated_at=_now(),
+        )
+        for day in range(7)
+    ]
     settings = VenueAvailabilitySettingsModel(
         venue_id=venue.id,
         default_slot_capacity=capacity,
@@ -119,25 +149,11 @@ def get_or_create_settings(
         revision=1,
         updated_by="system",
         updated_at=_now(),
+        operating_hours=hours_rows,
+        blocked_slots=[],
     )
     db.add(settings)
-    db.flush()
-    open_time, close_time = _default_hours_from_venue(venue)
-    for day in range(7):
-        db.add(
-            VenueOperatingHoursModel(
-                id=f"hours-{venue.id}-{day}-{uuid4().hex[:8]}",
-                venue_id=venue.id,
-                day_of_week=day,
-                open_time=open_time,
-                close_time=close_time,
-                is_active=True,
-                created_at=_now(),
-                updated_at=_now(),
-            )
-        )
     db.commit()
-    db.refresh(settings)
     return settings
 
 
@@ -282,15 +298,14 @@ def save_availability_settings(
             )
         parsed_hours.append((row, open_time, close_time))
 
-    occupied = sum(
-        row.party_size for row in _future_active_reservations(db, venue_id)
-    )
+    active_future_rows = _future_active_reservations(db, venue_id)
+    occupied = sum(row.party_size for row in active_future_rows)
     if payload.default_slot_capacity < occupied and occupied > 0:
         # This is intentionally only informational for total venue occupancy; the
         # stronger per-slot validation below prevents impossible calendar states.
         pass
     per_slot: dict[tuple[str, str], int] = defaultdict(int)
-    for reservation in _future_active_reservations(db, venue_id):
+    for reservation in active_future_rows:
         per_slot[(reservation.reserved_date, reservation.reserved_time)] += (
             reservation.party_size
         )

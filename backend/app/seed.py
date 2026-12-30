@@ -99,6 +99,9 @@ def seed_f3_database(db: Session, force_refresh: bool = False) -> dict[str, int]
                 inserted_dishes += 1
 
     db.commit()
+    from .cache import invalidate_filter_options_cache
+
+    invalidate_filter_options_cache()
     total_approved = (
         db.query(VenueModel).filter(VenueModel.status == "approved").count()
     )

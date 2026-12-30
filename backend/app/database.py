@@ -22,9 +22,21 @@ def build_engine(db_url: str | None = None) -> Engine:
             connect_args={"check_same_thread": False},
             future=True,
         )
+    # Avoid an extra SELECT 1 round trip on every request (pool_pre_ping) on
+    # high-latency links. Recycle idle connections and rely on TCP keepalives
+    # so connections do not outlive a restarted tunnel/database.
     return create_engine(
         target_url,
-        pool_pre_ping=True,
+        pool_pre_ping=False,
+        pool_recycle=300,
+        pool_size=10,
+        max_overflow=20,
+        connect_args={
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
         future=True,
     )
 
