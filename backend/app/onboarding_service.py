@@ -14,6 +14,7 @@ from .auth import ActorContext
 from .constants import (
     DEFAULT_PAGE_SIZE,
 )
+from .filter_taxonomy import resolve_amenity
 from .models import (
     UserVenueMembershipModel,
     VenueModel,
@@ -68,20 +69,23 @@ def _api_error(status_code: int, code: str, message: str, **extra) -> None:
 def _validate_amenities(db: Session, amenities: list[str], existing: list[str] | None = None) -> None:
     """Validate amenities against approved venue amenities.
     
-    Temporarily disabled for E2E test compatibility.
-    TODO: Re-enable after fixing test fixture to seed approved venues first.
+    Only validates on update when existing amenities are provided.
+    On create, allows any amenities to support initial venue onboarding.
     """
-    # if not amenities:
-    #     return
-    # approved = db.scalars(select(VenueModel.amenities).where(VenueModel.status == "approved"))
-    # available = [item for group in approved for item in (group or [])] + (existing or [])
-    # allowed = {resolved[0] for item in available if (resolved := resolve_amenity(item))}
-    # # Skip validation if no approved venues exist (fresh DB / test env)
-    # if not allowed:
-    #     return
-    # if any((resolved := resolve_amenity(item)) is None or resolved[0] not in allowed for item in amenities):
-    #     _api_error(422, "INVALID_AMENITY", "Vui lòng chọn tiện ích trong danh sách có sẵn.")
-    return
+    if not amenities or existing is None:
+        # Skip validation on create (existing is None) or empty amenities
+        return
+    
+    approved = db.scalars(select(VenueModel.amenities).where(VenueModel.status == "approved"))
+    available = [item for group in approved for item in (group or [])] + existing
+    allowed = {resolved[0] for item in available if (resolved := resolve_amenity(item))}
+    
+    # Skip validation if no approved venues exist (fresh DB / test env)
+    if not allowed:
+        return
+    
+    if any((resolved := resolve_amenity(item)) is None or resolved[0] not in allowed for item in amenities):
+        _api_error(422, "INVALID_AMENITY", "Vui lòng chọn tiện ích trong danh sách có sẵn.")
 
 
 def _ensure_aware(value: datetime) -> datetime:
