@@ -14,7 +14,6 @@ from .auth import ActorContext
 from .constants import (
     DEFAULT_PAGE_SIZE,
 )
-from .filter_taxonomy import resolve_amenity
 from .models import (
     UserVenueMembershipModel,
     VenueModel,
