@@ -40,6 +40,7 @@ from .availability_service import (
     save_availability_settings,
     serialize_settings,
 )
+from .cache import get_filter_options_cache, set_filter_options_cache
 from .constants import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -307,6 +308,18 @@ def _build_venue_summary(
 def _compute_filter_options(
     db: Session, *, exclude_demo: bool = False
 ) -> FilterOptionsOut:
+    """
+    Computes aggregated filter options from all approved venues.
+    Results are cached in-memory for 180 seconds (3 minutes) to reduce database load.
+    """
+    # Cache key includes exclude_demo flag
+    engine_key = id(db.get_bind())
+    cache_key = (engine_key, exclude_demo)
+    
+    cached = get_filter_options_cache(cache_key)
+    if cached is not None:
+        return cached.model_copy(deep=True)
+
     # Group by a text representation so both PostgreSQL JSON and SQLite work.
     amenities_text = cast(VenueModel.amenities, Text)
     query = db.query(
@@ -360,7 +373,7 @@ def _compute_filter_options(
     max_budget_val = max(row.max_budget_vnd for row in approved_venues)
     max_cap_val = max(row.max_capacity for row in approved_venues)
 
-    return FilterOptionsOut(
+    result = FilterOptionsOut(
         districts=[opt.label_vi for opt in district_options],
         cuisines=[opt.label_vi for opt in cuisine_options],
         amenities=[opt.label_vi for opt in amenity_options],
@@ -372,6 +385,8 @@ def _compute_filter_options(
         max_capacity=max_cap_val,
         total_approved_venues=sum(row.venue_count for row in approved_venues),
     )
+    set_filter_options_cache(cache_key, result)
+    return result
 
 
 @app.get("/api/health")
