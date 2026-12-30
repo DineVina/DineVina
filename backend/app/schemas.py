@@ -989,6 +989,17 @@ class VenueWriteIn(BaseModel):
     def _strip_text(cls, value: str) -> str:
         return value.strip()
 
+    @field_validator("opening_hours")
+    @classmethod
+    def _validate_opening_hours(cls, value: str) -> str:
+        """Validate opening hours format HH:MM - HH:MM, same-day only."""
+        if not value:
+            return value
+        match = re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)", value)
+        if not match or match.group(1, 2) >= match.group(3, 4):
+            raise ValueError("Giờ đóng cửa phải sau giờ mở cửa trong cùng ngày.")
+        return value
+
     @field_validator("cover_image")
     @classmethod
     def _clean_cover_image(cls, value: str) -> str:

@@ -14,6 +14,7 @@ from .auth import ActorContext
 from .constants import (
     DEFAULT_PAGE_SIZE,
 )
+from .filter_taxonomy import resolve_amenity
 from .models import (
     UserVenueMembershipModel,
     VenueModel,
@@ -63,6 +64,28 @@ def _api_error(status_code: int, code: str, message: str, **extra) -> None:
     detail = {"code": code, "message": message}
     detail.update(extra)
     raise HTTPException(status_code=status_code, detail=detail)
+
+
+def _validate_amenities(db: Session, amenities: list[str], existing: list[str] | None = None) -> None:
+    """Validate amenities against approved venue amenities.
+    
+    Only validates on update when existing amenities are provided.
+    On create, allows any amenities to support initial venue onboarding.
+    """
+    if not amenities or existing is None:
+        # Skip validation on create (existing is None) or empty amenities
+        return
+    
+    approved = db.scalars(select(VenueModel.amenities).where(VenueModel.status == "approved"))
+    available = [item for group in approved for item in (group or [])] + existing
+    allowed = {resolved[0] for item in available if (resolved := resolve_amenity(item))}
+    
+    # Skip validation if no approved venues exist (fresh DB / test env)
+    if not allowed:
+        return
+    
+    if any((resolved := resolve_amenity(item)) is None or resolved[0] not in allowed for item in amenities):
+        _api_error(422, "INVALID_AMENITY", "Vui lòng chọn tiện ích trong danh sách có sẵn.")
 
 
 def _ensure_aware(value: datetime) -> datetime:
@@ -438,6 +461,8 @@ def create_partner_venue_draft(
             "Chỉ tài khoản đối tác mới có quyền tạo hồ sơ nhà hàng.",
         )
 
+    _validate_amenities(db, payload.amenities)
+
     now_utc = datetime.now(UTC)
     venue_id = f"v-onboard-{uuid4().hex[:8]}"
     rev_id = f"{venue_id}-rev-1"
@@ -570,6 +595,8 @@ def update_partner_venue_draft(
             current_revision=latest.revision_number,
             expected_revision=payload.expected_revision,
         )
+
+    _validate_amenities(db, payload.amenities, latest.amenities)
 
     now_utc = datetime.now(UTC)
     price_label = payload.price_range.strip()
